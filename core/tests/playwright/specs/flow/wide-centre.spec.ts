@@ -57,9 +57,15 @@ test('AT-W-04: a phone link to a pushed page opens it in the centre column, with
 			.filter({ visible: true })
 			.first()
 			.click();
+		// NG-072's two panes (ENC-NGSET-014): Turns opens on the right of Room settings' list, whose Back and title
+		// are the centre page's; the browser's Back closes it again.
 		await centrePage(page, '/room/turns');
-		await page.locator(CENTRE).getByRole('button', { name: en.nav.back }).first().click();
+		await expect(
+			page.locator('[data-region="settings-split"]').getByRole('region', { name: en.room.turns.title })
+		).toBeVisible();
+		await page.goBack();
 		await expect(page).toHaveURL(/\/room$/);
+		await expect(page.locator('[data-region="settings-split"] .sdet.empty')).toBeAttached();
 	});
 });
 

@@ -13,6 +13,21 @@ export function stepIn<T>(stops: readonly T[], active: T | null, dir: 1 | -1): T
 	return stops[Math.max(0, Math.min(stops.length - 1, i + dir))] ?? null;
 }
 
+/** Inputs whose arrows do nothing of their own, so ↑ ↓ may move on from them. */
+const ARROWLESS = new Set(['checkbox', 'button', 'submit', 'reset', 'file', 'image', 'color']);
+
+type Target = { tagName: string; getAttribute(name: string): string | null; isContentEditable?: boolean };
+
+/** Whether the focused element uses ↑ ↓ itself: a text field (a row opened to edit), a select, a slider or a
+ *  segmented control's radios. The list leaves those keys to it (#6169 review). */
+export function ownsArrows(el: Target | null): boolean {
+	if (!el) return false;
+	if (el.isContentEditable || el.getAttribute('role') === 'radio') return true;
+	const tag = el.tagName.toLowerCase();
+	if (tag === 'textarea' || tag === 'select') return true;
+	return tag === 'input' && !ARROWLESS.has((el.getAttribute('type') ?? 'text').toLowerCase());
+}
+
 /** The list's next stop from the focused element, among the ones on screen. */
 export function listStep(root: HTMLElement | undefined, active: Element | null, dir: 1 | -1): HTMLElement | null {
 	if (!root) return null;

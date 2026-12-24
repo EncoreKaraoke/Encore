@@ -11,6 +11,7 @@ import type { World } from '../../world/fixtures';
 import { readySong } from '../../world/actors';
 import { startFakeWorker, type FakeWorker } from '../../world/workers';
 import { toast, toastSaying } from '../../world/toast';
+import { roomPageNamed } from '../../world/room-page';
 import { en } from '$lib/copy/en';
 import { t as tvEn } from '$lib/copy/en-tv-screens';
 
@@ -85,7 +86,7 @@ for (const size of SIZES)
 			const { alex, sam, songs } = await hostRoom(world, size);
 			await alex.goto('/room/crates');
 			await expectScreen(alex, 'C-12');
-			await expect(alex.getByRole('heading', { level: 1, name: en.host.control.crates.label })).toBeVisible();
+			await expect(roomPageNamed(alex, en.host.control.crates.label)).toBeVisible();
 			await expect(alex.getByText(en.room.crates.startTitle)).toBeVisible();
 			const starters = alex.locator('[data-region="crate-starters"]').getByRole('button');
 			await expect(starters).toHaveText(['Belters', 'Duets', 'Warm-up', 'Last call']);
@@ -101,7 +102,7 @@ for (const size of SIZES)
 			// Add songs (ENC-NGSET-006): a pushed page; search, and each ＋ adds that song at once; Back to the crate.
 			await editor(alex).getByRole('link', { name: a.add }).click();
 			await expectScreen(alex, 'C-14');
-			await expect(alex.getByRole('heading', { level: 1, name: a.title('Belters') })).toBeVisible();
+			await expect(roomPageNamed(alex, a.title('Belters'))).toBeVisible();
 			const field = picker(alex).getByRole('textbox', { name: a.searchLabel });
 			for (const s of songs) {
 				await field.fill(s.title);

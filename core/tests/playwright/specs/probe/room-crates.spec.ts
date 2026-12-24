@@ -9,6 +9,7 @@ import { readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { toastSaying } from '../../world/toast';
 import { expectQuality, watchQuality } from '../../../parity/quality';
+import { roomPageNamed } from '../../world/room-page';
 import { en } from '$lib/copy/en';
 
 const PAGE = '[data-screen="C-12"]';
@@ -34,7 +35,7 @@ async function recordToasts(page: Page): Promise<string[]> {
 
 async function openCrates(page: Page): Promise<void> {
 	await page.goto('/room/crates');
-	await expect(page.getByRole('heading', { level: 1, name: 'Crates' })).toBeVisible();
+	await expect(roomPageNamed(page, 'Crates')).toBeVisible();
 	await expect(newCrate(page)).toBeVisible();
 }
 async function makeCrate(page: Page, name: string, songIds: string[] = []): Promise<string> {
@@ -230,7 +231,7 @@ test.describe('previewed', () => {
 			await r.fulfill({ json: { ok: true, data: [] } });
 		});
 		await sam.goto('/room/crates');
-		await expect(sam.getByRole('heading', { level: 1, name: 'Crates' })).toBeVisible();
+		await expect(roomPageNamed(sam, 'Crates')).toBeVisible();
 		// A crate made meanwhile bumps `cratesRev`, so the page loads again and gets it before the stale answer lands.
 		await makeCrate(sam, 'Belters');
 		await expect(rows(sam)).toHaveCount(1);
@@ -258,7 +259,7 @@ test.describe('previewed', () => {
 		});
 		await sam.goto('/room/crates');
 		const skeleton = sam.locator(`${PAGE} [data-loading="rows"]`);
-		await expect(sam.getByRole('heading', { level: 1, name: 'Crates' })).toBeVisible();
+		await expect(roomPageNamed(sam, 'Crates')).toBeVisible();
 		await expect(skeleton).toHaveCount(0, { timeout: 3_000 });
 		await expect(newCrate(sam)).toBeVisible();
 		const t = await sam.evaluate(() => {

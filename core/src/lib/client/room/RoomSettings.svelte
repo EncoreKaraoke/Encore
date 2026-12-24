@@ -29,6 +29,15 @@
 	import { endNight, showNight } from './end-night';
 	import { crateCount, loadCrateCount, revOf } from './crate-count';
 	import { joinLinkOf, roomRowsOf } from './room-settings';
+	import type { Snippet } from 'svelte';
+	import { page } from '$app/state';
+	import SettingsSplit from '$lib/components/enc/settings/SettingsSplit.svelte';
+	import RoomSplitPage from './RoomSplitPage.svelte';
+	import { rowOf, type RoomSplit } from './room-split';
+
+	/** ENC-NGSET-014: on the canvas this page is the list, and `opened` (the /room/* page under it) sits on its right;
+	 *  null is nothing open, a quiet blank (NG-072). */
+	let { split = false, opened = null }: { split?: boolean; opened?: Snippet | null } = $props();
 
 	const h = t.room.hub;
 	const limit = t.room.turns.limit;
@@ -143,96 +152,133 @@
 	async function end(): Promise<void> {
 		await endNight().catch(() => toast.fail(t.state.couldntSave));
 	}
+
+	// The open page names the right side: its row's label (lit in the list), else its own title. A page under a row's
+	// page (a crate, a person, Behind the lyrics) is deeper: one back row naming it, back to its parent.
+	const shown = $state<RoomSplit>({ page: null });
+	const openRow = $derived(split && opened ? rowOf(rows, page.url.pathname) : null);
+	const openName = $derived(opened ? (openRow?.label ?? shown.page?.title ?? '') : null);
+	// A page opened from a row low in the list starts at its top, as the mocks draw it, not where the list was scrolled.
+	$effect(() => {
+		if (!openName) return;
+		const id = requestAnimationFrame(() => {
+			const det = document.querySelector('[data-region="settings-split"] .sdet');
+			const column = det?.closest('.enc-shell-page');
+			if (det && column && det.getBoundingClientRect().top < column.getBoundingClientRect().top)
+				column.scrollTo({ top: 0 });
+		});
+		return () => cancelAnimationFrame(id);
+	});
+	const deeper = $derived.by(() => {
+		const p = shown.page;
+		if (!opened || !p || p.back === '/room' || !openRow) return null;
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- `back` is a Room settings route, given by the page.
+		return { name: p.title, onback: () => void goto(p.back) };
+	});
 </script>
 
-<RoomShell title={h.title} back="/" control={null} screen="C-01" ownOffline>
-	{#if room}
-		<fieldset class="contents" disabled={offline}>
-			<div class="page" data-region="room-settings">
-				<SettingsGroup flat>
-					{#if card.kind === 'other' && asked}
-						<SettingsPendingRow
-							label={t.confirm.inRow.asked(card.name)}
-							action={t.state.cancel}
-							onaction={() => (asked = false)}
-						/>
-					{:else if card.kind === 'other'}
-						<SettingsPendingRow
-							label={card.title}
-							sub={() => hostLine}
-							action={t.host.take.yes}
-							onaction={() => void take()}
-						/>
-					{:else if card.kind === 'none'}
-						<SettingsRow label={t.host.take.yes} control={{ kind: 'action', onselect: take }} />
-					{/if}
+{#snippet groups()}
+	<fieldset class="contents" disabled={offline}>
+		<div class="page" data-region="room-settings">
+			<SettingsGroup flat>
+				{#if card.kind === 'other' && asked}
+					<SettingsPendingRow
+						label={t.confirm.inRow.asked(card.name)}
+						action={t.state.cancel}
+						onaction={() => (asked = false)}
+					/>
+				{:else if card.kind === 'other'}
+					<SettingsPendingRow
+						label={card.title}
+						sub={() => hostLine}
+						action={t.host.take.yes}
+						onaction={() => void take()}
+					/>
+				{:else if card.kind === 'none'}
+					<SettingsRow label={t.host.take.yes} control={{ kind: 'action', onselect: take }} />
+				{/if}
+				{#if room}
 					<div class="code-row" data-region="room-code">
 						<span class="code" aria-label={h.code(room.code)}>{showCode(room.code)}</span>
 						<button type="button" class="act" onclick={() => void share()}>{h.share}</button>
 					</div>
-					{#if tonight}
-						{#if !room.started}
-							<SettingsRow
-								label={starting ? t.room.next.starting : t.room.next.start}
-								control={{ kind: 'action', onselect: start }}
-							/>
-						{/if}
+				{/if}
+				{#if tonight && room}
+					{#if !room.started}
 						<SettingsRow
-							label={t.room.phases.lastCall}
-							control={{ kind: 'toggle', checked: room.lastCall, onchange: lastCall }}
-						/>
-						{#if isHost && room.host}
-							<SettingsRow
-								label={t.host.ctl.allLabel}
-								control={{ kind: 'toggle', checked: room.host.all, onchange: lockAll }}
-							/>
-						{/if}
-						<SettingsRow
-							label={limit.label}
-							helper={limit.hint}
-							control={{
-								kind: 'stepper',
-								...queueSteps(room.settings.songsPerGuest, room.settings.processCap),
-								format: (n) => (n === NO_LIMIT_STEP ? limit.none : String(n)),
-								decLabel: limit.fewer,
-								incLabel: limit.more,
-								onchange: (v) => save({ songsPerGuest: queueFromStep(v) })
-							}}
-						/>
-						<!-- Self-ruled (RoT §3.1.6): the mocks dropped Show the night with Tonight's moments; it stays, here. -->
-						<SettingsRow
-							label={a.showNight}
-							helper={a.showNightHint}
-							disabledReason={showNightWhy}
-							control={{ kind: 'action', onselect: showNight }}
-						/>
-						<SettingsConfirmRow
-							label={t.host.control.night.label}
-							question={t.confirm.endNight.title}
-							keep={t.turn.singing.keepGoing}
-							act={t.confirm.inRow.endAct}
-							onconfirm={end}
+							label={starting ? t.room.next.starting : t.room.next.start}
+							control={{ kind: 'action', onselect: start }}
 						/>
 					{/if}
+					<SettingsRow
+						label={t.room.phases.lastCall}
+						control={{ kind: 'toggle', checked: room.lastCall, onchange: lastCall }}
+					/>
+					{#if isHost && room.host}
+						<SettingsRow
+							label={t.host.ctl.allLabel}
+							control={{ kind: 'toggle', checked: room.host.all, onchange: lockAll }}
+						/>
+					{/if}
+					<SettingsRow
+						label={limit.label}
+						helper={limit.hint}
+						control={{
+							kind: 'stepper',
+							...queueSteps(room.settings.songsPerGuest, room.settings.processCap),
+							format: (n) => (n === NO_LIMIT_STEP ? limit.none : String(n)),
+							decLabel: limit.fewer,
+							incLabel: limit.more,
+							onchange: (v) => save({ songsPerGuest: queueFromStep(v) })
+						}}
+					/>
+					<!-- Self-ruled (RoT §3.1.6): the mocks dropped Show the night with Tonight's moments; it stays, here. -->
+					<SettingsRow
+						label={a.showNight}
+						helper={a.showNightHint}
+						disabledReason={showNightWhy}
+						control={{ kind: 'action', onselect: showNight }}
+					/>
+					<SettingsConfirmRow
+						label={t.host.control.night.label}
+						question={t.confirm.endNight.title}
+						keep={t.turn.singing.keepGoing}
+						act={t.confirm.inRow.endAct}
+						onconfirm={end}
+					/>
+				{/if}
+			</SettingsGroup>
+			<div data-region="room-group">
+				<SettingsGroup flat>
+					{#each rows as r (r.id)}
+						<SettingsRow
+							label={r.label}
+							control={{
+								kind: 'navigate',
+								href: r.href,
+								current: openRow?.id === r.id,
+								...(locked(r.control)
+									? { tag: { variant: 'neutral', icon: Lock, label: t.host.locked.tag } }
+									: { value: r.value, fix: r.fix, pending: r.pending })
+							}}
+						/>
+					{/each}
 				</SettingsGroup>
-				<div data-region="room-group">
-					<SettingsGroup flat>
-						{#each rows as r (r.id)}
-							<SettingsRow
-								label={r.label}
-								control={{
-									kind: 'navigate',
-									href: r.href,
-									...(locked(r.control)
-										? { tag: { variant: 'neutral', icon: Lock, label: t.host.locked.tag } }
-										: { value: r.value, fix: r.fix })
-								}}
-							/>
-						{/each}
-					</SettingsGroup>
-				</div>
 			</div>
-		</fieldset>
+		</div>
+	</fieldset>
+{/snippet}
+
+<RoomShell title={h.title} back="/" control={null} screen="C-01" ownOffline full={split}>
+	{#if room && split}
+		<SettingsSplit label={h.title} open={openName} deeper={deeper} onback={() => void goto(resolve('/room'))}>
+			{#snippet list()}{@render groups()}{/snippet}
+			{#snippet detail()}
+				<RoomSplitPage split={shown}>{@render opened?.()}</RoomSplitPage>
+			{/snippet}
+		</SettingsSplit>
+	{:else if room}
+		{@render groups()}
 	{/if}
 </RoomShell>
 
