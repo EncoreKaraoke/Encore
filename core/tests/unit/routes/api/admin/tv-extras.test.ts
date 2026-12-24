@@ -72,20 +72,18 @@ const putKey = (cookies: Jar, key: string, body: unknown) =>
 type Answer = { status: number; code?: string; rev?: number; data?: any };
 const json = async (r: Response): Promise<Answer> => ({ status: r.status, ...((await r.json()) as object) });
 
-test('GET: the six defs in order and a fresh box at their defaults; an unlisted def is never in the state', async () => {
+test('GET: the four defs in order and a fresh box at their defaults; an unlisted def is never in the state', async () => {
 	const app = installApp();
 	const r = await json(await list(event(admin(app), PATH)));
 	expect(r.status).toBe(200);
 	expect(r.data.defs.map((d: { key: string }) => d.key)).toEqual([
 		'beat-visualizer',
 		'glow-flicker',
-		'dense-cheers',
-		'hype-meter',
 		'phase-crossfade',
 		'music-video-bg'
 	]);
 	const unlisted = r.data.defs.filter((d: { listed: boolean }) => !d.listed).map((d: { key: string }) => d.key);
-	expect(unlisted).toEqual(['dense-cheers', 'hype-meter', 'music-video-bg']);
+	expect(unlisted).toEqual(['music-video-bg']);
 	const listed = r.data.state.map((s: { key: string }) => s.key);
 	expect(listed).toEqual(['beat-visualizer', 'glow-flicker', 'phase-crossfade']);
 	// A-25 §7: no auto-off names a screen, and this app has none on it.

@@ -66,34 +66,34 @@ test('the window rolls: long frames older than 10 s no longer count', () => {
 afterEach(resetExtrasGuard);
 
 test('the most recently enabled extra goes first; a turned-off one stays off until the box turns it on again', () => {
-	seeMap({ 'dense-cheers': true, 'beat-visualizer': false });
-	seeMap({ 'dense-cheers': true, 'beat-visualizer': true });
-	const map = { 'dense-cheers': true, 'beat-visualizer': true };
+	seeMap({ 'music-video-bg': true, 'beat-visualizer': false });
+	seeMap({ 'music-video-bg': true, 'beat-visualizer': true });
+	const map = { 'music-video-bg': true, 'beat-visualizer': true };
 	expect(nextOff(map)).toBe('beat-visualizer');
 	turnOff('beat-visualizer');
 	expect(extraOn(map, 'beat-visualizer')).toBe(false);
-	expect(nextOff(map)).toBe('dense-cheers');
-	turnOff('dense-cheers');
+	expect(nextOff(map)).toBe('music-video-bg');
+	turnOff('music-video-bg');
 	expect(anyOn(map)).toBe(false);
 	expect(nextOff(map)).toBeNull();
 	// The server agrees (off for this screen), then the admin switches it on again: the screen tries it again.
-	seeMap({ 'dense-cheers': true, 'beat-visualizer': false });
-	seeMap({ 'dense-cheers': true, 'beat-visualizer': true });
+	seeMap({ 'music-video-bg': true, 'beat-visualizer': false });
+	seeMap({ 'music-video-bg': true, 'beat-visualizer': true });
 	expect(extraOn(map, 'beat-visualizer')).toBe(true);
-	expect(extraOn(map, 'dense-cheers')).toBe(false);
+	expect(extraOn(map, 'music-video-bg')).toBe(false);
 });
 
 test('a burst extra (a flicker, a fade) is blamed only while it draws; a mounted one, drawing or not', () => {
 	// glow-flicker on T-04: its ring flickered as the stage arrived, and the row change's slow frame comes later.
-	const map = { 'dense-cheers': true, 'glow-flicker': true };
-	seeMap({ 'dense-cheers': true, 'glow-flicker': false });
+	const map = { 'music-video-bg': true, 'glow-flicker': true };
+	seeMap({ 'music-video-bg': true, 'glow-flicker': false });
 	seeMap(map);
-	expect(nextOff(map)).toBe('dense-cheers');
+	expect(nextOff(map)).toBe('music-video-bg');
 	const stop = drawing('glow-flicker');
 	expect(nextOff(map)).toBe('glow-flicker');
 	stop();
 	stop();
-	expect(nextOff(map)).toBe('dense-cheers');
+	expect(nextOff(map)).toBe('music-video-bg');
 	// Alone and between bursts, nothing is to blame.
 	expect(nextOff({ 'phase-crossfade': true })).toBeNull();
 	const fading = drawing('phase-crossfade');

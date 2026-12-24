@@ -38,7 +38,6 @@ export type {
 	TvNotice,
 	TvScene,
 	TvSnapshot,
-	TvTicker,
 	TvTurn,
 	UndoToken
 } from '$lib/contract';
