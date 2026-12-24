@@ -1561,6 +1561,15 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   the C2–C6 bar with the band the song sits in at its own range, the extremes as a hairline, the block, and the span
   ("1.3 oct"). All of it moves with the room's key (`rangeMeter`). It shows when Key and Guide are locked too: it is
   a fact about the song, not a control. The canvas band's Range (ENC-NGW-012) is the same meter.
+- **Your song** (ENC-NGNOW-005 #5907): on a phone, your own row's words in the line (Now's, or the drawer's) are one
+  `data-push` link, a tap high, to `/you/song/[turnId]` (`now/YourSongPage.svelte` on `EncPushPage`). The head says when, in
+  Mine's words (`mineSubOf`). Then the song with its You tag, Key and Guide for the queued turn (`turn.prefs` through
+  `TurnPrefs`, which On deck shares; the ack toasts "Saved for when your song plays"), its Range (`NowRange` at the
+  turn's key), and the actions: Sing it with someone (G-28's Who with on this turn: `duet.invite` or `duet.open`),
+  Let others go first, Swap, Save to a playlist, and Remove from the line (Undo on the ack, then Back). Only the
+  singer's own rows link; a URL for someone else's turn, or one that's gone, shows a one-line note, but only once the
+  room is in (a cold load says nothing until then). Offline, every action row is disabled. Mine's ⋯ is unchanged,
+  and the wide canvas has no link.
 - **Cheers on Now** (ENC-NGNOW-006 #5908, ENC-NGBE-009 #5934, NEW-01): on someone else's song, `CheersRow` in place
   of the accordion. It shows your last 4 different cheers, newest first (the server's `me.recentCheers`, `cheerRow`),
   seeded with Clap, Love, On fire and Star, then ⋯. One tap sends (`sendCheer`), a halo flashes on the pressed one,

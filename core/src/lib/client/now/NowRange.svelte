@@ -1,17 +1,18 @@
 <!-- ENC-NGBE-010 (NEW-02, now.md `now-range`; AT-BE-11): Now's Range row under Key and Guide. Collapsed, the word, the
   mini bar and "G#3–C5"; open, the C2–C6 bar (the band the song sits in, its extremes, the 5th–95th block) and its span.
-  Key slides all of it. A song with no range data has no row. -->
+  Key slides all of it. A song with no range data has no row. Your song (ENC-NGNOW-005) has the same row for its
+  queued song. -->
 <script lang="ts">
 	import { t } from '$lib/copy';
-	import { party } from '$lib/party/store.svelte';
 	import Up from '$lib/components/enc/icons/Up.svelte';
 	import RangeMeter from './RangeMeter.svelte';
 	import { rangeMeter } from './range';
 
+	let { range, keyShift }: { range: Parameters<typeof rangeMeter>[0]; keyShift: number } = $props();
+
 	const s = t.turn.sound;
 	const AXIS = ['C2', 'C3', 'C4', 'C5', 'C6'];
-	const now = $derived(party.now);
-	const m = $derived(now ? rangeMeter(party.songs.get(now.songId)?.range, now.keyShift) : null);
+	const m = $derived(rangeMeter(range, keyShift));
 	let open = $state(false);
 	const id = $props.id();
 	const pct = (f: number) => `${(f * 100).toFixed(1)}%`;
