@@ -52,7 +52,7 @@ test('AT-W-22: focus puts Recent and Searched tonight in place of the shelves; t
 	await expect(page.locator(`${SEARCH} [data-region="search-bar"]`)).toHaveCount(0);
 	await expect(page.locator('[data-region="discover"]')).toHaveCount(0);
 	const suggest = page.locator('[data-region="search-suggest"]');
-	await expect(suggest.locator('h2')).toHaveText([w.recent, w.tonight]);
+	await expect(suggest.locator('h2')).toHaveText([en.search.recent, en.search.tonight]);
 	await expect(suggest.locator('.chip')).toHaveText(['abba', 'queen', 'duets']);
 	await field(page).pressSequentially('abba', { delay: 50 });
 	await expect(page).toHaveURL(/\/search\?q=abba$/);
@@ -135,7 +135,12 @@ test('ENC-NGW-007: under 37.5em Search keeps its own row and the phone copy', as
 	await page.setViewportSize({ width: 599, height: 900 });
 	await page.goto('/search');
 	await expect(page.locator(`${SEARCH} [data-region="search-bar"] input`)).toBeFocused({ timeout: 10_000 });
-	await expect(page.locator('[data-region="search-suggest"] h2')).toHaveText([en.search.recent, en.search.tonight]);
+	// ENC-NGSR-001: the phone's Keywords follow (Sung before, for Sam who's joined).
+	await expect(page.locator('[data-region="search-suggest"] h2')).toHaveText([
+		en.search.recent,
+		en.search.tonight,
+		en.search.keywords
+	]);
 });
 
 // The states at wide.md's two shot sizes, against baselines, so a drift fails here. WIDE_SEARCH_SHOTS=<dir> also writes

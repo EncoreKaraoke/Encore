@@ -2281,7 +2281,8 @@ over it, on the load's own entry (AR-32).
   the store's live state, so a song that finishes moves up (#4778's batch). The banned-song popup's top row reads
   the same states, so it asks about the row drawn on top.
 - **At 320** the placeholder fits: an empty field's end padding is the small one, as it has no Clear. The
-  "Or try a crate" dots end the link before them, so a wrapped line never starts with "·".
+  "Or try a crate" line is gone: a phone's crates are the hero's scopes (ENC-NGSR-001), and the canvas's focused
+  field shows its chips alone (ENC-NGW-007).
 - shortcut: the crate chips link to G-08's route; the
   fixture-backed cases (`?at=`, `?state=`) come with the fixture probes; the wide layout is phase 5.
 

@@ -2,10 +2,8 @@
 export const wide = {
 	search: (name: string) => `What’ll you sing, ${name}?`,
 	/** ENC-NGW-007: Search in place, in the next-gen Search's words (search.md §5), which the phone takes up with
-	 *  ENC-NGSR-001 and -002. */
+	 *  ENC-NGSR-001 and -002; its chip heads are `search.recent` and `search.tonight`, the phone's now too. */
 	find: {
-		recent: 'Recent',
-		tonight: 'Searched tonight',
 		noMatch: (q: string) => `No match for "${q}"`,
 		try: 'Try',
 		error: "Search didn't load",
