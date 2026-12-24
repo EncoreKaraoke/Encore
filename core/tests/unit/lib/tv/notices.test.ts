@@ -46,8 +46,7 @@ test('the next wake is the soonest expiry still ahead, and none when all have en
 test('TVS-17: T-04 shows notices in its top band, T-07/08/13–16 nowhere, every other screen in its bottom row', () => {
 	expect(noticeSlot('T-04')).toBe('top');
 	for (const s of ['T-07', 'T-08', 'T-13', 'T-14', 'T-15', 'T-16'] as const) expect(noticeSlot(s)).toBeNull();
-	for (const s of ['T-01', 'T-02', 'T-03', 'T-05', 'T-09', 'T-10', 'T-11', 'T-12'] as const)
-		expect(noticeSlot(s)).toBe('row');
+	for (const s of ['T-01', 'T-02', 'T-03', 'T-05', 'T-12'] as const) expect(noticeSlot(s)).toBe('row');
 });
 
 test('a snapshot notice gets its actor from the people the snapshot carries, and keeps {b}', () => {

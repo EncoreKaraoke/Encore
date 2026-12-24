@@ -178,9 +178,7 @@ function roomHooks(app: HubApp, perFrame: HubDepsPerFrame): HubDeps {
 		tvCanKey: () => app.screens?.canKey?.(),
 		// Held before Start the party (D-39), from End the night until its Undo or close (D-23), and after One more song.
 		stageHeld: () => stageHeld(app),
-		cardsDue: () => app.outbox.tvCardsDue(),
 		stemsBusy: (mediaId) => app.stemsConverting?.has(mediaId) ?? false,
-		endCards: () => app.outbox.tvCardEnd(),
 		songEnded: () => app.outbox.songEnded(),
 		nightEnding: () => endedView(app) !== null,
 		partyStarted: () => partyStarted(app),

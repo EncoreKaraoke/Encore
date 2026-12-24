@@ -7,19 +7,7 @@ import type * as Stage from './lazy-stage';
 import type { TvScreenId } from './screen-of';
 import { lazyLoader, retryLoad } from './screens-retry';
 
-const LAZY: ReadonlySet<TvScreenId | null> = new Set([
-	'T-03',
-	'T-05',
-	'T-08',
-	'T-09',
-	'T-10',
-	'T-11',
-	'T-12',
-	'T-13',
-	'T-14',
-	'T-15',
-	'T-16'
-]);
+const LAZY: ReadonlySet<TvScreenId | null> = new Set(['T-03', 'T-05', 'T-08', 'T-12', 'T-13', 'T-14', 'T-15', 'T-16']);
 /** The lazy screens once their chunk is in, and the stage once its own is; null until then. */
 export const screens = $state<{ in: typeof Lazy | null; stage: typeof Stage | null }>({ in: null, stage: null });
 

@@ -38,7 +38,6 @@ export {
 	hasPendingSongs,
 	lastFinishedOf,
 	locksEdge,
-	nextHoldWake,
 	onStageOf,
 	personRefOf,
 	sameMembership,

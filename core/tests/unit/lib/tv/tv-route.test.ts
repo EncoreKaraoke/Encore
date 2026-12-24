@@ -153,8 +153,8 @@ test('tv.patch merge: a later drop wins over an earlier write, a later write ove
 	expect(
 		batch({ type: 'tv.patch', patch: { recap, making } }, { type: 'tv.patch', patch: {}, drop: ['recap'] })
 	).toEqual([{ type: 'tv.patch', patch: { making }, drop: ['recap'] } as Delta]);
-	expect(batch({ type: 'tv.ideas', ideas: [] }, { type: 'tv.ideas', featuredCrate: null })).toEqual([
-		{ type: 'tv.ideas', ideas: [], featuredCrate: null }
+	expect(batch({ type: 'tv.ideas', ideas: [] }, { type: 'tv.ideas', ticker: [] })).toEqual([
+		{ type: 'tv.ideas', ideas: [], ticker: [] }
 	]);
 });
 

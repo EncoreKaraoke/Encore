@@ -1,26 +1,12 @@
-// D-17: POST /api/room/night/show -> ApiOk<{ recap: RecapTotals }>, "Show the night" (T-11 "So far" now). The `night`
-// room control (D-02): anyone joined unless the room's host locked it, and only between songs. See docs/SERVER.md#tonight.
+// D-17: POST /api/room/night/show -> 204, "Show the night". The TV's T-11 "So far" card is gone (#6052): Between shows
+// the next singer and the QR, nothing else. The phone's control still posts here until the wide issue drops it, so
+// this answers 204 and does nothing. It keeps the `night` room control's gate (D-02). See docs/SERVER.md#tonight.
 import type { RequestHandler } from '@sveltejs/kit';
-import { inLine } from '$lib/contract';
 import { getApp } from '$lib/server/app';
-import { apiError } from '$lib/server/host-gate';
-import { apiOk } from '$lib/server/http/api';
-import { recapNow } from '$lib/server/nights/recap';
 import { roomGate, roomGateRefusal } from '$lib/server/rooms/room-gate';
 
 export const POST: RequestHandler = async ({ locals }) => {
-	const app = getApp();
-	const gate = roomGate(app, locals.caller.singer?.id, 'night');
+	const gate = roomGate(getApp(), locals.caller.singer?.id, 'night');
 	if (!gate.ok) return roomGateRefusal(gate);
-	// Never over a song or ahead of one waiting in line: the room is watching the stage then. A stepped-out, held or
-	// failed turn never plays over the recap, so it doesn't block it (the phone's row checks the same line).
-	if (app.state.playback.currentEntryId || app.state.entries.some(inLine))
-		return apiError(409, 'stale', { reason: 'busy' });
-	// The headcount the room's sockets were last sent, so this answer and their `recap` agree.
-	const { recap } = recapNow(app);
-	if (recap.songs === 0) return apiError(404, 'not_found', { reason: 'empty' });
-	// D-21: the new TV shows T-11 for `soFarMs`; this broadcast carries the scene.
-	app.outbox.tvHold({ kind: 'so-far' });
-	app.outbox.roomChanged();
-	return apiOk({ recap });
+	return new Response(null, { status: 204 });
 };

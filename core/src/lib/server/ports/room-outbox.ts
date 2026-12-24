@@ -42,17 +42,8 @@ export interface RoomOutbox {
 	songFailed(singer: PersonRef): void;
 	/** A night-phase step (D-22) out: its deltas, `notice.phase` when `by` switched it, the prompt to its one person. */
 	phaseChanged(step: PhaseStep, by?: PersonRef): void;
-	/** The song on stage ended (#5264): a phase switch held for it applies now, and asks its cards. */
+	/** The song on stage ended (#5264): a phase switch held for it applies now. */
 	songEnded(): void;
-	/** D-21: ask the TV for a between-songs card (T-10, T-11); it shows once the stage is clear. Call `roomChanged`
-	 *  after. */
-	tvHold(card: { kind: 'featured' | 'so-far' }): void;
-	/** The night closed: drop every card on show or waiting. */
-	tvHoldsClear(): void;
-	/** The gap's between-songs card is on show (#5264): the next turn starts once it ends. No room reads as no. */
-	tvCardsDue(): boolean;
-	/** End the card on show, for a person's Play; others keep waiting (#5264). */
-	tvCardEnd(): void;
 }
 
 const quiet = () => {};
@@ -75,10 +66,6 @@ export function quietOutbox(): RoomOutbox {
 		roomChanged: quiet,
 		songFailed: quiet,
 		phaseChanged: quiet,
-		songEnded: quiet,
-		tvHold: quiet,
-		tvHoldsClear: quiet,
-		tvCardsDue: no,
-		tvCardEnd: quiet
+		songEnded: quiet
 	};
 }

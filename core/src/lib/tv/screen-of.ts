@@ -3,8 +3,7 @@
 import type { TvScene, TvSnapshot } from '$lib/contract';
 import type { TvShell } from './env';
 
-export type TvScreenId =
-	`T-${'01' | '02' | '03' | '04' | '05' | '07' | '08' | '09' | '10' | '11' | '12' | '13' | '14' | '15' | '16'}`;
+export type TvScreenId = `T-${'01' | '02' | '03' | '04' | '05' | '07' | '08' | '12' | '13' | '14' | '15' | '16'}`;
 
 /** What the page knows that the snapshot doesn't. */
 export interface TvLocal {
@@ -28,15 +27,12 @@ const BY_SCENE: Record<TvScene, TvScreenId> = {
 	making: 'T-05',
 	'tap-for-sound': 'T-07',
 	test: 'T-08',
-	phase: 'T-09',
-	featured: 'T-10',
-	'so-far': 'T-11',
 	finale: 'T-12'
 };
 
 /** #4133: the screens a TV may reload on to move to a new build: the night's start and the moments between turns.
  *  Never an intro or a song (T-03, T-04), the finale, or a screen waiting for a tap (T-07). */
-const QUIET: ReadonlySet<TvScreenId> = new Set(['T-01', 'T-02', 'T-09', 'T-10', 'T-11', 'T-16']);
+const QUIET: ReadonlySet<TvScreenId> = new Set(['T-01', 'T-02', 'T-16']);
 /** A browser may block sound after a reload (T-07) with nobody at the TV to tap, so it reloads only before the night's
  *  first song or offline, never between turns, where a T-07 would stall the hand-off (#4151 review). */
 const QUIET_BROWSER: ReadonlySet<TvScreenId> = new Set(['T-01', 'T-02', 'T-16']);
@@ -65,7 +61,7 @@ export function screenOf(tv: TvSnapshot, local: TvLocal): TvScreenId {
 	// T-07 leaves on the press (DL-TV-21, #5263): with this page's sound working, the server's blocked flag is old news,
 	// so the TV shows the intro, the stage or the room until the next snapshot brings the scene under it. A song still
 	// in its intro is T-03's, never the stage's (#5352).
-	// shortcut: T-05, T-09 and T-10 come one round trip later (their payload rides only with their scene); the server
+	// shortcut: T-05 comes one round trip later (their payload rides only with their scene); the server
 	// would send the scene under T-07 to show them at once.
 	if (tv.scene === 'tap-for-sound' && local.audio === 'ok')
 		return tv.now

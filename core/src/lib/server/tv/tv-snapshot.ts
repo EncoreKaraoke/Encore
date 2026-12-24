@@ -17,7 +17,6 @@ import type {
 	RoomSnapshot,
 	Slot,
 	Turn,
-	TvFeaturedCrate,
 	TvIdea,
 	TvLastSong,
 	TvMaking,
@@ -46,9 +45,6 @@ import { TV_NOTICE_MS } from './tv-notices';
 export const TV_TIMINGS: TvTimings = {
 	noticeMs: TV_NOTICE_MS,
 	bandMs: 5_000,
-	featuredMs: 10_000,
-	soFarMs: 10_000,
-	phaseMs: 8_000,
 	reelCardMs: 5_000
 };
 
@@ -74,10 +70,8 @@ export interface TvFacts {
 	/** Wall clock, ms. */
 	now: number;
 	screen: TvScreenState;
-	/** The featured crate as the TV shows it (`tv/featured.ts`); absent with none. */
-	featuredCrate?: TvFeaturedCrate;
 	/** What the scene's payload reads that the room does not hold yet (D-47). */
-	payload?: Omit<PayloadFacts, 'phase' | 'recap'>;
+	payload?: Omit<PayloadFacts, 'recap'>;
 	/** T-05: a song's step rows from its jobs, the box's wait for it and when its making failed; read only for the turn
 	 *  T-05 would show (`makingTurnOf`). */
 	making?: (songId: string) => MakingFacts;
@@ -99,7 +93,7 @@ export interface TvFacts {
 	/** D-48: the TV extras this screen renders, the effective map only (AR-47). */
 	extras?: TvSnapshot['extras'];
 	/** Scene facts today's room does not hold yet; each defaults to its "not built" value. */
-	scene?: Partial<Pick<SceneInput, 'boxReady' | 'ended' | 'audioBlocked' | 'testing' | 'hold'>> & {
+	scene?: Partial<Pick<SceneInput, 'boxReady' | 'ended' | 'audioBlocked' | 'testing'>> & {
 		introEndsAt?: number | null;
 		/** The song on stage plays on (the hub's `isPlaying`): after End now, one with under 30 s left (#5355). A
 		 *  fixture room's finale holds its last song as sung, so it leaves this out. */
@@ -263,11 +257,10 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 					intro: now.state === 'intro'
 				}
 			: null,
-		hold: facts.scene?.hold ?? null,
 		making: !now && !!making
 	};
 	const sceneOf = scene(input);
-	const recap = sceneOf === 'so-far' || sceneOf === 'finale' ? room.recap : undefined;
+	const recap = sceneOf === 'finale' ? room.recap : undefined;
 	const makingShown = sceneOf === 'making' ? making : undefined;
 	const last = facts.payload?.last;
 
@@ -291,9 +284,7 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 		now?.partner,
 		// T-04's band "Paused by {name}".
 		now?.pausedBy,
-		r.host?.by,
-		// T-10's kicker "Picked by {name}" (#4951): whoever featured the crate, else its maker.
-		facts.featuredCrate?.by
+		r.host?.by
 	];
 	const shown = new Set(refs.filter((p): p is PersonRef => !!p).map((p) => p.singerId));
 	const people: TvSnapshot['people'] = {};
@@ -316,7 +307,6 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 		...facts.payload,
 		...(reelStartedAt !== undefined && { reelStartedAt }),
 		...(makingShown && { making: makingShown }),
-		phase: r.phase,
 		recap,
 		named: (id) => id in people
 	});
@@ -375,7 +365,6 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 				: null,
 		nextUp,
 		ideas: (facts.ideas ?? []).slice(0, TV_IDEAS),
-		...(facts.featuredCrate && { featuredCrate: facts.featuredCrate }),
 		ticker: tvTickerOf(
 			room.recap?.loud ?? null,
 			// #5279: "Newest here" invites someone in, so never one who has sung tonight; none such among the

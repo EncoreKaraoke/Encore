@@ -295,9 +295,6 @@ export const STATES = {
 	/** T-06 (#2115): T-02 with its band up: the song on stage was just skipped by someone here, or couldn't play. */
 	'T-06/skipped': 'T-06/skipped',
 	'T-06/failed': 'T-06/failed',
-	/** T-11 (#2121): between songs, someone asked for the night so far, so the TV shows its 10 s card with the moment's
-	 *  recap (D-17). */
-	'T-11': 'T-11',
 	/** T-08 (#2118): someone on Ready for tonight played the test tone, and the room hasn't answered yet (D-13). */
 	'T-08': 'T-08',
 	/** T-03 (#2112): the first turn in the line takes the stage in its 5 s intro; `/duet` a duet (Bartholomew &
@@ -312,19 +309,11 @@ export const STATES = {
 	'T-03/calling': 'T-03/calling',
 	/** T-03 test 11 (DL-OWN-22): the song's first line is 8 s in, so it plays from the intro's start; T-04 at 6 s. */
 	'T-03/lead-in': 'T-03/lead-in',
-	/** T-09 (#2119): the night just changed to that phase, between songs, so the TV shows its 8 s card (D-22). */
-	'T-09/warmup': 'T-09/warmup',
-	'T-09/peak': 'T-09/peak',
-	'T-09/late': 'T-09/late',
 	/** T-05 at any moment with a song on stage: that song is still being made (stems working); `/error`, its vocals
 	 *  step failed; `/duet`, the song on stage is a duet's (the duet moment's, or a crowd's as T-04/duet's). */
 	'T-05': 'T-05',
 	'T-05/error': 'T-05/error',
 	'T-05/duet': 'T-05/duet',
-	/** T-10 (#2120): a crate was just featured, between songs, so the TV shows its 10 s card (D-09); `long` names it
-	 *  at the 24-character cap. */
-	'T-10': 'T-10',
-	'T-10/long': 'T-10/long',
 	/** T-04 (ENC-TVS-604): the moment's own song on stage, as it is (the prototype's `#T-04`); paused by the host (else
 	 *  Alex), as `paused`; the last 20 s with someone next; no lyrics. */
 	'T-04': 'T-04',

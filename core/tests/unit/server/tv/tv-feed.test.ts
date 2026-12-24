@@ -4,23 +4,14 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { EMPTY_SONG_PROFILE, type Media } from '$lib/contract';
 import type { RecapTotals, RoomSnapshot, TvSnapshot } from '$lib/contract/state';
-import { migratedDb, seedRows } from '$lib/server/db/test-db';
-import { Crates } from '$lib/server/crates/repository';
-import { RoomRepository } from '$lib/server/rooms/repository';
-import { SingerRepository } from '$lib/server/singers/repository';
-import { PendingDeletes } from '$lib/server/media/library-manage';
 import { maxScreens, PENDING_RELOAD_MS, TvScreens } from '$lib/server/rooms/tv-screens';
 import { finaleCards, scenePayload, type SceneInput } from '$lib/server/tv/scene';
-import { tvFeaturedCrate, TV_CRATE_SONGS } from '$lib/server/tv/featured';
 import { lyricDocFor } from '$lib/server/tv/lyric-doc';
 import { lyricsOfDoc } from '$lib/tv/screens/t04';
 import { buildLines } from '$lib/tv/stage/lyricsEngine';
 import { diffTv } from '$lib/server/tv/tv-diff';
 import { buildTvSnapshot, TV_TIMINGS, type TvFacts } from '$lib/server/tv/tv-snapshot';
-
-type FeaturedApp = Parameters<typeof tvFeaturedCrate>[0];
 import { toRoomSettings } from '$lib/contract/settings';
 import { DEFAULT_ROOM_SETTINGS } from '$lib/contract/core/settings';
 import { at } from '$test';
@@ -36,7 +27,6 @@ const input = (over: Partial<SceneInput> = {}): SceneInput => ({
 	audioBlocked: false,
 	testing: false,
 	stage: null,
-	hold: null,
 	...over
 });
 const recap = (over: Partial<RecapTotals> = {}): RecapTotals => ({
@@ -54,20 +44,8 @@ const recap = (over: Partial<RecapTotals> = {}): RecapTotals => ({
 describe('scene payloads (D-47)', () => {
 	test('every hold is a server time, so a reload mid-hold resumes at the right second', () => {
 		const intro = input({ stage: { introEndsAt: T0 + 4000, songReady: true } });
-		expect(scenePayload('intro', intro, { phase: 'peak' })).toEqual({ scene: 'intro', introEndsAt: iso(T0 + 4000) });
-		const featured = input({ hold: { kind: 'featured', endsAt: T0 + 10_000 } });
-		expect(scenePayload('featured', featured, { phase: 'peak' })).toEqual({
-			scene: 'featured',
-			endsAt: iso(T0 + 10_000)
-		});
-		const phase = input({ hold: { kind: 'phase', endsAt: T0 + 8000, from: 'peak', to: 'late' } });
-		expect(scenePayload('phase', phase, { phase: 'late' })).toEqual({
-			scene: 'phase',
-			endsAt: iso(T0 + 8000),
-			from: 'peak',
-			to: 'late'
-		});
-		expect(scenePayload('finale', input(), { phase: 'late', reelStartedAt: T0 - 3000 })).toMatchObject({
+		expect(scenePayload('intro', intro, {})).toEqual({ scene: 'intro', introEndsAt: iso(T0 + 4000) });
+		expect(scenePayload('finale', input(), { reelStartedAt: T0 - 3000 })).toMatchObject({
 			scene: 'finale',
 			reelStartedAt: iso(T0 - 3000)
 		});
@@ -75,7 +53,7 @@ describe('scene payloads (D-47)', () => {
 
 	test('a scene with nothing timed carries only its name; the lobby names the song that just ended', () => {
 		for (const sc of ['singing', 'attract', 'waiting', 'test', 'tap-for-sound'] as const)
-			expect(scenePayload(sc, input(), { phase: 'peak' })).toEqual({ scene: sc });
+			expect(scenePayload(sc, input(), {})).toEqual({ scene: sc });
 		const last = {
 			turnId: 't1',
 			songId: 'm1',
@@ -83,8 +61,8 @@ describe('scene payloads (D-47)', () => {
 			skipped: false,
 			endedAt: iso(T0 - 1000)
 		};
-		expect(scenePayload('lobby', input(), { phase: 'peak', last })).toEqual({ scene: 'lobby', last });
-		expect(scenePayload('lobby', input(), { phase: 'peak' })).toEqual({ scene: 'lobby' });
+		expect(scenePayload('lobby', input(), { last })).toEqual({ scene: 'lobby', last });
+		expect(scenePayload('lobby', input(), {})).toEqual({ scene: 'lobby' });
 	});
 
 	test("the finale's cards drop every card with nothing true to say, so the TV's '2 of 6' is the server's", () => {
@@ -177,10 +155,6 @@ describe('the TV snapshot and its deltas (D-47)', () => {
 		expect(diffTv({ ...held, scene: 'lobby' }, moved)).toEqual([
 			{ type: 'tv.scene', scene: 'lobby', payload: moved.scenePayload }
 		]);
-
-		const crate = { id: 'c1', name: 'Duets', songs: [] };
-		expect(diffTv({ ...prev, featuredCrate: crate }, prev)).toEqual([{ type: 'tv.ideas', featuredCrate: null }]);
-		expect(diffTv(prev, { ...prev, featuredCrate: crate })).toEqual([{ type: 'tv.ideas', featuredCrate: crate }]);
 	});
 });
 
@@ -217,83 +191,6 @@ describe('screens (D-47)', () => {
 		expect(s.setAudioBlocked('r', 'tvB', true)).toBe(false);
 		expect(s.audioBlocked('r', 'tvB')).toBe(true);
 		expect(s.audioBlocked('r', 'tvA')).toBe(false);
-	});
-});
-
-describe('the featured crate on the TV (D-47)', () => {
-	const song = (id: string, ready = true): Media =>
-		({
-			id,
-			source: 'youtube',
-			sourceRef: `ref-${id}`,
-			title: `Song ${id}`,
-			artist: 'Artist',
-			durationSec: 200,
-			stemStatus: ready ? 'ready' : 'queued',
-			lyricsStatus: 'ready',
-			...(ready && { instrumentalRef: `derived/stems/${id}.flac` }),
-			songProfile: EMPTY_SONG_PROFILE
-		}) as Media;
-
-	function appWith(sungTonight: string[]) {
-		const db = seedRows(migratedDb(), { media: ['m1', 'm2', 'm3', 'm4', 'm5'] });
-		const rooms = new RoomRepository(db);
-		const room = rooms.ensureActive(T0);
-		const singers = new SingerRepository(db);
-		const app = {
-			rooms,
-			activeRoomId: room.id,
-			singers,
-			crates: new Crates(db),
-			workerHub: { canMake: () => true },
-			mediaById: new Map<string, Media>(['m1', 'm2', 'm3', 'm4', 'm5'].map((id) => [id, song(id, id !== 'm2')])),
-			pendingDeletes: new PendingDeletes(() => {}),
-			state: { entries: [] as Record<string, unknown>[] },
-			jobs: { songFailed: () => false },
-			nights: { currentNight: () => 'n1', nightSongs: () => sungTonight },
-			now: () => T0
-		};
-		return { app: app as unknown as FeaturedApp, raw: app };
-	}
-
-	test('at most 3 songs, each ready and not sung tonight; by is who featured it, else the maker', () => {
-		const { app, raw } = appWith(['m3']);
-		const maker = raw.singers.create('Ruth', 2, T0, raw.activeRoomId);
-		const crate = raw.crates.create(raw.activeRoomId, 'Duets', null, maker.id, T0);
-		for (const id of ['m1', 'm2', 'm3', 'm4', 'm5']) raw.crates.addItem(crate.id, id, T0);
-		raw.rooms.setFeatured(raw.activeRoomId, crate.id, null, T0);
-
-		const tv = tvFeaturedCrate(app)!;
-		expect(tv.songs.map((s) => s.id)).toEqual(['m1', 'm4', 'm5']);
-		expect(tv.songs.length).toBeLessThanOrEqual(TV_CRATE_SONGS);
-		// Featured by its phase: no actor, so the kicker names the crate's maker.
-		expect(tv.by).toEqual({ singerId: maker.id });
-
-		const alex = raw.singers.create('Alex', 1, T0, raw.activeRoomId);
-		raw.rooms.setFeatured(raw.activeRoomId, crate.id, alex.id, T0);
-		expect(tvFeaturedCrate(app)!.by).toEqual({ singerId: alex.id });
-
-		raw.rooms.setFeatured(raw.activeRoomId, null, null, T0);
-		expect(tvFeaturedCrate(app)).toBeUndefined();
-	});
-
-	test('a crate with nothing ready to grab is not on the TV, so T-10 never shows it (T-10 §5)', () => {
-		const { app, raw } = appWith(['m1']);
-		const maker = raw.singers.create('Ruth', 2, T0, raw.activeRoomId);
-		const crate = raw.crates.create(raw.activeRoomId, 'Slow ones', null, maker.id, T0);
-		for (const id of ['m1', 'm2']) raw.crates.addItem(crate.id, id, T0);
-		raw.rooms.setFeatured(raw.activeRoomId, crate.id, null, T0);
-		expect(tvFeaturedCrate(app)).toBeUndefined();
-	});
-
-	test("#4544: a song a waiting Surprise turn names is never on the TV's crate card", () => {
-		const { app, raw } = appWith([]);
-		const maker = raw.singers.create('Ruth', 2, T0, raw.activeRoomId);
-		const crate = raw.crates.create(raw.activeRoomId, 'Duets', null, maker.id, T0);
-		for (const id of ['m1', 'm3', 'm4', 'm5']) raw.crates.addItem(crate.id, id, T0);
-		raw.rooms.setFeatured(raw.activeRoomId, crate.id, null, T0);
-		raw.state.entries.push({ id: 'e-1', singerId: maker.id, mediaId: 'm1', status: 'queued', surprise: true });
-		expect(tvFeaturedCrate(app)!.songs.map((s) => s.id)).toEqual(['m3', 'm4', 'm5']);
 	});
 });
 

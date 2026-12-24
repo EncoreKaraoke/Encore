@@ -43,7 +43,7 @@ export interface RoomFanoutRoom {
 	ring: ReturnType<typeof createRoomRing>['ring'];
 	presence: Pick<ReturnType<typeof createRoomPresence>, 'sockets'>;
 	view: Pick<RoomView, 'stageBeat' | 'roomFacts' | 'viewOf' | 'asPhone'>;
-	roomTv: Pick<RoomTv, 'holds' | 'timedBroadcast' | 'turnWaits' | 'armHold' | 'tvSnapshotOf'>;
+	roomTv: Pick<RoomTv, 'armHold' | 'tvSnapshotOf'>;
 	/** D-24: the singers being removed now, and by whom; `room.ts`'s `removedYou` fills it for one broadcast. */
 	removing: Map<string, PersonRef>;
 	cheersNow: () => Cheers;
@@ -68,7 +68,7 @@ export function createRoomFanout({
 	const state = app.state;
 	const roomSockets = presence.sockets;
 	const { stageBeat, roomFacts, viewOf, asPhone } = view;
-	const { holds, timedBroadcast, turnWaits, armHold, tvSnapshotOf } = roomTv;
+	const { armHold, tvSnapshotOf } = roomTv;
 
 	// The room as a TV sees it after the last broadcast: what the ring's deltas are taken from.
 	let tvView: RoomSnapshot | null = null;
@@ -129,8 +129,6 @@ export function createRoomFanout({
 	 *  room it last had, coalesced. */
 	function broadcastNow(e: ServerEvent | null, cheered: boolean): void {
 		const topic = broadcastTopicFor(app.activeRoomId);
-		// The card on show as this broadcast begins: building the views below can run it out (#5475).
-		const cardOnShow = holds.endsAt();
 		const secret = hiddenFrom(state.entries, undefined).length > 0;
 		// D-37: "You're up" once per start, to every phone of the turn's singer and accepted partner, never the TV.
 		const start = youUpStart(state.entries, state.playback, {
@@ -149,17 +147,11 @@ export function createRoomFanout({
 		const sync = quick ? null : syncNow();
 		const facts = quick ? null : roomFacts();
 		const nextTv = quick ? { ...tvView!, cheers: cheersNow() } : viewOf(undefined, sync!, facts!);
-		// #5264: a card asked for shows, and gets its end, on core's clock whether or not a TV is connected.
-		const cardWas = holds.endsAt();
-		holds.at(app.now(), nextTv.now === null, turnWaits());
-		// #5351: a card cut short with none to replace it hands the gap on now; its timer was the turn's only start.
-		if (holds.cut() && !holds.due(app.now())) setTimeout(timedBroadcast, 0);
-		const newCard = holds.endsAt() !== cardWas;
 		const roomWide = diffSnapshots(tvView ?? nextTv, nextTv).filter((x) => x.type !== 'me.patch');
 		// #4242: `nowplaying:changed` follows every line op's own publish, so it usually finds the room as that left it.
 		// When neither the room as a TV sees it nor any TV screen's own state moved, no socket's view is rebuilt for it.
 		// A beat whose minute moved is in `roomWide`, so it is never skipped. Pinned by one-broadcast.test.ts.
-		const still = !newCard && roomWide.length === 0;
+		const still = roomWide.length === 0;
 		if (e?.type === 'nowplaying:changed' && tvView && still && !tvScreenMoved(topic, nextTv)) return;
 		// D-26: this broadcast carries the current minute's onset window to every socket (a reaction's carries the last).
 		if (!quick) stageBeat.markSent(state.playback.positionSec);
@@ -208,9 +200,6 @@ export function createRoomFanout({
 		}
 		tv.boundary();
 		armHold();
-		// A card that ran out inside this broadcast, before its timer fired, took that timer with it: its end still
-		// starts the turn that waited for it, as the timer would have (#5475). A slow timer stalled the room here.
-		if (cardOnShow !== null && holds.endsAt() === null) setTimeout(timedBroadcast, 0).unref?.();
 		if (state.playback.currentEntryId !== stageSeen) {
 			stageSeen = state.playback.currentEntryId;
 			stageMoved();

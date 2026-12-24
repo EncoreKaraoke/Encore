@@ -1,15 +1,7 @@
 // What the TV shows, decided on the server as a pure function of room state (03 D-21): the TV keeps no story logic, so
 // a reload lands on the same scene (TV-44). Relative imports only: server.ts reaches this.
 
-import type {
-	Phase,
-	RecapTotals,
-	TvLastSong,
-	TvMaking,
-	TvRecapCardKind,
-	TvScene,
-	TvScenePayload
-} from '../../contract/state';
+import type { RecapTotals, TvLastSong, TvMaking, TvRecapCardKind, TvScene, TvScenePayload } from '../../contract/state';
 
 export interface SceneInput {
 	/** Wall clock, ms. */
@@ -28,9 +20,6 @@ export interface SceneInput {
 	testing: boolean;
 	/** The song on stage, or null between songs. `playing`: it plays on, not paused (the hub's `isPlaying`). */
 	stage: { introEndsAt: number | null; songReady: boolean; playing?: boolean; intro?: boolean } | null;
-	/** A between-songs card on show (phase change, featured crate, the night so far) and when it ends. A phase card
-	 *  names the change. */
-	hold: { kind: 'phase' | 'featured' | 'so-far'; endsAt: number; from?: Phase; to?: Phase } | null;
 	/** T-05: nothing on stage, and the first turn in line is being made (or its making failed under 3 s ago). */
 	making?: boolean;
 }
@@ -46,8 +35,6 @@ export interface PayloadFacts {
 	recap?: RecapTotals;
 	/** Whom the TV can name (its `people`), for the cards that name someone. */
 	named?: (singerId: string) => boolean;
-	/** The phase now, for a phase card that names no change. */
-	phase: Phase;
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -85,16 +72,6 @@ export function scenePayload(sc: TvScene, s: SceneInput, f: PayloadFacts): TvSce
 				scene: 'making',
 				making: f.making ?? { songId: '', title: '', artist: '', for: { singerId: '' }, steps: [], pct: 0 }
 			};
-		case 'featured':
-		case 'so-far':
-			return { scene: sc, endsAt: iso(s.hold?.endsAt ?? s.now) };
-		case 'phase':
-			return {
-				scene: 'phase',
-				endsAt: iso(s.hold?.endsAt ?? s.now),
-				from: s.hold?.from ?? f.phase,
-				to: s.hold?.to ?? f.phase
-			};
 		case 'finale':
 			// The reel starts at the night's end (`RoomView.ended.at`, tv-snapshot.ts); `now` only when that is unknown.
 			return { scene: 'finale', reelStartedAt: iso(f.reelStartedAt ?? s.now), cards: finaleCards(f.recap, f.named) };
@@ -118,7 +95,6 @@ export function scene(s: SceneInput): TvScene {
 		return 'singing';
 	}
 	if (!s.started || s.here === 0) return 'attract';
-	if (s.hold && s.now < s.hold.endsAt) return s.hold.kind;
 	if (s.making) return 'making';
 	return 'lobby';
 }

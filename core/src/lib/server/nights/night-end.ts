@@ -311,7 +311,5 @@ function closeNight(app: NightEndDeps, at: number): void {
 	// Tonight's phase, its mode and Last call: the next night starts fresh, from now (#4876). Optional only for unit
 	// harnesses.
 	app.phases?.reset();
-	// A TV card still waiting from this night never shows in the next party's lobby (#2677).
-	app.outbox.tvHoldsClear();
 	app.outbox.roomChanged();
 }
