@@ -86,12 +86,21 @@ export function hasKey(p: SongProfile | null | undefined): p is ProfileWithKey {
 	);
 }
 
-/** What {@link hasVocalRange} narrows to. */
-export type ProfileWithRange = SongProfile & { lowMidi: number; highMidi: number; p05Midi: number; p95Midi: number };
+/** The range fields alone: a whole `SongProfile`, or the wire `Song.range` (NEW-02). */
+export type RangeSource = Pick<SongProfile, 'lowMidi' | 'highMidi' | 'p05Midi' | 'p95Midi'>;
+
+/** What {@link hasVocalRange} narrows to, and the wire's `Song.range`. */
+export type VocalRange = { lowMidi: number; highMidi: number; p05Midi: number; p95Midi: number };
 
 /** Narrows `p`, so callers need no non-null assertions. */
-export function hasVocalRange(p: SongProfile | null | undefined): p is ProfileWithRange {
+export function hasVocalRange<P extends RangeSource>(p: P | null | undefined): p is P & VocalRange {
 	return !!p && p.lowMidi !== null && p.highMidi !== null && p.p05Midi !== null && p.p95Midi !== null;
+}
+
+/** NEW-02: the measured range a song carries on the wire, or undefined with none. */
+export function vocalRangeOf(p: SongProfile | null | undefined): VocalRange | undefined {
+	if (!hasVocalRange(p)) return undefined;
+	return { lowMidi: p.lowMidi, highMidi: p.highMidi, p05Midi: p.p05Midi, p95Midi: p.p95Midi };
 }
 
 /** Wrapping; a negative shift is handled without a negative modulo. */
@@ -125,7 +134,7 @@ export function midiToNoteName(midi: number): string {
 }
 
 /** `'D3 - A4'`. The dash is ASCII — see the header note. */
-export function rangeLabel(p: SongProfile | null | undefined, semitones = 0): string | null {
+export function rangeLabel(p: RangeSource | null | undefined, semitones = 0): string | null {
 	if (!hasVocalRange(p)) return null;
 	const shift = Math.trunc(semitones);
 	return `${midiToNoteName(p.p05Midi + shift)} - ${midiToNoteName(p.p95Midi + shift)}`;
@@ -133,7 +142,7 @@ export function rangeLabel(p: SongProfile | null | undefined, semitones = 0): st
 
 /** MEASURED OVER THE SAME PAIR `rangeLabel` prints, because the two render adjacent as one value. Takes no
  *  `semitones`: an interval is shift-invariant. */
-export function rangeOctaves(p: SongProfile | null | undefined): number | null {
+export function rangeOctaves(p: RangeSource | null | undefined): number | null {
 	if (!hasVocalRange(p)) return null;
 	return Math.round(((p.p95Midi - p.p05Midi) / 12) * 10) / 10;
 }
@@ -187,7 +196,7 @@ export function voiceBandZones(): { id: VoiceBandId; label: string; lowMidi: num
 }
 
 /** From where the song LIVES, using the TRUE overlapping ranges and never the display zones. */
-export function voiceBandFor(p: SongProfile | null | undefined, semitones = 0): VoiceBand | null {
+export function voiceBandFor(p: RangeSource | null | undefined, semitones = 0): VoiceBand | null {
 	if (!hasVocalRange(p)) return null;
 	const shift = Math.trunc(semitones);
 	const songCentre = (p.p05Midi + p.p95Midi) / 2 + shift;
@@ -204,14 +213,14 @@ export function voiceBandFor(p: SongProfile | null | undefined, semitones = 0): 
 }
 
 /** Describes the song, never the singer. */
-export function voiceBandSentence(p: SongProfile | null | undefined, semitones = 0): string | null {
+export function voiceBandSentence(p: RangeSource | null | undefined, semitones = 0): string | null {
 	const band = voiceBandFor(p, semitones);
 	return band ? `Sits in ${band.label.toLowerCase()} range` : null;
 }
 
 /** 0..1 fractions of the axis, CLAMPED so a freak measurement renders at the edge rather than overflowing. */
 export function rangeBarFractions(
-	p: SongProfile | null | undefined,
+	p: RangeSource | null | undefined,
 	semitones = 0
 ): { lo: number; hi: number; blockLo: number; blockHi: number } | null {
 	if (!hasVocalRange(p)) return null;
