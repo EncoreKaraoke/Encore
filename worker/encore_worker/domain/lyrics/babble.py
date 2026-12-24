@@ -6,7 +6,7 @@ The rule and the corpus it was measured on: docs/arch/04-alignment.md §5.6.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 
 from encore_worker.domain.lyrics import language
 
@@ -36,6 +36,13 @@ def babble_share(texts: Iterable[str]) -> float:
 #: Below this share of the sheets' letters, a script is not one the song is written in (a quoted word, a
 #: credit line).
 FOREIGN_SHARE = 0.05
+#: A transcript this much one script, against sheets mostly in another, must share at least
+#: `QUOTED_WORDS` of its words with them: a chorus the sheets quote, not a mistranscript in that script.
+ONE_SCRIPT_SHARE = 0.9
+QUOTED_WORDS = 0.5
+#: Scripts whose songs' sheets are often written romanised (romaji, pinyin, romaja, Thai karaoke, Hinglish),
+#: so an all-Latin sheet does not say such a transcript is foreign.
+ROMANISED = frozenset({language.HAN, language.KANA, language.HANGUL, "Thai", "Devanagari"})
 
 
 def foreign_script(heard: Iterable[str], sheets: Iterable[str]) -> str | None:
@@ -44,17 +51,44 @@ def foreign_script(heard: Iterable[str], sheets: Iterable[str]) -> str | None:
     Whisper names a language for every recording and transcribes into it whether or not it is the one sung:
     on #6113's set a Thai song came back as English words and a Hindi one was heard as Urdu. The sheets say
     what the song is written in even when they could not be timed; with no sheet there is nothing to compare.
+    Where the sheets quote the transcript's script (an English chorus), its words must be theirs (#6148).
     """
-    heard_script, _share = language.dominant_of(language.script_histogram(heard))
-    counts = language.script_histogram(sheets)
+    said, written_lines = list(heard), list(sheets)
+    heard_script, heard_share = language.dominant_of(language.script_histogram(said))
+    counts = language.script_histogram(written_lines)
     total = sum(counts.values())
     if not heard_script or not total:
         return None
+    written, written_share = language.dominant_of(counts)
+    if written == language.LATIN and heard_script in ROMANISED:
+        return None  # shortcut: compares no words, so another language in that script passes too
     share = counts[heard_script] / total
-    if share >= FOREIGN_SHARE:
+    if share < FOREIGN_SHARE:
+        return (
+            f"it is in {heard_script} script, and the song's lyrics are {written} "
+            f"({share:.0%} {heard_script})"
+        )
+    if written == heard_script or heard_share < ONE_SCRIPT_SHARE or written_share < 0.5:
         return None
-    written, _ = language.dominant_of(counts)
-    return f"it is in {heard_script} script, and the song's lyrics are {written} ({share:.0%} {heard_script})"
+    quoted = set(_words(written_lines, heard_script))
+    words = _words(said, heard_script)
+    found = sum(1 for word in words if word in quoted) / len(words) if words else 1.0
+    if found >= QUOTED_WORDS:
+        return None
+    return (
+        f"it is all {heard_script} script, the song's lyrics are mostly {written}, and {found:.0%} of its "
+        f"words are in them"
+    )
+
+
+def _words(texts: Sequence[str], script: str) -> list[str]:
+    """The casefolded words of `texts` written in `script`."""
+    return [
+        word.casefold()
+        for text in texts
+        for word in re.findall(r"\w+", text)
+        if language.dominant_of(language.script_histogram([word]))[0] == script
+    ]
 
 
 def babble(texts: Iterable[str]) -> str | None:

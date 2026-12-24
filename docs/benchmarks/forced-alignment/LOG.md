@@ -10188,3 +10188,54 @@ when a silent run of at least 0.75 s sits inside its first 2 words with at most 
 simulation it moves `blind` lines within ±500 ms from 91.84% to 92.65% and gross lines from 19 to 18, with
 no line worse past 2 s and no added time.
 
+## #6137: Thai and Korean word timing, gated; Hindi measured and not routed (2026-12-24)
+
+All runs are `run_align` on CPU at production defaults (`--asr whisper --detector lingua`), on AMLL synced
+sheets with hand-checked line truth. "Wrecked" means any line more than 5 s off, or more than 10% of lines
+more than 2 s off. The bar: no route may make a song worse than main.
+
+**Lift fits** (`lift_gate`, MMS_FA under `mms-roman`, on the stem):
+
+| language | songs | right texts, min lift | wrong texts, max lift | row shipped |
+| --- | --- | --- | --- | --- |
+| ko | 8 | 0.3136 | 0.0546 | bands 0.15/0.35 stem, 0.05/0.25 mix |
+| th | 6 | 0.2277 | 0.0430 | bands 0.10/0.25 stem, 0.05/0.15 mix |
+| hi | 5 | 0.6712 | 0.0773 | none (not routed) |
+
+Hindi's mix fit (0.15/0.55) is wider still, but its own bundle overlaps (gap −0.447), so only MMS_FA could
+carry it.
+
+**Line gates** (`line_gate`, the LINE_SYNC share): ko fits **0.8** (28 of 104 right texts refused, 0 gross).
+For th and hi no share reached 0 gross, because some sheets' own truth is displaced. th takes the
+uncalibrated 0.5.
+
+**Accuracy.** Thai has no syllable truth, so its row records line onsets within 500 ms in claim mode:
+**66.17%** on the 6 sheets (`results/r6137-th-mms-run_align.json`). Hindi read 94.44% on its one clean
+song (`results/r6137-hi-mms-run_align.json`, kept as a record).
+
+**Blind routing wrecked songs, so ko and th are synced-only.** Routed on an untimed sheet, Thai published 4
+of 6 songs where main says no lyrics: klaekhae had a line 33 s off, and thaarao had 4 tail lines over
+silence 21 s past the singing. Korean timed geojitmal onto the wrong repeats (12 s). Blind ko would have
+saved 7 songs, but one wreck fails the bar, so it is gated off; the flip is one field. Hindi blind wrecked
+kesariya (13 s) and three more.
+
+**Before and after** (base: main with #6144; head: this change):
+
+| case | base | head |
+| --- | --- | --- |
+| th blind, 6 songs | refused on all 6 | refused on all 6 |
+| th claim: fontokmai, khopfa, thaarao | refused | fine; thaarao 41 of 62 lines within 500 ms, none over 2 s, max 0.7 s, no line over silence |
+| th claim: klaekhae | equal | equal |
+| th claim: khidthueng | no lyrics | one line 5.6 s off (5.1 s past the sheet's own 0.53 s lead): a residual |
+| th claim: thangfun | displaced truth | 21 lines over 2 s against it, max 4.9 s; the last line is over silence |
+| th ASR transcript | khidthueng: 3 garbage lines | no lyrics |
+| ko blind | as main; ASR still publishes for bomijonnya and bomnal | identical |
+| ko claim | line-sync | words; all fine (geojitmal flags only for its truth's −2.21 s offset) |
+| hi claim, routed | | meresapno 36–94 s from its own sheet, 2 lines over silence: so hi is not routed |
+| 22-song English bench | | 23/23 documents byte-identical |
+
+**The lines-after-the-audio rule was measured and not shipped.** Dropping a sheet's lines that start past
+the audio's end turned Lạc Trôi from 6 of 54 lines over 2 s into an English ASR transcript ("The sun is
+shining" ×7). Without its 4 tail lines, the sheet's lift fell from 0.481 to 0.405, under the 0.45 floor,
+so the sheet was refused.
+

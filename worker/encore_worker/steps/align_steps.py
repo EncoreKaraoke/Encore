@@ -44,6 +44,7 @@ from encore_worker.domain.lyrics import (
     ttml,
     units,
 )
+from encore_worker.domain.lyrics.policy import Tier
 from encore_worker.domain.lyrics.report import Engine, TimingReport
 from encore_worker.host import log
 from encore_worker.steps.align_claims import _claims_as_served
@@ -123,6 +124,18 @@ class AlignStepsImpl(TextSources, LineSyncEngine, WindowedEngine, RepairSteps):
         if req.force_line_sync:
             # Terminal knob: publish the text's own line timings rather than word timings — gated.
             return await self._time_line_sync(req)
+
+        heard = req.text.tier is Tier.ASR
+        if not req.text.has_own_timings and units.synced_only(
+            req.language, self._cfg.align_experiments, transcript=heard
+        ):
+            why = (
+                f"{req.language!r} words are timed only against a synced sheet's own line times: untimed, "
+                "this route wrecked songs (docs/arch/04-alignment.md §9.2)"
+            )
+            # A decline, as a missing calibration row is: a fact about the route, not a verdict on the text.
+            await self._out.state(req.job.job_id, "align-global", 0, "declined", why, None)
+            return None
 
         emitter = getattr(self._a.aligner, "emissions", None)
         if callable(emitter):

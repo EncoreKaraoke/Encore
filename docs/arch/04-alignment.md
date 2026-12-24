@@ -668,8 +668,8 @@ deliberately supports every language WhisperX tables. The rule is therefore:
   measurement, the per-song truth set and what is still owed: `docs/benchmarks/forced-alignment/
   LOG.md`, "W8: the non-Latin truth set";
 * **and that rule reads the TEXT's SCRIPT, not the language the fallback picked.** `SCRIPT_LANGUAGES` names
-  no language for thirteen of the scripts `language.script_of` can read (Thai, Bengali, Tamil, Armenian,
-  Khmer…), so `detect` answers `en` for them — a fallback, not a decision — and `en` IS a calibrated
+  no language for twelve of the scripts `language.script_of` can read (Bengali, Tamil, Armenian, Khmer,
+  Lao…; Thai was the thirteenth until #6137 named it `th`, §9.2), so `detect` answers `en` for them — a fallback, not a decision — and `en` IS a calibrated
   bundle, whose row was fitted on text its own vocabulary spells. Read off the language, the lane's one rule
   therefore never fired for those scripts, and a word document published `high` and **vouched** on a lift
   measured over whatever Latin the sheet happened to carry. Both engines now pass
@@ -746,6 +746,18 @@ with the fallback on, two Thai songs came back as English words ("Die, die, die"
 auto-transcribed lyrics, and two Hindi songs were heard as Urdu. Only a script is compared, never whisper's
 language name, so a Slovak song with an English-letter sheet still passes; a Han sheet and a Han transcript
 also pass, Cantonese heard as Mandarin included. With no sheet nothing is compared.
+
+**Two edge cases of that rule** (#6148). A share of letters cannot see either one:
+
+* **A romanised sheet.** An all-romaji Japanese sheet is Latin, so a correct kana transcript held 0% of
+  its letters and was withheld. When the sheets are Latin and the transcript is in a script songs are often
+  romanised from (Han, kana, Hangul, Thai, Devanagari: `babble.ROMANISED`), the check now passes it. This
+  is a shortcut: it compares no words, so another language heard in one of those scripts passes too.
+* **A quoted chorus.** A Thai sheet with an English chorus holds well over 5% Latin letters, so an
+  English-word transcript of that Thai song passed. When the transcript is all one script (90% or more of
+  its letters), the sheets are mostly another script, and they quote the transcript's script, at least half
+  of the transcript's words in that script must appear in the sheets. "40% of its words are in them" is
+  withheld down the same babble path; a transcript that is the chorus itself passes.
 
 ## 6. Grading, and the confidence that means something
 
@@ -956,7 +968,9 @@ blind, the same words spanned the singing from 30.7 s to 698 s.
 So `workflows/align.other_cut` keeps only a text's words when two things hold. The audio runs at least
 twice past the text's last line, or that line sits twice past the audio's end. And the gap is at least
 two minutes. The trail says `other-cut`. On the 63-song worst-case set only Blue and one refused upload
-(Bad and Boujee) cross the line. The next-widest gap is a 1.34× ratio. Known cost: a correct sheet whose
+(Bad and Boujee) cross the line. The next-widest gap is a 1.34× ratio. The 28 scored synced benchmark songs
+come no closer: the widest ratio is 1.48× (Kinematic, *Peyote*: 183 s of audio, last line at 124 s), and
+the widest gap is 80 s at 1.44× (Pure Mids, *The Leader*). Known cost: a correct sheet whose
 words end before half of a long song, such as a long instrumental coda, is timed blind too. Blind is the
 path every plain sheet takes. The provider's own duration would separate the two cases, but it does not
 reach the text yet.
@@ -1260,6 +1274,26 @@ chosen on.
 | `zh` | `mms-roman` | MMS_FA | **97.03** | `nonlatin-units` 95.55 (+1.48) |
 | `ja` | `nonlatin-units` | whisperx's own `ja` | **81.95** | `mms-roman` 70.98 — **MMS stays rejected for ja** |
 | `ko` | `mms-roman` | MMS_FA | **92.52** | `nonlatin-units` 72.52 (+20.00), and the only arm that reaches ko's 4.49% coverage gap |
+| `th` | `mms-roman` | MMS_FA | **66.17** line onsets ±500 ms (`line-w500`) | unrouted: whisperx has no Thai model, so every Thai sheet refused or fell to LINE_SYNC |
+
+**The `th` row has no syllable truth yet.** AMLL's Thai files are line-timed, so `Stage2.metric` says what
+the number is: `line-w500`, the share of line onsets within 500 ms on 6 synced AMLL sheets in claim mode
+(`results/r6137-th-mms-run_align.json`), not syllable PCO@300. The two cannot be compared. Its calibration
+row (§5.4) takes the uncalibrated 0.5 share, because no share in the line-gate sweep reached zero gross on
+the Thai truth.
+
+**`ko` and `th` time words only on a sheet with its own line times** (`Stage2.synced_only`, #6137). Routed
+on an untimed sheet, the decode wrecked songs that are an honest "no lyrics" without the route: 4 of 6 Thai
+songs (one line 33 s off; four tail lines over silence), and a Korean song timed onto the wrong repeats
+(12 s). So `time_text` declines such a text before any decode, as it declines a missing calibration row,
+and the next rung runs. Korean keeps its words on an ASR transcript, which main already publishes. Thai
+does not (`transcripts=False`): whisper's Thai transcripts repeat lines it never heard. The cost on Korean
+is real: routed blind, it would have saved 7 songs and wrecked one. The bar is that no route may make a song
+worse, so it is off.
+
+**Hindi is not routed.** Its lift fit separates on the stem (right min 0.67, wrong max 0.08), but routing
+saved no song, since the hand-checked Hindi songs were already fine on LINE_SYNC, and in claim mode it
+published one song 36–94 s away from its own sheet. The fit stays in LOG.md, "#6137", for the day it ships.
 
 Four rules make the table a table rather than an if-chain:
 

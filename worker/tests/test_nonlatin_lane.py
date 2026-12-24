@@ -58,9 +58,8 @@ OTHER_HAN_SHEET = (
 #: `lexical.CALIBRATED` genuinely lacks rather than an invented string.
 ZH_BUNDLE = ml.align_model_name("zh")
 
-#: A SYNTHETIC Thai run per line — a script `language.SCRIPT_LANGUAGES` can name NO language for, so
-#: `language.detect` answers `en` for it and the CALIBRATED English bundle times it. Consonant enumerations,
-#: never a sheet's words.
+#: A SYNTHETIC Thai run per line: Thai is routed (#6137), so these are a routed script's letters.
+#: Consonant enumerations, never a sheet's words.
 THAI_RUNS = (
     "กขฃคฅฆงจฉชซฌญฎฏฐฑฒ",
     "ณดตถทธนบปผฝพฟภมยรล",
@@ -70,10 +69,22 @@ THAI_RUNS = (
     "ฃคฅฆงจฉชซฌญฎฏฐฑฒณด",
 )
 
-#: The script-fallback shape: Thai DOMINANT, with enough Latin letters per line for the lift to be
+#: A SYNTHETIC Lao run per line — a script `language.SCRIPT_LANGUAGES` can name NO language for, so
+#: `language.detect` answers `en` for it and the CALIBRATED English bundle times it. (Thai was this fixture
+#: until #6137 named it.)
+LAO_RUNS = (
+    "ກຂຄງຈຊຍດຕຖທນບປຜຝພຟ",
+    "ມຢຣລວສຫອຮກຂຄງຈຊຍດຕ",
+    "ຖທນບປຜຝພຟມຢຣລວສຫອຮ",
+    "ຂຄງຈຊຍດຕຖທນບປຜຝພຟມ",
+    "ຢຣລວສຫອຮກຂຄງຈຊຍດຕຖ",
+    "ທນບປຜຝພຟມຢຣລວສຫອຮກ",
+)
+
+#: The script-fallback shape: Lao DOMINANT, with enough Latin letters per line for the lift to be
 #: measurable and for the English bundle to decode something. So the gate finds a row, measures a lift on the
-#: Latin remnant, and used to publish word timings for the Thai bulk nothing read.
-MIXED_SHEET = tuple(f"{thai} {english}" for thai, english in zip(THAI_RUNS, SUNG_WORDS, strict=True))
+#: Latin remnant, and used to publish word timings for the Lao bulk nothing read.
+MIXED_SHEET = tuple(f"{lao} {english}" for lao, english in zip(LAO_RUNS, SUNG_WORDS, strict=True))
 
 
 def impl(
@@ -227,6 +238,37 @@ async def test_a_wrong_cjk_text_times_no_words_either_and_the_reason_is_the_bund
     steps = impl(tmp_path, reporter=out, aligner=NamingAligner(singing(stem), ZH_BUNDLE))
     assert await steps.time_text(request(tmp_path, sheet(OTHER_HAN_SHEET), stem, language="zh")) is None
     assert any("may time LINES but not WORDS" in why for why in out.reasons)
+
+
+async def test_a_synced_only_route_declines_an_untimed_text_before_any_decode(tmp_path: Path) -> None:
+    """Measured blind, the th and ko routes published lines 7-33 s off where no route says "no lyrics"
+    (#6137), so an untimed text on them declines; the same words on a synced sheet reach the aligner."""
+    stem = sung_stem(tmp_path)
+    aligner = NamingAligner(singing(stem), "MMS_FA")
+    out = Reporter()
+    untimed = replace(sheet(THAI_RUNS), segments=tuple({"text": t} for t in THAI_RUNS), timing=None)
+    declined = await impl(tmp_path, reporter=out, aligner=aligner).time_text(
+        request(tmp_path, untimed, stem, language="th")
+    )
+    assert declined is None
+    assert ("align-global", "declined", None) in out.states
+    assert any("timed only against a synced sheet" in why for why in out.reasons)
+    assert aligner.asked == [], "declined BEFORE the emission pass was paid for"
+
+    heard = replace(untimed, tier=Tier.ASR, label="asr:vocals")
+    thai_asr = await impl(tmp_path, reporter=Reporter(), aligner=aligner).time_text(
+        request(tmp_path, heard, stem, language="th")
+    )
+    assert thai_asr is None and aligner.asked == [], "Thai's row times no transcript either"
+    await impl(tmp_path, reporter=Reporter(), aligner=aligner).time_text(
+        request(tmp_path, heard, stem, language="ko")
+    )
+    assert aligner.asked == [stem.vocals_path], "ko's transcripts are routed, as before #6137"
+
+    await impl(tmp_path, reporter=Reporter(), aligner=aligner).time_text(
+        request(tmp_path, sheet(THAI_RUNS), stem, language="th")
+    )
+    assert aligner.asked == [stem.vocals_path] * 2, "a synced sheet is routed as before"
 
 
 # ── the windowed engine ───────────────────────────────────────────────────────────────────────────────
@@ -503,12 +545,13 @@ def test_the_shipped_worker_wires_the_factory_and_not_one_romaniser() -> None:
 
 
 def test_a_script_no_bundle_exists_for_falls_back_to_english_and_detect_says_so() -> None:
-    """The premise, read off the shipped detector: `SCRIPT_LANGUAGES` names no language for Thai, so the
+    """The premise, read off the shipped detector: `SCRIPT_LANGUAGES` names no language for Lao, so the
     fallback answers `en` with source `default` while the SCRIPT says what the text really is."""
     pytest.importorskip("whisperx", reason="the English bundle's name is read off whisperx's own tables")
     detected = language.detect(list(MIXED_SHEET))
-    assert (detected.language, detected.script, detected.source) == ("en", "Thai", "default")
-    assert language.nonlatin_script(list(MIXED_SHEET)) == "Thai"
+    assert (detected.language, detected.script, detected.source) == ("en", "Lao", "default")
+    assert language.nonlatin_script(list(MIXED_SHEET)) == "Lao"
+    assert language.detect(list(THAI_RUNS)).language == "th", "Thai is named since #6137"
     assert language.nonlatin_script(list(SUNG_WORDS)) == "", "a Latin sheet has no non-Latin script"
     assert lexical.is_calibrated(ml.align_model_name("en")), "the fallback bundle IS a calibrated one"
 
@@ -516,7 +559,7 @@ def test_a_script_no_bundle_exists_for_falls_back_to_english_and_detect_says_so(
 async def test_a_script_no_bundle_exists_for_times_no_words_on_the_calibrated_english_bundle(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The lane's rule was once read off the LANGUAGE the fallback picked, so a Thai sheet took
+    """The lane's rule was once read off the LANGUAGE the fallback picked, so a Thai (now Lao) sheet took
     the English bundle, found its calibration row and published word timings `high` and VOUCHED — the lift
     having measured the Latin remnant of a text whose bulk no vocabulary here spells. The rule is the TEXT's
     script now, so the attempt declines and the LINE_SYNC rung is what the room gets."""
@@ -527,7 +570,7 @@ async def test_a_script_no_bundle_exists_for_times_no_words_on_the_calibrated_en
     steps = impl(tmp_path, reporter=out, aligner=NamingAligner(singing(stem), ml.align_model_name("en")))
     assert await steps.time_text(request(tmp_path, sheet(MIXED_SHEET), stem, language="en")) is None
     assert ("align-global", "declined", None) in out.states
-    assert any("written in Thai" in why and "may time LINES but not WORDS" in why for why in out.reasons)
+    assert any("written in Lao" in why and "may time LINES but not WORDS" in why for why in out.reasons)
     assert not list(tmp_path.rglob("*-word.json")), "no word document was written at all"
 
     control = await impl(
@@ -574,7 +617,7 @@ async def test_the_windowed_engine_declines_such_a_script_too(tmp_path: Path) ->
         request(tmp_path, sheet(MIXED_SHEET), sung_stem(tmp_path), language="en")
     )
     assert got is None and routed.languages == [], "declined BEFORE the aligner was paid for"
-    assert any("written in Thai" in why for why in out.reasons)
+    assert any("written in Lao" in why for why in out.reasons)
 
 
 # ── the arms reach the step, and the step builds them off the loop ────────────────────────────────────
@@ -818,7 +861,7 @@ async def test_the_romaniser_factory_is_asked_with_the_texts_own_script(
         request(tmp_path, sheet(MIXED_SHEET), stem, language="en", knobs=frozenset({Knob.LINE_SYNC}))
     )
     assert isinstance(lines, TimedDoc), lines
-    assert asked == [("en", "Thai")], "the language the fallback picked AND the script the text is in"
+    assert asked == [("en", "Lao")], "the language the fallback picked AND the script the text is in"
     published = json.loads((tmp_path / lines.ref).read_text(encoding="utf-8"))
     assert all(line["romanization"].startswith("r:") for line in published["lines"])
 

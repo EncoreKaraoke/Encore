@@ -169,6 +169,12 @@ OWN_BUNDLE = ""
 MMS_BUNDLE = "MMS_FA"
 
 
+#: `Stage2.metric`: syllable onsets within 300 ms on syllable-timed AMLL truth, or, for a language with only
+#: line-timed truth (no syllable truth yet), line onsets within 500 ms on synced sheets.
+SYLLABLE_PCO300 = "syllable-pco300"
+LINE_W500 = "line-w500"
+
+
 @dataclass(frozen=True, slots=True)
 class Stage2:
     """ONE non-Latin language's measured route: the arms that time it, and the bundle those arms need."""
@@ -176,16 +182,37 @@ class Stage2:
     language: str
     arms: frozenset[str]
     bundle: str
-    #: The syllable PCO@300 this route read on the AMLL truth, the number it was chosen on.
-    syllable_pco300: float
+    #: The percentage this route read on its truth, the number it was chosen on, and which one (`metric`).
+    measured_pct: float
+    metric: str = SYLLABLE_PCO300
+    #: Words are timed only on a text carrying its own line times: untimed, this route wrecked songs that are
+    #: an honest "no lyrics" without it (docs/arch/04-alignment.md §9.2).
+    synced_only: bool = False
+    #: ...and, where False, not on a transcript either (whisper's Thai repeats lines it never heard).
+    transcripts: bool = True
 
 
 #: EVERY ROUTED NON-LATIN LANGUAGE: a language absent from it is NOT routed and keeps the whitespace rule
 #: (XA-21). Alternatives, and why MMS stays REJECTED for ja: docs/arch/04-alignment.md §9.2.
 ROUTED: dict[str, Stage2] = {
-    "zh": Stage2(language="zh", arms=frozenset({TRANSLITERATE}), bundle=MMS_BUNDLE, syllable_pco300=97.03),
-    "ja": Stage2(language="ja", arms=frozenset({SCRIPT_UNITS}), bundle=OWN_BUNDLE, syllable_pco300=81.95),
-    "ko": Stage2(language="ko", arms=frozenset({TRANSLITERATE}), bundle=MMS_BUNDLE, syllable_pco300=92.52),
+    "zh": Stage2(language="zh", arms=frozenset({TRANSLITERATE}), bundle=MMS_BUNDLE, measured_pct=97.03),
+    "ja": Stage2(language="ja", arms=frozenset({SCRIPT_UNITS}), bundle=OWN_BUNDLE, measured_pct=81.95),
+    "ko": Stage2(
+        language="ko",
+        arms=frozenset({TRANSLITERATE}),
+        bundle=MMS_BUNDLE,
+        measured_pct=92.52,
+        synced_only=True,
+    ),
+    "th": Stage2(
+        language="th",
+        arms=frozenset({TRANSLITERATE}),
+        bundle=MMS_BUNDLE,
+        measured_pct=66.17,
+        metric=LINE_W500,
+        synced_only=True,
+        transcripts=False,
+    ),
 }
 
 
@@ -195,6 +222,15 @@ def route(language_code: str, experiments: Collection[str]) -> Stage2 | None:
     if UNROUTED in experiments:
         return None
     return ROUTED.get(language_code)
+
+
+def synced_only(language_code: str, experiments: Collection[str], *, transcript: bool = False) -> bool:
+    """Whether `language_code`'s route refuses to time an UNTIMED text's words (`Stage2.synced_only`), a
+    `transcript` of this audio included only where the row says so (`Stage2.transcripts`)."""
+    routed = route(language_code, experiments)
+    if routed is None or not routed.synced_only:
+        return False
+    return not (transcript and routed.transcripts)
 
 
 def arms_for(language_code: str, experiments: Collection[str]) -> frozenset[str]:

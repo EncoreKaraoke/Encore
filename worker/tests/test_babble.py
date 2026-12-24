@@ -113,6 +113,21 @@ def test_a_transcript_in_the_sheets_script_is_not_foreign() -> None:
     assert foreign_script(["hello"], []) is None, "with no sheet there is nothing to compare"
 
 
+def test_an_all_romaji_sheet_does_not_make_a_kana_transcript_foreign() -> None:
+    """#6148: every sheet for the song is romaji, and whisper hears it right in kana and kanji."""
+    assert foreign_script(["きみに会いたい 夜空の下で"], ["kimi ni aitai yozora no shita de"]) is None
+    assert foreign_script(URDU, ["tum hi ho", "ab tum hi ho"]) is not None, "only scripts sheets romanise"
+
+
+def test_an_english_chorus_does_not_let_an_english_mistranscript_through() -> None:
+    """#6148: the sheet's English hook clears the floor, so the words decide: a transcript whose words the
+    sheets do not hold is not their chorus."""
+    sheet = ["ขอบฟ้า ไกล แสน ไกล oh baby tonight"]
+    said = foreign_script(["Die die die baby tonight"], sheet)
+    assert said is not None and "40% of its words" in said
+    assert foreign_script(["oh baby tonight", "baby tonight"], sheet) is None, "the chorus, heard right"
+
+
 async def test_a_foreign_script_transcript_is_withheld_like_babble() -> None:
     sheet = TextRef(
         tier=Tier.CANDIDATE,
