@@ -128,7 +128,8 @@ test.describe('previewed', () => {
 		await page.keyboard.press('Tab');
 		await expect(page.locator('[data-region="discover-pin"] .door :focus')).toHaveCount(1);
 		await page.keyboard.press('Tab');
-		await expect(page.getByRole('link', { name: /^You: Ana\./ })).toBeFocused();
+		// The avatar pushes Profile (ENC-NGSH-001, AT-SH-02).
+		await expect(page.locator('[data-region="discover-pin"]').getByRole('link', { name: 'Profile' })).toBeFocused();
 		await page.keyboard.press('Tab');
 		await expect(page.getByRole('button', { name: 'No idea? Surprise me' })).toBeFocused();
 		await page.keyboard.press('Tab');
@@ -224,7 +225,7 @@ test.describe('previewed', () => {
 		await expect(head.locator('.nm')).toBeHidden();
 		await expect(head.locator('.status')).toBeHidden();
 		await expect(chipName).toBeHidden();
-		await expect(page.getByRole('link', { name: /^You: Sam\./ })).toBeVisible();
+		await expect(page.locator('[data-region="discover-pin"]').getByRole('link', { name: 'Profile' })).toBeVisible();
 		await expect(page.getByRole('button', { name: 'No idea? Surprise me' })).toBeVisible();
 		await expect(head.locator('.surp-word')).toBeHidden();
 		await page.setViewportSize({ width: 390, height: 844 });
