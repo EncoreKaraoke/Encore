@@ -1,5 +1,5 @@
 // ENC-NGSET-014 (settings.md §1 Wide, NG-072) on a real build: on the canvas Room settings is the list and each
-// /room/* page opens on its right; under 64em one pane at a time, with back to the list and Esc (AT-SET-32); hosts
+// of its pages opens on its right (focus following); under 64em one pane at a time, with back to the list and Esc (AT-SET-32); hosts
 // have no This box row (AT-SET-33's admin row is #6125's); axe (WCAG 2.2 AA) and no sideways scroll at the wide sizes.
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
@@ -88,6 +88,28 @@ test('AT-SET-32 at 820 × 1180: one pane at a time, back and Esc return to the l
 	await maya.setViewportSize(TALL);
 	await expect(list(maya)).toBeHidden();
 	await expect(right(maya, TURNS).locator('[data-region="turns"]')).toBeVisible();
+});
+
+test('AT-SET-32 at 1180: opening a row moves focus to the right side; Back returns it to the row', async ({
+	world
+}) => {
+	const maya = await world.openPhone('Maya');
+	await roomSettings(maya, WIDE);
+	await row(maya, TURNS).focus();
+	await maya.keyboard.press('Enter');
+	await expect(maya).toHaveURL(/\/room\/turns$/);
+	await expect(right(maya, TURNS).locator(':focus')).toHaveCount(1);
+	await maya.goBack();
+	await expect(maya).toHaveURL(/\/room$/);
+	await expect(row(maya, TURNS)).toBeFocused();
+});
+
+test("the top band's Room (/room/here) keeps its own column, with no list beside it", async ({ world }) => {
+	const maya = await world.openPhone('Maya');
+	await maya.setViewportSize(WIDE);
+	await maya.goto('/room/here');
+	await expect(maya.locator('[data-region="room-view"]')).toBeVisible();
+	await expect(maya.locator(SPLIT)).toHaveCount(0);
 });
 
 test('AT-SET-33: a host has no This box row', async ({ world }) => {

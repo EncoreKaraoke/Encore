@@ -11,6 +11,7 @@ import type { World } from '../../world/fixtures';
 import { readySong } from '../../world/actors';
 import { startFakeWorker, type FakeWorker } from '../../world/workers';
 import { toast, toastSaying } from '../../world/toast';
+import { roomPageNamed } from '../../world/room-page';
 import { en } from '$lib/copy/en';
 import { t as tvEn } from '$lib/copy/en-tv-screens';
 
@@ -83,7 +84,7 @@ for (const size of SIZES)
 			const { alex, sam, songs } = await hostRoom(world, size);
 			await alex.goto('/room/crates');
 			await expectScreen(alex, 'C-12');
-			await expect(alex.getByRole('heading', { level: 1, name: en.host.control.crates.label })).toBeVisible();
+			await expect(roomPageNamed(alex, en.host.control.crates.label)).toBeVisible();
 			await expect(alex.getByText(en.room.crates.startTitle)).toBeVisible();
 			const starters = alex.locator('[data-region="crate-starters"]').getByRole('button');
 			await expect(starters).toHaveText(['Belters', 'Duets', 'Warm-up', 'Last call']);
@@ -93,7 +94,7 @@ for (const size of SIZES)
 				await sent(alex, 'POST', '/api/room/crates', () => starters.filter({ hasText: 'Belters' }).click())
 			).toEqual({ name: 'Belters' });
 			await expectScreen(alex, 'C-13');
-			await expect(alex.getByRole('heading', { level: 1, name: 'Belters' })).toBeVisible();
+			await expect(roomPageNamed(alex, 'Belters')).toBeVisible();
 			await expect(editor(alex)).toContainText(k.fewTitle + k.fewBody(0));
 
 			// Add songs: search, tick 3, Add 3 songs, back in the editor with all three.
@@ -166,12 +167,12 @@ for (const size of SIZES)
 				name: en.room.crates.defaultName
 			});
 			await expectScreen(alex, 'C-13');
-			await expect(alex.getByRole('heading', { level: 1, name: en.room.crates.defaultName })).toBeVisible();
+			await expect(roomPageNamed(alex, en.room.crates.defaultName)).toBeVisible();
 			await alex.goBack();
 			await expectScreen(alex, 'C-12');
 			await alex.locator(`[data-region="crate-tiles"] [data-crate="${id}"] a`).click();
 			await expectScreen(alex, 'C-13');
-			await expect(alex.getByRole('heading', { level: 1, name: 'Belters' })).toBeVisible();
+			await expect(roomPageNamed(alex, 'Belters')).toBeVisible();
 			await expect(rows(alex)).toHaveCount(3);
 
 			// The crate's items, in the order the songs were added.
@@ -286,6 +287,6 @@ for (const size of SIZES)
 			const starter = alex.locator('[data-region="crate-starters"]').getByRole('button').filter({ hasText: 'Warm-up' });
 			expect(await sent(alex, 'POST', '/api/room/crates', () => starter.click())).toEqual({ name: 'Warm-up' });
 			await expectScreen(alex, 'C-13');
-			await expect(alex.getByRole('heading', { level: 1, name: 'Warm-up' })).toBeVisible();
+			await expect(roomPageNamed(alex, 'Warm-up')).toBeVisible();
 		});
 	});
