@@ -230,10 +230,13 @@ for (const width of [390, 360])
 			s.menu.report
 		]);
 		await expect(more).toHaveAttribute('aria-expanded', 'true');
-		// Anchored: under its ⋯, the right edges lined up (NG-060 §2).
-		const [m, b] = [await menu.boundingBox(), await more.boundingBox()];
-		expect(m!.y).toBeGreaterThanOrEqual(b!.y + b!.height - 1);
-		expect(Math.abs(m!.x + m!.width - (b!.x + b!.width))).toBeLessThanOrEqual(2);
+		// Anchored: under its ⋯, the right edges lined up (NG-060 §2), once the first row's peek has eased back.
+		await expect
+			.poll(async () => {
+				const [m, b] = [await menu.boundingBox(), await more.boundingBox()];
+				return m!.y >= b!.y + b!.height - 1 && Math.abs(m!.x + m!.width - (b!.x + b!.width)) <= 2;
+			})
+			.toBe(true);
 		await expect(page).toHaveScreenshot(`search-menu-${width}.png`, { animations: 'disabled' });
 		await page.keyboard.press('Escape');
 		await expect(menu).toHaveCount(0);
@@ -246,6 +249,24 @@ for (const width of [390, 360])
 			s.menu.report
 		]);
 	});
+
+test('AT-SR-04: a ⋯ tapped while its row peeks opens the menu on the ⋯ once the row is back', async ({ world }) => {
+	const page = await world.openPhone('Sam');
+	await open(page);
+	await field(page).fill('queen');
+	const ok = results(page).nth(0);
+	// The first row's peek: out 56 px, then back.
+	await expect(ok).toHaveAttribute('style', /--dx: 56px/, { timeout: 15_000 });
+	const more = ok.getByRole('button', { name: en.song.more('Dancing Queen') });
+	await more.click();
+	const menu = page.getByRole('menu', { name: s.row.menu });
+	await expect
+		.poll(async () => {
+			const [m, b] = [await menu.boundingBox(), await more.boundingBox()];
+			return Math.round(Math.abs(m!.x + m!.width - (b!.x + b!.width)));
+		})
+		.toBeLessThanOrEqual(2);
+});
 
 test('AT-SR-04: Go to the artist searches the artist', async ({ world }) => {
 	const page = await world.openPhone('Sam');
@@ -280,4 +301,21 @@ test('AT-SR-05: offline, online search pauses in one slim line, and the rows nei
 	await expect(page).toHaveScreenshot('search-offline-390.png', { animations: 'disabled' });
 	await page.context().setOffline(false);
 	await expect(paused).toHaveCount(0, { timeout: 15_000 });
+});
+
+test('AT-SR-05: offline inside a crate, its chip stays to leave it, with no paused line', async ({ world }) => {
+	const page = await world.openPhone('Sam');
+	await open(page);
+	await page.locator(HERO).getByRole('button', { name: 'Duets', exact: true }).click();
+	await field(page).pressSequentially('abba', { delay: 50 });
+	await expect(rows(page)).toHaveCount(1, { timeout: 15_000 });
+	await page.waitForLoadState('networkidle');
+	await page.context().setOffline(true);
+	await expect(rows(page).first()).toHaveAttribute('data-status', 'offline', { timeout: 8_000 });
+	const chip = page.locator(HERO).getByRole('button', { name: s.scope.remove(s.scope.crate('Duets')) });
+	await expect(chip).toBeVisible();
+	await expect(page.locator('[data-region="online-paused"]')).toHaveCount(0);
+	await chip.click();
+	await expect(page).not.toHaveURL(/crate=/);
+	await page.context().setOffline(false);
 });
