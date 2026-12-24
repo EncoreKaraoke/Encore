@@ -132,18 +132,26 @@
 		border-radius: 50%;
 		background: var(--enc-color-text-secondary);
 	}
+	/* Two duets can outrun the hero. As in TvChip (#4445), each part's track grows from 0 in step with the others' until
+	   it holds the whole part, so the short ones ("+ N more", a short duet) stay whole before a long chip cuts its names. */
 	.then {
-		display: flex;
+		display: grid;
+		grid-auto-columns: minmax(0, max-content);
+		grid-auto-flow: column;
 		align-items: center;
+		justify-content: start;
 		gap: var(--enc-space-lg);
 		margin-block-start: var(--enc-space-2xl);
 		white-space: nowrap;
 	}
 	.tn {
-		display: inline-flex;
-		flex: none;
+		display: flex;
 		align-items: center;
 		gap: var(--enc-space-sm);
+		min-inline-size: 0;
+	}
+	.tn > :global(.chip.tv-chip) {
+		flex: 0 1 auto;
 	}
 	.tn b {
 		color: var(--enc-color-text-secondary);
@@ -151,7 +159,6 @@
 			var(--enc-font-family-sign);
 	}
 	.more {
-		flex: none;
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-tv960-secondary);
 	}
