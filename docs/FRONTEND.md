@@ -488,6 +488,13 @@ at 390 and 360.
   page. `tint` takes a singer slot. GAP-10's dim singer tokens aren't in yet (ENC-NGF-002), so `opacity.dim` stands in.
 - **`EncSwitch`** (`components/enc/switch/`) is a `role="switch"` button drawn by C13's `SettingsSwitch`. A tap or
   Space flips it, and the change applies at once.
+- **`SettingsSplit`** (`components/enc/settings/`, ENC-NGSET-013, style guide §15) is list and detail for Room
+  settings and Profile on the wide canvas. The list (`nav`, `minmax(17rem, 21rem)`, sticky) keeps its place, and the
+  open row's page fills the right (a `region` named by that row). The right is blank until a row is picked. The open
+  row passes `current` to its navigate control, which lights it and sets `aria-current="page"`. A deeper page gets one
+  small back row. Under 64em one pane shows at a time with one back row (to the list, or the parent page), and Esc goes
+  back. ↑ ↓ move through the list's rows and controls; opening moves focus to the right side, back returns it to the
+  row. Gallery only until ENC-NGSET-014 puts Room settings in it.
 
 ## Routes and screens
 

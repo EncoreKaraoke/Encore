@@ -202,7 +202,9 @@
 		<a
 			class="setr"
 			class:bare={!c.value && !c.badge && !tag}
+			class:lit={c.current}
 			href={disabled ? undefined : c.href}
+			aria-current={c.current ? 'page' : undefined}
 			aria-disabled={disabled || undefined}
 			aria-describedby={described}
 			onclick={(e) => c.onnavigate?.(e)}
@@ -530,6 +532,15 @@
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
 		transform: scaleX(-1);
+	}
+	/* ENC-NGSET-013 (style guide §15): the row open beside the list is lit, and its chevron goes (it's already open). */
+	a.setr.lit {
+		background: var(--enc-color-surface-raised);
+		border-radius: var(--enc-radius-row);
+		box-shadow: inset var(--enc-border-tube-lit) 0 0 var(--enc-color-accent-primary);
+	}
+	a.setr.lit .end :global(.chev) {
+		opacity: 0;
 	}
 	/* The toggle's switch, the stepper and the segmented bar draw themselves (SettingsSwitch, -Stepper, -Segmented). */
 
