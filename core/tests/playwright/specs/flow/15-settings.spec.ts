@@ -224,7 +224,7 @@ for (const size of SIZES)
 				await expect(page.getByText(en.room.checks.heading)).toHaveCount(0);
 			});
 			for (const [label, path, id] of [
-				[en.room.hub.tvSound, '/room/tv/behind', 'C-05'],
+				[en.room.hub.tvSound, '/room/tv', 'C-TV'],
 				[en.host.control.screens.label, '/room/screens', 'C-08'],
 				[en.host.control.crates.label, '/room/crates', 'C-12'],
 				[en.line.everyone, '/room/people', 'C-10'],
