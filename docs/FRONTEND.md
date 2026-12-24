@@ -1569,8 +1569,9 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   turn's key), and the actions: Sing it with someone (G-28's Who with on this turn: `duet.invite` or `duet.open`),
   Let others go first, Swap, Save to a playlist, and Remove from the line (Undo on the ack, then Back). Only the
   singer's own rows link; a URL for someone else's turn, or one that's gone, shows a one-line note, but only once the
-  room is in (a cold load says nothing until then). Offline, every action row is disabled. Mine's ⋯ is unchanged,
-  and the wide canvas has no link.
+  room is in (a cold load says nothing until then). Offline, every action row is disabled. Mine's ⋯ is unchanged.
+  On the canvas (ENC-NGW-008, AT-W-24) the Line pane's own row pushes it as a centre page, with Leave the line ("Your
+  songs are kept.") over Remove; both ask in place (`ConfirmPair`), and the ask closes once the server answers.
 - **Cheers on Now** (ENC-NGNOW-006 #5908, ENC-NGBE-009 #5934, NEW-01): on someone else's song, `CheersRow` in place
   of the accordion. It shows your last 4 different cheers, newest first (the server's `me.recentCheers`, `cheerRow`),
   seeded with Clap, Love, On fire and Star, then ⋯. One tap sends (`sendCheer`), a halo flashes on the pressed one,
@@ -2467,7 +2468,10 @@ its primary are `SongModel` (`model.svelte.ts`), which the phone's Song page sha
   move and pick), a note of 140 at most, and Send, which waits for a reason. `version` goes as `wrong-song`, an empty
   note is left out, and `409 duplicate` reads as sent. Offline, or any failure, shows "Couldn't send" with the note
   kept and Try again; a report never waits on the phone. Not offered for a song the box can't make.
-  `?state=report-fail` makes the served room refuse it (G-10-AT-09, #4961).
+  `?state=report-fail` makes the served room refuse it (G-10-AT-09, #4961). On the canvas (ENC-NGW-008) the song's ⋯
+  and Now in place push `/song/{id}/report` (`openReport`) as a centre page instead (`ReportPage.svelte`, titled by
+  the song, or "Report a problem" from Now via `?from=now`); Back returns to the song sheet or to Now. The sheet and
+  the page share `ReportState` and `ReportFields`.
 - shortcut: G-25's turn swap comes with its screen; the preview counts no intro card (the phone has no intro length); the wide dialog
   polish is phase 5.
 

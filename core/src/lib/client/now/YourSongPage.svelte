@@ -2,7 +2,8 @@
   song with its You tag, Key and Guide set ahead for it (`turn.prefs`, "Saved for when your song plays"), its Range
   (NEW-02), then its actions: Sing it with someone (G-28's Who with, on this turn), Let others go first (G-21), Swap
   (G-21), Save to a playlist (G-15) and Remove from the line, whose toast has Undo. Your songs only: a turn that isn't
-  yours, or is gone, says so. -->
+  yours, or is gone, says so. On the canvas (ENC-NGW-008, AT-W-24) it also offers Leave the line, and Remove and
+  Leave ask in place (ConfirmPair, F-102). -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -24,6 +25,8 @@
 	import { GUIDE_LEVEL, noGuideOf } from '$lib/client/turn/deck';
 	import { TurnPrefs } from '$lib/client/turn/prefs.svelte';
 	import NowRange from './NowRange.svelte';
+	import { inCanvas } from '$lib/components/enc/canvas';
+	import ConfirmPair from '$lib/components/enc/confirm/ConfirmPair.svelte';
 
 	let { turnId }: { turnId: string } = $props();
 
@@ -68,8 +71,24 @@
 			(m) => toast.info(m)
 		);
 	}
-	function remove(title: string): void {
-		ops()?.run(
+	const canvas = inCanvas();
+	let asking = $state<'remove' | 'leave' | null>(null);
+	/** The in-place yes: busy until the server answers. A refusal is the op's own toast, so the ask just closes; an
+	  op never sent (no session, or offline and not queueable) closes it at once. */
+	const settled = (send: (done: () => void) => string | null | undefined): Promise<void> =>
+		new Promise<void>((done) => {
+			if (!send(done)) done();
+		}).then(() => void (asking = null));
+	const leave = (): Promise<void> =>
+		settled((done) =>
+			ops()?.run(
+				{ op: 'line.step-out' },
+				{ message: t.toast.leftLine, inverse: { op: 'line.step-in' }, onSettled: done }
+			)
+		);
+	/** Phone: at once, and back, the toast's Undo the way back. Canvas: once asked, back when the server says yes. */
+	function remove(title: string, onSettled?: (ok: boolean) => void): string | null | undefined {
+		const sent = ops()?.run(
 			{ op: 'line.remove', turnId },
 			{
 				apply: reorderLine(
@@ -80,11 +99,20 @@
 				message: t.toast.mineRemoved(title),
 				icon: Minus,
 				// Removed elsewhere first: the row is already gone, so `stale` says nothing (H-06 §11).
-				refusalCopy: (code) => (code === 'stale' ? null : undefined)
+				refusalCopy: (code) => (code === 'stale' ? null : undefined),
+				onSettled
 			}
 		);
-		back();
+		if (!canvas) back();
+		return sent;
 	}
+	const askedRemove = (title: string): Promise<void> =>
+		settled((done) =>
+			remove(title, (ok) => {
+				done();
+				if (ok) back();
+			})
+		);
 </script>
 
 <EncPushPage title={y.title} parent={PARENT}>
@@ -145,9 +173,38 @@
 			<button type="button" class="row go" disabled={!online} onclick={() => openSaveSheet(live.turn.songId)}
 				>{y.save}</button
 			>
-			<button type="button" class="row danger" disabled={!online} onclick={() => remove(title)}
-				>{t.line.menuRemoveFromLine}</button
-			>
+			{#if canvas && !live.turn.out}
+				{#if asking === 'leave'}
+					<ConfirmPair
+						question={y.leaveAsk}
+						confirmLabel={t.you.home.groupLeave}
+						danger={false}
+						offline={!online}
+						onconfirm={leave}
+						oncancel={() => (asking = null)}
+					/>
+				{:else}
+					<button type="button" class="row" disabled={!online} onclick={() => (asking = 'leave')}
+						>{t.turn.leave}<small>{t.line.outKept}</small></button
+					>
+				{/if}
+			{/if}
+			{#if canvas && asking === 'remove'}
+				<ConfirmPair
+					question={y.removeAsk(title)}
+					confirmLabel={t.line.menuRemove}
+					offline={!online}
+					onconfirm={() => askedRemove(title)}
+					oncancel={() => (asking = null)}
+				/>
+			{:else}
+				<button
+					type="button"
+					class="row danger"
+					disabled={!online}
+					onclick={() => (canvas ? (asking = 'remove') : remove(title))}>{t.line.menuRemoveFromLine}</button
+				>
+			{/if}
 		</div>
 	{:else if party.room}
 		<!-- Only once the room is in: before the first snapshot the line is empty, not gone. -->

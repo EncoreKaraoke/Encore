@@ -7,7 +7,7 @@
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import { closeNowInPlace, openReportHere } from '$lib/client/shell/history.svelte';
+	import { closeNowInPlace, openReport } from '$lib/client/shell/history.svelte';
 	import PartyNowCard from '$lib/client/drawer/PartyNowCard.svelte';
 	import Back from '$lib/components/enc/icons/Back.svelte';
 
@@ -52,7 +52,7 @@
 	<div data-region="song-card"><PartyNowCard page ask /></div>
 	{#if party.now}
 		{@const song = party.now.songId}
-		<button type="button" class="report" onclick={() => openReportHere(song)}>
+		<button type="button" class="report" onclick={() => openReport(song, 'now')}>
 			<span>{t.song.report.open}</span><Back aria-hidden="true" />
 		</button>
 	{/if}

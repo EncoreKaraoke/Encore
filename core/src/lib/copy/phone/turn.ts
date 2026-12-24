@@ -162,6 +162,9 @@ export const turn = {
 		swap: 'Swap for another song',
 		swapSub: 'You keep your spot',
 		save: 'Save to a playlist',
+		// ENC-NGW-008 (wide.md yoursong-remove / leave): the canvas asks in place.
+		removeAsk: (title: string) => `Remove ${title}?`,
+		leaveAsk: 'Leave the line? Songs kept',
 		// AT-NOW-12: a key or guide set here is the queued turn's own, for when it plays.
 		saved: 'Saved for when your song plays',
 		gone: 'This song isn’t in the line any more.',
