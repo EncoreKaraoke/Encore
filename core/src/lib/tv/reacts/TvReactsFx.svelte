@@ -184,9 +184,9 @@
 		inset-inline-end: calc(var(--enc-size-tv-safe-x) / 2 - var(--sz) / 2);
 		inset-block-start: calc(var(--pos) * 100%);
 	}
-	/* The top and bottom margins are 27 px at 960: their particles are smaller. */
-	.e-b,
-	.e-t {
+	/* The top and bottom margins are 27 px at 960: their particles are smaller, at every tier. */
+	.pt.e-b,
+	.pt.e-t {
 		--sz: 1.15rem;
 		inset-inline-start: calc(var(--pos) * 100%);
 		animation-name: float;
@@ -225,7 +225,7 @@
 		line-height: 1;
 	}
 	/* Star's confetti: a small bar in its kind's colour. */
-	.f-bit {
+	.pt.f-bit {
 		--sz: 0.9rem;
 		inline-size: calc(var(--sz) * 0.45);
 		block-size: calc(var(--sz) * 0.8);
@@ -237,6 +237,9 @@
 		animation-name: spin;
 	}
 	/* On fire's flames: up the sides for the moment, flickering every 2 beats, a finite run. */
+	.f-flame :global(svg) {
+		fill: var(--enc-color-accent-cheer);
+	}
 	.f-flame {
 		transform-origin: 50% 100%;
 		animation:
