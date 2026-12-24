@@ -21,6 +21,15 @@ test("the faces come ahead of Kit's own preloads, which a cold load fetches in h
 	expect(await linkOf('/(client)/room', 'text/html', kit)).toBe(`${FONT_PRELOAD_HEADER}, ${kit}`);
 });
 
+test("Kit's script preloads leave the header, which the page's <head> names again, so it stays under 16 KB", async () => {
+	const css = '<./_app/immutable/assets/a.css>; rel="preload"; as="style"; nopush';
+	const js = (n: number) => `<./_app/immutable/chunks/c${n}.js>; rel="modulepreload"; nopush`;
+	const kit = [js(0), css, ...Array.from({ length: 300 }, (_, i) => js(i + 1))].join(', ');
+	expect(await linkOf('/(client)/room', 'text/html', kit)).toBe(`${FONT_PRELOAD_HEADER}, ${css}`);
+	expect(await linkOf('/tv', 'text/html', kit)).toBe(css);
+	expect(await linkOf('/tv', 'text/html', js(1))).toBeNull();
+});
+
 test('the TV, admin, API and non-HTML responses do not', async () => {
 	expect(await linkOf('/tv', 'text/html')).toBeNull();
 	expect(await linkOf('/admin', 'text/html')).toBeNull();
