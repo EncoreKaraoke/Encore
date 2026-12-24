@@ -194,7 +194,8 @@ test.describe('previewed', () => {
 		await expect(row).toBeVisible({ timeout: 10_000 });
 		await expect(row.locator('mark')).toHaveText(/believ/i);
 		// A song already in the crate isn't offered.
-		for (const q of SONGS) await expect(page.locator(`[data-song="${(await world.awaitDemoTrack(q)).id}"]`)).toHaveCount(0);
+		for (const q of SONGS)
+			await expect(page.locator(`[data-song="${(await world.awaitDemoTrack(q)).id}"]`)).toHaveCount(0);
 		const add = alex.waitForRequest((r) => r.url().endsWith(`/api/room/crates/${id}/items`) && r.method() === 'PUT');
 		const plus = row.getByRole('button', { name: /^Add / });
 		await plus.click();

@@ -181,9 +181,7 @@ test.describe('previewed', () => {
 		const sam = await world.openPhone('Sam');
 		await openCrates(sam);
 		await sam.route('**/api/room/crates', (r) =>
-			r.request().method() === 'POST'
-				? r.fulfill({ status: 500, json: { ok: false, code: 'internal' } })
-				: r.continue()
+			r.request().method() === 'POST' ? r.fulfill({ status: 500, json: { ok: false, code: 'internal' } }) : r.continue()
 		);
 		await newCrate(sam).click();
 		const region = sam.locator(`${PAGE} [data-region="new-crate"]`);
