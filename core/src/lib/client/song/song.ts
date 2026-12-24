@@ -35,6 +35,15 @@ export function primaryOf(f: SheetFacts): Primary {
 	return 'add';
 }
 
+/** #6174, DL-BLD-333: "The box is nearly full" under Add, only for a song Add would have the box make (not ready, not a cant). */
+export function fullLineShown(
+	state: SongState,
+	primary: Primary,
+	warnings: readonly { key: string }[] | undefined
+): boolean {
+	return (primary === 'add' || primary === 'late') && state !== 'ready' && !!warnings?.some((w) => w.key === 'storage');
+}
+
 /** The place line (§8 `song.when.*`), or null for a song that can't be made. `late` is the bold tail of the
  *  last-call line, drawn apart. */
 export function placeLine(f: SheetFacts): { text: string; late?: string } | null {
