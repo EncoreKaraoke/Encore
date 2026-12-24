@@ -12,7 +12,8 @@ import { quality, watchQuality } from '../../../parity/quality';
 const k = en.room.person;
 const PAGE = '[data-screen="C-11"]';
 const removeRow = (p: Page) => p.locator(PAGE).getByRole('button', { name: new RegExp(`^${k.remove}`) });
-const confirm = (p: Page) => p.getByRole('alertdialog');
+/** The sheet on the phone; on the canvas the row asks in place (ENC-NGW-002). */
+const confirm = (p: Page) => p.getByRole('alertdialog').or(p.locator('[data-region="confirm-pair"]'));
 const TOAST = '[data-sonner-toast][data-removed="false"]';
 
 type Row = { id: string; displayName: string; songs: number };
