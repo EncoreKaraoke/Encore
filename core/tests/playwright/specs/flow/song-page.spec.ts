@@ -24,7 +24,12 @@ async function room(world: World, w = 390, h = 844): Promise<{ worker: FakeWorke
 	await sam.setViewportSize({ width: w, height: h });
 	await sam.goto('/search?q=prayer');
 	await expectScreen(sam, 'G-06');
-	await sam.locator(READY).locator('li', { hasText: TITLE }).locator('button.open').click({ timeout: 15_000 });
+	// A phone's results are ENC-NGSR-002's song rows; the canvas below keeps the cards.
+	await sam
+		.locator(READY)
+		.locator('[data-song-row]', { hasText: TITLE })
+		.locator('button.open')
+		.click({ timeout: 15_000 });
 	await expect(sam).toHaveURL(/\/search\/song\/[^/?]+$/);
 	await expect(sam.locator(PAGE).getByRole('heading', { level: 1 })).toHaveText(TITLE);
 	return { worker, sam };
@@ -47,8 +52,8 @@ test('AT-SR-07: a result pushes the Song page in Search: Add to the line, its pl
 		...(artist ? [en.song.page.artist(artist)] : []),
 		en.song.page.report
 	]);
-	// The tab bar stays, Discover lit (Search is Discover's), and no sheet is open.
-	await expect(sam.locator('[data-region="nav"] a[aria-current="page"]')).toHaveText(en.nav.discover);
+	// The tab bar stays, Search lit (ENC-NGSH-001's own tab), and no sheet is open.
+	await expect(sam.locator('[data-region="nav"] a[aria-current="page"]')).toHaveText(en.nav.search);
 	await expect(sam.locator('[data-region="song-sheet"]')).toHaveCount(0);
 	await p.getByRole('button', { name: en.search.row.add }).click();
 	await expect(toast(sam).getByText(new RegExp(`^Added ${TITLE}\\.`))).toBeVisible({ timeout: 10_000 });
