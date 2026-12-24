@@ -1603,6 +1603,10 @@ wide.md's r6 shots.
   Now's own block (`PartyNowCard page ask`): Restart asks under the transport first, then Report lyrics. A sheet opened
   over it keeps `nowv`, as one over Singing keeps `singing`. With the band at rest, the side panel's way in is a
   drawer entry (a cold `/now`, or a phone drawer widened).
+- **Solo pages** (ENC-NGW-011): join, the night ended, removed, waking, Can't make songs, error and not found never
+  draw the canvas. On it, `MomentShell`, the join columns and `CantMake` are one 32rem column centred both ways, and
+  Can't make songs covers the band too. `flow/wide-solo.spec.ts` holds their baselines at both shot sizes. Log in
+  stays the sheet over the join column for now.
 
 - **The rail** is `fixed` on the left at the page's full height, as wide as `--enc-rail-w`, which the layout sets:
   `size.rail` (224 px) from 80em with "Encore" and the party's name, and `size.rail-icon` (72 px)

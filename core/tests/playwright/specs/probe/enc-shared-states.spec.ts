@@ -136,7 +136,7 @@ test('C-MOM-02: the banner is in flow and no live region (#5253); Try again is a
 	await expect(page.locator('section#ConnectionBanner output')).toHaveAttribute('data-retries', '1');
 });
 
-test('C-MOM-01: the column is 1.3 phones wide on wide screens; regions are named; text is readable', async ({
+test('C-MOM-01: the column is the solo page’s 32rem on wide screens; regions are named; text is readable', async ({
 	page
 }) => {
 	await page.setViewportSize({ width: 1280, height: 800 });
@@ -144,16 +144,15 @@ test('C-MOM-01: the column is 1.3 phones wide on wide screens; regions are named
 	const shell = page.locator('[data-state="error"] [data-region="moment"]');
 	await expect(shell.locator('[data-region="moment-head"]')).toBeAttached();
 	await expect(shell.locator('[data-region="moment-actions"]')).toBeAttached();
-	// 1.3 phones of content; the padding sits outside them (S-02, the prototype's `--colw`), so measure inside it.
-	const [w, phone] = await shell.evaluate((el) => {
+	// 32rem of content (ENC-NGW-011); the padding sits outside it, so measure inside it.
+	const [w, rem] = await shell.evaluate((el) => {
 		const cs = getComputedStyle(el);
 		return [
 			el.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight),
-			parseFloat(cs.getPropertyValue('--enc-size-phone')) || 0
+			parseFloat(getComputedStyle(document.documentElement).fontSize)
 		];
 	});
-	expect(phone).toBeGreaterThan(0);
-	expect(w).toBeLessThanOrEqual(phone * 1.3 + 1);
+	expect(w).toBeLessThanOrEqual(32 * rem + 1);
 	await expect(page.locator('[data-state="waking"] [role="status"]')).toHaveAttribute(
 		'aria-label',
 		'Waiting for the box'
