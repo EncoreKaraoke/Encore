@@ -2518,23 +2518,25 @@ C9's `ResponsiveSheet`, the pick row `WhoRow.svelte`, the rules in `duet.ts` (un
 
 ### C-10 People
 
-`src/routes/(client)/room/people/+page.svelte` at `/room/people` (ENC-ROOM-410), in RoomShell with the `people`
-control, from the hub's "People in the room" row. It reads D-20's people from the store, live by `person.upsert` /
-`person.remove` and keyed by id, so a person going away moves between groups and no other row re-renders.
+`src/routes/(client)/room/people/+page.svelte` at `/room/people` (ENC-ROOM-410; ENC-NGSET-007's `settings-people`), in
+RoomShell with the `people` control, from Room settings' Everyone row. It reads D-20's people from the store, live by
+`person.upsert` / `person.remove` and keyed by id, so a person going away moves down and no other row re-renders.
 
-- **Groups** (`client/room/people.ts`, unit-tested): Here (n), you first, then by `joinedAt`; Away (n), by
-  `awaySince` with no footnote, only when someone is away. Someone neither here nor away has gone and isn't listed.
-  The page's title is "People".
-- **Rows:** a C13 navigate row to `/room/people/{id}` (C-11) whose `leading` is the C7 chip: slot colour and name,
-  "Sam (you)" for you, Host on the host's. The row's own label is empty, so the chip is its name and the name is read
-  once. An away row's chip is plain too, as the prototype's: its group already says "Away". The helper is "Since 20:41", "You" / "You · the host" or "Phone quiet 12 min", then
-  "· 3 songs" (the groups say Here and Away, and the page is tonight's); the quiet minutes move on once a minute.
+- **One list** (`everyoneOf` in `client/room/people.ts`, unit-tested), with no group headings: the host first, then
+  you, then by `joinedAt`; anyone away last, by `awaySince`. Someone neither here nor away has gone and isn't listed.
+  The page's title is "Everyone", as the row that opens it. (The wide room view keeps `groupPeople`'s two groups.)
+- **Rows:** a C13 navigate row to `/room/people/{id}` (C-11) whose `leading` is the plain C7 chip: slot colour and
+  name, "Sam (you)" for you, with no HOST badge and no away look. The row's own label is empty, so the chip is its name
+  and the name is read once. The second line (`lineOf`) is "Host", "Away 12 min", or "2 in line" (`inLineOf`: their
+  turns in the line, as singer or partner); someone here with nothing in line has none. The minutes move on once a
+  minute.
 - **No intro.**
-- **Only you:** the empty card's heading with **Show the join code**, no line under it (the lean pass, #3548).
+- **Only you:** the empty card's heading with **Show the join code**, no line under it (the lean pass, #3548; kept,
+  RoT §3.1.6).
 - **Locked / offline:** nothing here writes, so under the C-24 plate or offline the rows stay links (C-11 is
   read-only then) and Show the join code (quiet, as the prototype's) still opens C-09: the shell's `ownOffline` and
   `ownLocked` leave its fieldset on.
-- **Back from C-11** focuses the row of the person opened, after the shell's h1; after a removal, the Here heading.
+- **Back from C-11** focuses the row of the person opened, after the shell's h1; after a removal the h1 keeps it.
 - **Forward** to the page of someone no longer in the room stays here (C-11 §6, QA-11).
 - **Show the join code** opens C-09's sheet over this page (`openAddScreen`); closing it is Back to People.
 
@@ -2545,26 +2547,29 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
 
 - **Guard:** the server load 404s (S-03) an id that is neither here nor away in the room, or not in a fixture room's
   people (`fixture-people.ts`).
-- **Head:** the C7 chip, large, pulled up under Back. It isn't drawn away:
-  About's Tonight says so.
-- **About:** Tonight ("Here since 21:10", "Away 12 min", or yours: "Hosting" / "Here"; `tonightOf` in
-  `client/room/people.ts`, unit-tested) and Songs tonight.
-- **Actions** (anyone else): the host's **Make host** (no helper) sends the D-02 invite, toasts as C-23's Hand over
-  does and goes to `/room/host`; disabled with "An invite is waiting for an answer" while one is out, or offline
-  with "Reconnecting…" (nothing is queued).
-  **Remove from the room** is a danger row with its label only (#3773: no helper, the confirm says it),
-  and no footnote; S-06's
-  confirm says "{Name}'s songs come out of the line." and the toast "Removed {Name} from the room" (the lean pass,
-  #3548). Then D-24's remove, optimistic (the person and their turns leave the store at
-  once, back on a refusal; only their turns go back, so a line change that landed meanwhile stays, #5457), then the toast with Undo and the TV's notice. It leaves for C-10 with `history.back()` when
-  C-10 is the page before, else by replacing this entry, so Back never finds the removed person. A `not_found` /
-  `stale` (already gone) toasts "That person has left the room." and goes to C-10 with nothing put back (#5121);
-  `locked` is the confirm's C-24.
-- **You:** the chip reads "Sam (you)". Your own page has no Actions; the You group holds C-01 §4's Host row, one row
-  as on the hub (`hostRowOf`): Take host with its one-line hint, Host controls, or "{Name} is the host". Host controls
-  opens `/room/host`; the other two open C-22 over the page.
+- **Title:** the person's name, the shell's h1 (ENC-NGSET-007's `settings-person`: no chip head and no About group;
+  Everyone's row says Host or Away).
+- **In the line:** their songs, as singer or partner, in the line's order: art, title, then artist and place ("Toto ·
+  1st", the place being where the turn stands in `lineOrder`). Nothing in line, no group. Read only.
+- **Actions** (anyone else), flat rows, no sheet or alert (NG-069):
+  - The host's **Make host** sends the D-02 invite and stays on the page. While that person's invite is out, the row
+    is the in-row pending "Asked Sam to host" with **Undo**, which takes the invite back (`cancelInvite`). The server
+    keeps one invite, so asking someone else replaces it. Offline the shell's fieldset turns it off (nothing is
+    queued).
+  - **Remove from the room** asks in its row (`SettingsConfirmRow`): "Remove Sam from the room?" with Cancel, focused,
+    then Remove; Esc or Cancel puts the row back with focus on it. Then D-24's remove, optimistic (the person and
+    their turns leave the store at once, back on a refusal; only their turns go back, so a line change that landed
+    meanwhile stays, #5457), then the toast "Removed {Name} from the room" with Undo and the TV's notice. It leaves
+    for C-10 with `history.back()` when C-10 is the page before, else by replacing this entry, so Back never finds
+    the removed person. A `not_found` / `stale` (already gone) toasts "That person has left the room." and goes to
+    C-10 with nothing put back (#5121); `locked` opens C-24, anything else says Couldn't save.
+  - shortcut: the spec's "Sam can" switches (Skip, Key and guide) need per-person grants on the server; they land
+    with #6222.
+- **You:** your own page has no Actions; one flat group holds C-01 §4's Host row, as on the hub (`hostRowOf`): Take
+  host, Host controls, or "{Name} is the host" (kept, RoT §3.1.6). Host controls opens `/room/host`; the other two open
+  C-22 over the page.
 - **Live:** someone removed elsewhere while the page is open sends it to C-10 with the same toast.
-- **Locked / offline:** the shell's plate and fieldset disable Remove; offline, Confirm waits too.
+- **Locked / offline:** the shell's plate and fieldset turn Remove off.
 - shortcut: AT-04's parity and AT-10's `?at=` form need the fixture-backed probes; the probe runs AT-10 on the real
   room.
 

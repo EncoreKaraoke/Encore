@@ -45,7 +45,7 @@
 	const host = $derived(party.room?.host ?? null);
 	const iAmHost = $derived(!!meId && host?.by.singerId === meId);
 
-	// In the line: their turns, as the singer or the partner, in the line's order.
+	// In the line: their turns, as the singer or the partner, in the line's order; a row's place is where it stands in it.
 	const turns = $derived(
 		party.lineOrder
 			.map((tid) => party.turnView(tid))
@@ -145,13 +145,13 @@
 				<div data-region="person-line">
 					<SettingsGroup title={t.search.row.inLine}>
 						{#each turns as turn (turn.id)}
+							{@const place = party.lineOrder.indexOf(turn.id) + 1}
+							{@const sub = [turn.song.artist, place ? ord(place) : ''].filter(Boolean).join(SEP)}
 							<div class="turn" data-turn={turn.id}>
 								<SongArt song={turn.song} />
 								<span class="tx">
 									<span class="t1">{turn.song.title}</span>
-									<span class="t2"
-										>{turn.song.artist}{#if turn.place}{SEP}{ord(turn.place)}{/if}</span
-									>
+									{#if sub}<span class="t2">{sub}</span>{/if}
 								</span>
 							</div>
 						{/each}
