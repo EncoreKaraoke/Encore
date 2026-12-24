@@ -120,6 +120,10 @@ test('the turn shapes at 1180 × 820 match their baselines', async ({ room }) =>
 	await room.load('duet');
 	await shape(page, 'next');
 	await expect(band).toHaveScreenshot('band-next-1180x820.png', shot);
+	// Under 64em (r6 spot-ondeck 820): Key and the Guide pill, then I'm ready and Not yet, under the head.
+	await page.setViewportSize({ width: 820, height: 1180 });
+	await expect(band).toHaveScreenshot('band-next-820x1180.png', shot);
+	await page.setViewportSize({ width: 1180, height: 820 });
 	await room.load('theo', 'youre-up');
 	await shape(page, 'up');
 	await expect(band).toHaveScreenshot('band-up-1180x820.png', { ...shot, mask: [...shot.mask, band.locator('.st')] });
