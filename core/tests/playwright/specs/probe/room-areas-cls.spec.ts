@@ -1,5 +1,5 @@
-// #2728: a cold wide load of a Room settings page holds still. On the wide canvas (ENC-NGW-001) the page opens in the
-// centre column, one page with Back (AT-W-27; the split view's Ready for tonight tag went with the split). Fresh
+// #2728: a cold wide load of a Room settings page holds still. On the wide canvas the page opens on the right of Room
+// settings' two panes (ENC-NGSET-014, NG-072), the list beside it, whose late Crates count lands unseen-first. Fresh
 // context, no service worker.
 import type { BrowserContext } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';

@@ -164,7 +164,8 @@
 		const id = requestAnimationFrame(() => {
 			const det = document.querySelector('[data-region="settings-split"] .sdet');
 			const column = det?.closest('.enc-shell-page');
-			if (det && column && det.getBoundingClientRect().top < column.getBoundingClientRect().top) column.scrollTo({ top: 0 });
+			if (det && column && det.getBoundingClientRect().top < column.getBoundingClientRect().top)
+				column.scrollTo({ top: 0 });
 		});
 		return () => cancelAnimationFrame(id);
 	});
@@ -258,7 +259,7 @@
 								current: openRow?.id === r.id,
 								...(locked(r.control)
 									? { tag: { variant: 'neutral', icon: Lock, label: t.host.locked.tag } }
-									: { value: r.value, fix: r.fix })
+									: { value: r.value, fix: r.fix, pending: r.pending })
 							}}
 						/>
 					{/each}
@@ -270,7 +271,7 @@
 
 <RoomShell title={h.title} back="/" control={null} screen="C-01" ownOffline full={split}>
 	{#if room && split}
-		<SettingsSplit label={h.title} open={openName} {deeper} onback={() => void goto(resolve('/room'))}>
+		<SettingsSplit label={h.title} open={openName} deeper={deeper} onback={() => void goto(resolve('/room'))}>
 			{#snippet list()}{@render groups()}{/snippet}
 			{#snippet detail()}
 				<RoomSplitPage split={shown}>{@render opened?.()}</RoomSplitPage>

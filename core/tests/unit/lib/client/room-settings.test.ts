@@ -50,6 +50,9 @@ describe('roomRowsOf', () => {
 		const crates = roomRowsOf(room(), { ...host, crates: null }).find((r) => r.id === 'crates')!;
 		expect(crates.value).toBeUndefined();
 		expect(crates.fix).toBeUndefined();
+		// #2728: its end waits unseen, so the count landing beside an open page moves nothing.
+		expect(crates.pending).toBe(true);
+		expect(roomRowsOf(room(), { ...host, crates: 2 }).find((r) => r.id === 'crates')!.pending).toBeUndefined();
 	});
 
 	test('nothing locked shows no value on Who can do what; away people are counted', () => {

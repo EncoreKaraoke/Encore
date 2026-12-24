@@ -81,9 +81,11 @@
 	// The h1 takes focus once the navigation is done: SvelteKit's own focus reset runs before afterNavigate.
 	let cameFrom: string | null = null;
 	let heading = $state<HTMLElement | null>(null);
+	// Holding the two panes, the h1 takes it only on arriving from outside Room settings: between its pages the panes
+	// move focus (opening a row, back).
 	afterNavigate(({ from }) => {
 		cameFrom = from?.url.pathname ?? null;
-		heading?.focus({ preventScroll: true });
+		if (!(full && cameFrom && /^\/room(\/|$)/.test(cameFrom))) heading?.focus({ preventScroll: true });
 	});
 	function goBack(): void {
 		// Only when that entry is the app's own: a cold load's Back never leaves Encore (AR-42, #5022).
@@ -135,24 +137,25 @@
 		<div class="body split-body" data-region="room-body">{@render plateAndBody()}</div>
 	</div>
 {:else}
-<!-- The shell is the screen's `main` landmark, as on every other tab (#4791). -->
-<main class="room" class:full data-screen={screen}>
-	<div class="col" data-region="room-page">
-		<div class="head" data-region="room-head">
-			<span class="back"
-				><Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={goBack}
-					><Back aria-hidden="true" /></Button
-				></span
-			>
-			<h1 tabindex="-1" bind:this={heading}>{title}</h1>
-			{#if tag}<span class="tag">{@render tag()}</span>{/if}
+	<!-- The shell is the screen's `main` landmark, as on every other tab (#4791). -->
+	<main class="room" class:full={full} data-screen={screen}>
+		<!-- Holding the two panes, the page and body regions are the open page's (one each on screen). -->
+		<div class="col" data-region={full ? 'room-split-page' : 'room-page'}>
+			<div class="head" data-region="room-head">
+				<span class="back"
+					><Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={goBack}
+						><Back aria-hidden="true" /></Button
+					></span
+				>
+				<h1 tabindex="-1" bind:this={heading}>{title}</h1>
+				{#if tag}<span class="tag">{@render tag()}</span>{/if}
+			</div>
+			<div class="body" data-region={full ? 'room-split-body' : 'room-body'}>
+				{@render banner?.()}
+				{@render plateAndBody()}
+			</div>
 		</div>
-		<div class="body" data-region="room-body">
-			{@render banner?.()}
-			{@render plateAndBody()}
-		</div>
-	</div>
-</main>
+	</main>
 {/if}
 
 {#if doorSheet.component && !split}

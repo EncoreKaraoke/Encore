@@ -10,6 +10,7 @@ import { quality, watchQuality } from '../../../parity/quality';
 import { readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { toastSaying } from '../../world/toast';
+import { roomPageNamed } from '../../world/room-page';
 
 const PAGE = '[data-screen="C-02"]';
 // C13's segmented control is a toggle group (`role="group"`) of radios, named by the row's label.
@@ -25,7 +26,7 @@ const settingsOf = async (page: Page) =>
 
 async function openTurns(page: Page): Promise<void> {
 	await page.goto('/room/turns');
-	await expect(page.getByRole('heading', { level: 1, name: 'Turns' })).toBeVisible();
+	await expect(roomPageNamed(page, 'Turns')).toBeVisible();
 	await expect(group(page, 'Who can skip a song')).toBeVisible();
 }
 
@@ -328,14 +329,20 @@ test.describe('previewed', () => {
 		expect(ms.filter((m) => m > 1)).toEqual([]);
 	});
 
-	// AT-W-27 (ENC-NGW-001): the canvas opens Turns in its centre column, one page with Back; no split list.
-	test('C-02 §3, AT-W-27: at 1280 Turns opens in the centre column, with Back and no area list', async ({ world }) => {
+	// AT-W-27 (ENC-NGW-001), as NG-072 (ENC-NGSET-014, AT-SET-32) has it now: the canvas opens Turns on the right of
+	// Room settings' two panes, its row lit in the list beside it, with no Back of its own.
+	test('C-02 §3, AT-W-27, AT-SET-32: at 1280 Turns opens on the right of the two panes, its row lit', async ({
+		world
+	}) => {
 		const sam = await world.openPhone('Sam');
 		await sam.setViewportSize({ width: 1280, height: 800 });
 		await openTurns(sam);
-		await expect(sam.locator(`.enc-canvas ${PAGE}`)).toBeVisible();
-		await expect(sam.locator(`${PAGE} [data-region="room-areas"]`)).toBeHidden();
-		await expect(sam.locator('[data-region="room-head"]').getByRole('button', { name: 'Back' })).toBeVisible();
+		const split = sam.locator('.enc-canvas [data-region="settings-split"]');
+		await expect(split.getByRole('region', { name: 'Turns' }).locator(PAGE)).toBeVisible();
+		await expect(
+			split.getByRole('navigation', { name: 'Room settings' }).getByRole('link', { name: /^Turns/ })
+		).toHaveAttribute('aria-current', 'page');
+		await expect(sam.locator(PAGE).getByRole('button', { name: 'Back' })).toHaveCount(0);
 	});
 
 	// The PR's frames: TURNS_SHOTS=<dir> writes them; any other run skips this.
