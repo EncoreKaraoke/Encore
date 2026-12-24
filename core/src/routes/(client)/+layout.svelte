@@ -235,14 +235,8 @@
 		<!-- ENC-NGF-001: one shell or the other, by width. Crossing 64em swaps them and keeps the route, the party and
 		  the drawer's place (the effects above). -->
 		{#if wide}
-			<WideShell
-				tab={current}
-				inert={cantMakeOpen || singingUp}
-				partOf={partOf}
-				card={card}
-				line={line}
-				room={room}
-				deck={deck}>{@render children()}</WideShell
+			<WideShell tab={current} inert={cantMakeOpen || singingUp} partOf={partOf} card={card} room={room} deck={deck}
+				>{@render children()}</WideShell
 			>
 		{:else}
 			<PhoneShell

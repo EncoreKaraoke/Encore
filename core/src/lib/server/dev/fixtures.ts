@@ -843,6 +843,7 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 	}
 	if (name === 'out-of-line') for (const x of mine) Object.assign(x, { out: true, place: null, etaMin: null });
 	if (name === 'invite') addInvite(s, nowMs);
+	if (name === 'last-call') s.room.lastCall = true;
 	// C-10 §5 Only you (party.js `#people/empty`: here is just me, nobody away): a real empty room, so nobody is on
 	// stage and only my turns wait; the Now bar reads Nobody's singing (DL-BLD-156, #5413).
 	if (name === 'people-empty') {

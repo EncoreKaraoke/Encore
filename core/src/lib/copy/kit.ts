@@ -25,6 +25,7 @@ export const SONG_ROW_WORDS: SongRowWords = { ...t.search.row, reveal: t.song.ad
 /** The words the shells hand the kit through context (`setKitWords`), for parts inside composite rows. */
 export const KIT_WORDS: KitWords = {
 	sheet: { close: t.state.close, dragClose: t.state.dragClose, offline: t.state.conn.chip },
+	pushPage: { back: t.nav.back },
 	confirm: {
 		cancel: t.state.cancel,
 		couldntSave: t.state.couldntSave,

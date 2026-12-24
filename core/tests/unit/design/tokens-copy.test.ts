@@ -100,20 +100,43 @@ const ADDED_5851_TV = [
 	'opacity.away'
 ];
 
+// ENC-NGF-002 (AT-F-03): the next-gen GAP-1..12 patch, taken whole from EncoreUI-Assets' nextgen tokens.json.
+const SLOTS = Array.from({ length: 10 }, (_, i) => i + 1);
+const ADDED_NGF_002 = [
+	'color.ink.mine',
+	'color.surface.mine',
+	...SLOTS.map((n) => `color.alpha.singer-${n}-dim`),
+	...SLOTS.map((n) => `color.singer-dim.${n}`),
+	...['avatar-hero', 'track', 'thumb', 'upbanner'].map((n) => `size.${n}`),
+	'border.halo',
+	'font.size.phone.caps',
+	'font.size.phone.tab',
+	'motion.push.distance',
+	...['commit', 'peek', 'reveal'].map((n) => `gesture.swipe.${n}`)
+];
+
 // ENC-DS-004 (02 §3, DS-19): the two families now name the self-hosted faces and their fallback aliases.
 const CHANGED_DS_19: Record<string, string[]> = {
 	'font.family.sign': ['Encore Sign', 'Encore Sign Fallback', 'system-ui', 'sans-serif'],
 	'font.family.body': ['Encore Body', 'Encore Body Fallback', 'system-ui', 'sans-serif']
 };
 
-test('02 §2.5: tokens.json is the copy plus exactly the §2.5 tokens, the control edge, the sung fill and the #5851 roles', async () => {
+test('02 §2.5: tokens.json is the copy plus exactly the §2.5 tokens, the control edge, the sung fill, the #5851 roles and GAP-1..12', async () => {
 	const { collect } = await import('../../../design/tokens/build.mjs');
 	const read = (p: string) => collect(JSON.parse(readFileSync(p, 'utf8')));
 	const copied = read(COPIED);
 	const live = read(join(TOKENS, 'tokens.json'));
 	for (const [key, tok] of copied) expect([key, live.get(key)?.value]).toEqual([key, CHANGED_DS_19[key] ?? tok.value]);
 	expect([...live.keys()].filter((k) => !copied.has(k)).sort()).toEqual(
-		[...ADDED_2_5, ...ADDED_3596, ...ADDED_TV77, ...ADDED_5851, ...ADDED_5851_PHONE, ...ADDED_5851_TV].sort()
+		[
+			...ADDED_2_5,
+			...ADDED_3596,
+			...ADDED_TV77,
+			...ADDED_5851,
+			...ADDED_5851_PHONE,
+			...ADDED_5851_TV,
+			...ADDED_NGF_002
+		].sort()
 	);
 	expect(live.get('breakpoint.admin')?.value).toBe('60em');
 	expect(live.get('font.size.tv960.body')?.value).toBe('1.5rem');

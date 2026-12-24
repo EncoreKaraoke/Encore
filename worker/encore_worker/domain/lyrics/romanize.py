@@ -34,6 +34,7 @@ UROMAN_CODES: Mapping[str, str] = {
     "te": "tel",
     "ml": "mal",
     "ka": "kat",
+    "th": "tha",
 }
 
 #: Which package romanises each language. LICENCES ARE THE CHOICE HERE, not accuracy: ja is cutlet (MIT)

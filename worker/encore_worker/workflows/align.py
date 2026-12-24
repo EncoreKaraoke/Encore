@@ -158,13 +158,16 @@ async def run_align(job: JobRef, steps: AlignSteps) -> AlignOutcome:
                 await steps.note(job, STATE_ASR, attempt_no, "asr-fallback", why, None)
                 # The stem first when there is one: it transcribes materially better than the mix.
                 sheets = [str(segment.get("text") or "") for text in texts for segment in text.segments]
+                languages = (*(t.language for t in texts if t.language), job.param_str("language") or "")
                 heard, named = await _words_heard(
-                    job, audio, steps, sheets, on_vocals=audio.vocals_path is not None
+                    job, audio, steps, (sheets, languages), on_vocals=audio.vocals_path is not None
                 )
                 if not isinstance(heard, TextRef) and audio.vocals_path is not None:
                     # A stem that yields nothing (or babble) is often over-suppressed rather than silent, so
                     # the mix gets its own turn before the song is called instrumental.
-                    on_mix, named_on_mix = await _words_heard(job, audio, steps, sheets, on_vocals=False)
+                    on_mix, named_on_mix = await _words_heard(
+                        job, audio, steps, (sheets, languages), on_vocals=False
+                    )
                     heard, named = on_mix or heard, named_on_mix or named
                 asr_model = named or asr_model
                 if isinstance(heard, Babble):
@@ -251,15 +254,21 @@ class Babble:
 
 
 async def _words_heard(
-    job: JobRef, audio: AudioRef, steps: AlignSteps, sheets: Sequence[str], *, on_vocals: bool
+    job: JobRef,
+    audio: AudioRef,
+    steps: AlignSteps,
+    written: tuple[Sequence[str], Sequence[str]],
+    *,
+    on_vocals: bool,
 ) -> tuple[TextRef | Babble | None, str | None]:
     """One transcription, withheld from the pool when it is babble (#1288) or in a script none of the song's
-    `sheets` uses (#6113), and the model that ran it."""
+    sheets uses (#6113), and the model that ran it. `written` is the sheets' lines and their languages."""
+    sheets, languages = written
     heard = await steps.transcribe(job, audio, on_vocals=on_vocals)
     if heard is None or not heard.segments:  # a wordless text only names the model that heard nothing
         return None, heard.asr_model if heard is not None else None
     words = [str(segment.get("text") or "") for segment in heard.segments]
-    why = babble(words) or foreign_script(words, sheets)
+    why = babble(words) or foreign_script(words, sheets, languages)
     if why is None:
         return heard, heard.asr_model
     await steps.note(job, STATE_ASR, 0, "asr-babble", f"{heard.label} withheld: {why}", None)
