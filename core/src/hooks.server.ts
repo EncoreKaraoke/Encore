@@ -34,16 +34,22 @@ export const handle: Handle = async ({ event, resolve }) => {
 	// D-03's prefix rule, keyed on the MATCHED route id, never the raw path, which a client can percent-encode past a
 	// prefix test. Each handler runs requireAdmin() too.
 	if (needsAdmin(event.route.id, request.method) && !event.locals.caller.isAdmin) return adminRefused(event);
-	const response = await resolve(event, { transformPageChunk: withErrorPageStyles });
+	const response = await resolve(event, { transformPageChunk: withErrorPageStyles, preload: jsOnly });
 	// The faces are `optional`, so a cold load must fetch them before the ~80 files Kit's own `Link` header names, or
 	// they queue behind them on HTTP/1.1's six connections and miss the first paint.
 	const html = response.headers.get('content-type')?.startsWith('text/html');
 	if (html && /^\/\((client|moment)\)/.test(event.route.id ?? '')) {
-		const kit = response.headers.get('link');
+		// `nopush` was HTTP/2 push's opt-out, which browsers dropped; it cost 8 bytes on each of ~160 entries.
+		const kit = response.headers.get('link')?.replaceAll('; nopush', '');
 		response.headers.set('link', kit ? `${FONT_PRELOAD_HEADER}, ${kit}` : FONT_PRELOAD_HEADER);
 	}
 	return response;
 };
+
+/** Kit's `Link` header names JS only. Its CSS entries repeat the `<link rel="stylesheet">` tags already in the head,
+ *  and with them /room's header neared Node's 16 KB header limit. JS stays: off prerender, the header is Kit's only
+ *  modulepreload. */
+const jsOnly = ({ type }: { type: string }): boolean => type === 'js';
 
 /** S-02 (AR-28): an unexpected failure is logged under a request id, and the page is told only that id. */
 export const handleError: HandleServerError = ({ error, event, status }) =>

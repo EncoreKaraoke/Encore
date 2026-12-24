@@ -16,9 +16,33 @@ test('the (client) and (moment) pages carry the font preload header', async () =
 	expect(await linkOf('/(moment)/turn', 'text/html')).toBe(FONT_PRELOAD_HEADER);
 });
 
-test("the faces come ahead of Kit's own preloads, which a cold load fetches in header order", async () => {
-	const kit = '<./_app/immutable/assets/a.css>; rel="preload"; as="style"; nopush';
-	expect(await linkOf('/(client)/room', 'text/html', kit)).toBe(`${FONT_PRELOAD_HEADER}, ${kit}`);
+test("the faces come ahead of Kit's own preloads, which a cold load fetches in header order, minus nopush", async () => {
+	const kit = '</_app/immutable/chunks/a.js>; rel="modulepreload"; nopush';
+	expect(await linkOf('/(client)/room', 'text/html', kit)).toBe(
+		`${FONT_PRELOAD_HEADER}, </_app/immutable/chunks/a.js>; rel="modulepreload"`
+	);
+});
+
+test("Kit's own header names JS only: the head's stylesheet tags already load the CSS", async () => {
+	const url = new URL('/x', 'http://127.0.0.1');
+	const event = {
+		request: new Request(url),
+		url,
+		route: { id: '/(client)/room' },
+		locals: {},
+		cookies: { get: () => undefined }
+	};
+	let preload: ((input: { type: string; path: string }) => boolean) | undefined;
+	await handle({
+		event,
+		resolve: async (_: unknown, opts: { preload?: typeof preload }) => {
+			preload = opts.preload;
+			return new Response('');
+		}
+	} as never);
+	expect(preload?.({ type: 'js', path: '/_app/a.js' })).toBe(true);
+	expect(preload?.({ type: 'css', path: '/_app/a.css' })).toBe(false);
+	expect(preload?.({ type: 'font', path: '/_app/a.woff2' })).toBe(false);
 });
 
 test('the TV, admin, API and non-HTML responses do not', async () => {
