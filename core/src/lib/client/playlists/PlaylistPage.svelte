@@ -282,11 +282,14 @@
 									onsay={(s) => (said = s)}
 								/>
 							{:else}
+								<!-- A song the box can't make says so on its second line, where a 320 row has room (#5804), and
+								  takes no add. -->
+								{@const cant = row.item.state === 'cant'}
 								<SongRow
 									song={song}
-									sub={song.artist}
-									words={row.item.state === 'cant' ? { ...SONG_ROW_WORDS, banned: t.song.tag.cant } : SONG_ROW_WORDS}
-									status={row.item.state === 'cant' ? 'banned' : row.inSongs ? 'inline' : 'ready'}
+									sub={cant ? [song.artist, t.song.tag.cant].filter(Boolean).join(' · ') : song.artist}
+									words={cant ? { ...SONG_ROW_WORDS, banned: '' } : SONG_ROW_WORDS}
+									status={cant ? 'banned' : row.inSongs ? 'inline' : 'ready'}
 									offline={!online}
 									peek={i === 0}
 									onopen={() => openSongSheet(row.item.songId)}
