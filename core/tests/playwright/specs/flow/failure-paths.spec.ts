@@ -184,7 +184,7 @@ test.describe('The room’s own failures', () => {
 test.describe('Storage is low', () => {
 	test.use({ coreEnv: { ...FIX, ENCORE_MEDIA_MAX_GB: '0.000001' } });
 
-	test('Admin home’s Needs you says so, Ready for tonight’s space row is Not ready (H-04), and the TV warns', async ({
+	test('Admin home’s Needs you says so, Ready for tonight’s space row is Not ready (H-04); the TV says nothing', async ({
 		world,
 		browser
 	}) => {
@@ -197,6 +197,7 @@ test.describe('Storage is low', () => {
 		await expect(sam.locator('[data-region="checks"] [data-check="space"]')).toHaveAttribute('data-look', 'not-ready', {
 			timeout: 30_000
 		});
-		await expect(tv.locator('[data-tv-root]')).toContainText('The box is nearly full', { timeout: 30_000 });
+		// Between shows the next singer or Who's next and the QR, nothing else (next-gen tv.md §1, #6052; phone: #6174).
+		await expect(tv.locator('[data-tv-root]')).not.toContainText('The box is nearly full');
 	});
 });

@@ -1,7 +1,6 @@
 // PROPOSAL 24, PR 1: WITH NO KARAOKE MAKER, THE ROOM KNOWS BEFORE ANYONE PICKS. The phones and the TV learned "no maker"
 // only from a turn that had already died, so the first pick of an offline night always failed. `queue:sync` now
-// carries `canMake`, one boolean, and the TV lobby says "Can't make new karaoke right now" from it with nothing
-// queued. Two nights: the worker never connects (said once the 10 s boot grace runs out), and the worker drops
+// carries `canMake`, one boolean, and the room's box warning says it with nothing queued. Two nights: the worker never connects (said once the 10 s boot grace runs out), and the worker drops
 // mid-night (said after the same grace from the loss).
 // `MAKER_SHOTS=<dir>` also writes TV 1920 and phone 390 and 320 stills.
 import type { Page } from '@playwright/test';
@@ -14,7 +13,8 @@ import { openBrowseFromHome, openLine } from '../../world/actors';
 import { helloRoom } from '../../world/frames';
 import { t } from '$lib/copy/en-tv';
 
-// The new TV's line for it (AR-39's `box.maker`), one sentence where the old lobby had two.
+// The old lobby's line for it (AR-39's `box.maker`). Between says nothing of the box (next-gen tv.md §1, #6052), so the
+// room's verdict is read from the box warning the phones get, and the TV is checked never to say it.
 const NO_MAKER = t.tv.box.maker;
 
 /** The hub's MAKER_GRACE_MS, plus one broadcast and a loaded host. */
@@ -40,7 +40,7 @@ async function shootPhone(phone: Page, name: string): Promise<void> {
 /** The maker's box warning in the snapshot a fresh socket is sent, as a guest's phone receives it; undefined with none. */
 const makerWarning = async (phone: Page) => (await helloRoom(phone)).room.boxWarnings.find((w) => w.key === 'maker');
 
-test('with no worker ever connected, the TV lobby says so before anyone picks, and a worker turns it off', async ({
+test('with no worker ever connected, the room says so before anyone picks, and a worker turns it off', async ({
 	world
 }) => {
 	test.setTimeout(120_000);
@@ -49,26 +49,22 @@ test('with no worker ever connected, the TV lobby says so before anyone picks, a
 	const lobby = tv.locator(SEL.tvFrame);
 	await expect(tv.locator(SEL.tvLobby)).toBeVisible();
 	// Boot counts as a loss, so it says so once the boot grace has run out: a core restart is not a "can't make".
-	await expect(lobby, 'nothing is queued, so only the room verdict can say this').toContainText(NO_MAKER, {
-		timeout: AFTER_GRACE_MS
-	});
-
 	// The verdict rides the room as one box warning, and nothing about the workers rides with it.
-	expect(await makerWarning(maya)).toEqual({ id: 'make', key: 'maker' });
+	await expect.poll(() => makerWarning(maya), { timeout: AFTER_GRACE_MS }).toEqual({ id: 'make', key: 'maker' });
+	await expect(lobby).not.toContainText(NO_MAKER);
 	await shoot(tv, 'tv-1920-no-maker-from-start');
 	await shootPhone(maya, 'sing-no-maker-from-start');
 
 	const worker = await startFakeWorker(world);
 	try {
-		await expect(lobby).not.toContainText(NO_MAKER, { timeout: ONE_BROADCAST_MS });
-		expect(await makerWarning(maya)).toBeUndefined();
+		await expect.poll(() => makerWarning(maya), { timeout: ONE_BROADCAST_MS }).toBeUndefined();
 		await shoot(tv, 'tv-1920-maker-joined');
 	} finally {
 		await worker.stop();
 	}
 });
 
-test('a worker that drops mid-night: nothing changes inside the grace, then the TV lobby says so, and back', async ({
+test('a worker that drops mid-night: nothing changes inside the grace, then the room says so, and back', async ({
 	world
 }) => {
 	test.setTimeout(150_000);
@@ -78,32 +74,30 @@ test('a worker that drops mid-night: nothing changes inside the grace, then the 
 	const lobby = tv.locator(SEL.tvFrame);
 	try {
 		await expect(tv.locator(SEL.tvLobby)).toBeVisible();
-		await expect(lobby).not.toContainText(NO_MAKER);
+		expect(await makerWarning(maya)).toBeUndefined();
 		await shoot(tv, 'tv-1920-maker-online');
 		await shootPhone(maya, 'sing-maker-online');
 
-		// A blip: the worker is back inside the grace, so no screen ever said "can't make".
+		// A blip: the worker is back inside the grace, so the room never said "can't make".
 		await worker.stop();
 		worker = await startFakeWorker(world);
 		const blipEnd = Date.now() + 12_000;
 		while (Date.now() < blipEnd) {
-			expect(await lobby.innerText(), 'a reconnect inside the grace must change nothing on screen').not.toContain(
-				NO_MAKER
-			);
+			expect(await makerWarning(maya), 'a reconnect inside the grace must change nothing').toBeUndefined();
 			await tv.waitForTimeout(500);
 		}
 
-		// Gone for good: the lobby holds still through the grace, then says it, before anyone has picked.
+		// Gone for good: the room holds still through the grace, then says it, before anyone has picked.
 		await worker.stop();
 		const lost = Date.now();
-		await expect(lobby).toContainText(NO_MAKER, { timeout: AFTER_GRACE_MS });
+		await expect.poll(async () => !!(await makerWarning(maya)), { timeout: AFTER_GRACE_MS }).toBe(true);
 		expect(Date.now() - lost, 'not before the 10 s grace').toBeGreaterThanOrEqual(9_000);
-		expect(await makerWarning(maya)).toBeTruthy();
+		await expect(lobby).not.toContainText(NO_MAKER);
 		await shoot(tv, 'tv-1920-maker-dropped');
 		await shootPhone(maya, 'sing-maker-dropped');
 
 		worker = await startFakeWorker(world);
-		await expect(lobby).not.toContainText(NO_MAKER, { timeout: ONE_BROADCAST_MS });
+		await expect.poll(() => makerWarning(maya), { timeout: ONE_BROADCAST_MS }).toBeUndefined();
 	} finally {
 		await worker.stop();
 	}

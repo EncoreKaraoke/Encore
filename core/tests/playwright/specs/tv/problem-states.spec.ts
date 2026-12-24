@@ -117,34 +117,22 @@ test.describe('PROBLEM-STATES §1, each row', () => {
 		}
 	});
 
-	test('No worker: T-02 box line and On hold, no alarm colour; it clears when the maker is back', async ({
-		browser,
-		world
-	}) => {
-		const room = await open(browser, world.baseURL, 'packed', 'T-02', { maker: 'off' });
-		try {
-			// The held turn here is the hero's: its On hold sits on the hero's song line (DL-BLD-173).
-			await shows(room, 'T-02', [tv.box.maker, tv.line.onHold], { box: '[data-box-line]' });
-			await expect(room.page.locator('[data-song-line] [data-held]')).toHaveText(tv.line.onHold);
-			await expect(room.page.locator('[data-box-line="maker"]')).toHaveText(tv.box.maker);
-			await room.load('packed', 'T-02');
-			await expect(room.page.locator('[data-box-line]')).toHaveCount(0);
-		} finally {
-			await room.close();
-		}
-	});
-
-	test('Box nearly full: T-02 box line, no alarm colour; it clears when storage frees', async ({ browser, world }) => {
-		const room = await open(browser, world.baseURL, 'jo', 'T-02', { storage: 'low' });
-		try {
-			await shows(room, 'T-02', [tv.box.storage], { box: '[data-box-line]' });
-			await expect(room.page.locator('[data-box-line="storage"]')).toHaveText(tv.box.storage);
-			await room.load('jo', 'T-02');
-			await expect(room.page.locator('[data-box-line]')).toHaveCount(0);
-		} finally {
-			await room.close();
-		}
-	});
+	// #6052: Between shows the next singer or Who's next and the QR, nothing else (next-gen tv.md §1); the phone tells
+	// guests about a box problem instead (#6174).
+	for (const [name, at, overrides, says] of [
+		['No worker', 'packed', { maker: 'off' }, tv.box.maker],
+		['Box nearly full', 'jo', { storage: 'low' }, tv.box.storage]
+	] as const)
+		test(`${name}: Between says nothing of the box`, async ({ browser, world }) => {
+			const room = await open(browser, world.baseURL, at, 'T-02', overrides);
+			try {
+				await shows(room, 'T-02', []);
+				await expect(room.page.locator('[data-tv-root]')).not.toContainText(says);
+				await expect(room.page.locator('[data-box-line]')).toHaveCount(0);
+			} finally {
+				await room.close();
+			}
+		});
 
 	test("A song couldn't be made: T-05 error, its singer keeps their spot", async ({ browser, world }) => {
 		const room = await open(browser, world.baseURL, 'theo', 'T-05/error');

@@ -116,8 +116,9 @@ const FAILED = {
 	mayaBar: expect.stringContaining(en.nowbar.cantMake),
 	mayaRow: expect.stringContaining(en.nowbar.cantMake)
 };
+// Between says nothing of the box (next-gen tv.md §1, #6052): the phones say the room has no maker.
 const NO_MAKER = {
-	tv: expect.stringContaining(t.tv.box.maker),
+	tv: expect.not.stringContaining(t.tv.box.maker),
 	mayaBar: expect.stringContaining(en.nowbar.held),
 	mayaRow: expect.stringContaining(en.line.minePick)
 };
