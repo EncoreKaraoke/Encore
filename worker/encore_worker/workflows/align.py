@@ -59,6 +59,12 @@ NOTHING_TIMED = TimingReport(words=0, coverage=0.0)
 #: `LYRICS_NOTES`).
 LYRICS_NOTE_BABBLE = "asr-babble"
 
+#: A text's own line times are another cut's when the audio and its last line differ by this ratio and by
+#: at least these seconds (`other_cut`; docs/arch/04-alignment.md §7, "Another cut's times").
+OTHER_CUT_RATIO = 2.0
+OTHER_CUT_MIN_SEC = 120.0
+_TIME_KEYS = frozenset({"start", "end", "words"})
+
 
 async def run_align(job: JobRef, steps: AlignSteps) -> AlignOutcome:
     """Run one align job to a terminal outcome.
@@ -310,6 +316,7 @@ async def _acquire_texts(job: JobRef, audio: AudioRef, steps: AlignSteps) -> lis
     ):
         if text is not None:
             found.append(text)
+    found = [await _drop_other_cut(job, text, audio.duration_sec, steps) for text in found]
     await steps.note(
         job,
         STATE_TEXTS,
@@ -319,6 +326,36 @@ async def _acquire_texts(job: JobRef, audio: AudioRef, steps: AlignSteps) -> lis
         None,
     )
     return found
+
+
+def other_cut(text: TextRef, duration_sec: float) -> str | None:
+    """Why this text's OWN line times belong to another cut of the song, or None when they may be this one's.
+
+    The audio runs at least `OTHER_CUT_RATIO` times past the sheet's last line, or that line sits as far past
+    the audio's end, and by at least `OTHER_CUT_MIN_SEC`. A claim map only shifts a sheet, so either way its
+    times could only be copied wrong.
+    """
+    # shortcut: a correct sheet ending before half of a long song (a long coda) is timed blind too; the
+    # provider's own duration would tell the two apart once it reaches the text.
+    if not text.has_own_timings or duration_sec <= 0:
+        return None
+    starts = [s for s in (segment.get("start") for segment in text.segments) if isinstance(s, (int, float))]
+    last = max(starts, default=0.0)
+    if last <= 0 or abs(duration_sec - last) < OTHER_CUT_MIN_SEC:
+        return None
+    if OTHER_CUT_RATIO * last > duration_sec and OTHER_CUT_RATIO * duration_sec > last:
+        return None
+    return f"its lines end at {last:.0f} s of {duration_sec:.0f} s of audio, so they time another cut"
+
+
+async def _drop_other_cut(job: JobRef, text: TextRef, duration_sec: float, steps: AlignSteps) -> TextRef:
+    """The text with its line times dropped when they are another cut's, so its words are timed blind."""
+    why = other_cut(text, duration_sec)
+    if why is None:
+        return text
+    await steps.note(job, STATE_TEXTS, 0, "other-cut", f"{text.label}: {why}; timing its words blind", None)
+    untimed = tuple({k: v for k, v in segment.items() if k not in _TIME_KEYS} for segment in text.segments)
+    return replace(text, segments=untimed, timing=None, windows=())
 
 
 def _ran_as(line_only: bool) -> SyncMode:
