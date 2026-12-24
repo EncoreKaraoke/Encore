@@ -115,7 +115,7 @@
 	$effect(() => {
 		if (cantMakeOpen) void cantMake.load();
 	});
-	// D-32's sheet states open on load in a fixture build only (as HubAreas' `feature`).
+	// D-32's sheet states open on load in a fixture build only.
 	afterNavigate(({ type }) => {
 		if (type !== 'enter' || typeof __ENCORE_FIXTURES__ === 'undefined' || !__ENCORE_FIXTURES__) return;
 		const q = page.url.searchParams;

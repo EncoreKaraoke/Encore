@@ -310,16 +310,17 @@
 				ondoor={() => void goto(resolve('/search'))}
 			/>
 		</div>
-		<!-- ENC-NGSET-003 (AT-SET-08, AT-SET-11): the Room tab's ⚙ pushes Room settings, for the host and guests alike. -->
-		<a class="gear" href={resolve('/room')} data-push aria-label={t.room.hub.title}
-			><Settings aria-hidden="true" /><span class="gear-word">{t.nav.room}</span></a
-		>
 		{#if me}
 			<!-- ENC-NGSH-001 (AT-SH-02): the Room tab's avatar pushes Profile. -->
 			<a class="you" href={resolve('/profile')} data-push aria-label={t.nav.profile}>
 				<SingerChip person={me} size="md" />
 			</a>
 		{/if}
+		<!-- ENC-NGSET-003 (AT-SET-08, AT-SET-11): the Room tab's ⚙ pushes Room settings, for the host and guests alike.
+		  Last in the pin, so the avatar arriving after the first paint moves nothing (CLS 0). -->
+		<a class="gear" href={resolve('/room')} data-push aria-label={t.room.hub.title}
+			><Settings aria-hidden="true" /><span class="gear-word">{t.nav.room}</span></a
+		>
 	</div>
 
 	<div class="bd">

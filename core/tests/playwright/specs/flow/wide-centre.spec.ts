@@ -52,7 +52,7 @@ test('AT-W-04: a phone link to a pushed page opens it in the centre column, with
 		await page.goto('/room');
 		await expect(topBand(page)).toBeVisible({ timeout: 15_000 });
 		await page
-			.locator('[data-region="room-hub-areas"]')
+			.locator('[data-region="room-group"]')
 			.getByRole('link', { name: new RegExp(`^${en.room.turns.title}`) })
 			.filter({ visible: true })
 			.first()
@@ -81,7 +81,8 @@ test('AT-W-06: an Add says "Added · round N · See" above the band, and See ope
 	await expect(shown).toBeVisible({ timeout: 10_000 });
 	await toast(sam).getByRole('button', { name: en.wide.see, exact: true }).click();
 	const view = sam.locator('[data-region="line-pane"] [role="group"]');
-	await expect(view.getByRole('button', { name: en.line.mine(1) })).toHaveAttribute('aria-pressed', 'true');
+	// The wide Line's switch reads "Mine 1" (ENC-NGW-005), not the phone's "Mine (1)".
+	await expect(view.getByRole('button', { name: `${en.wide.mine} 1` })).toHaveAttribute('aria-pressed', 'true');
 	await worker.stop();
 });
 
