@@ -2,7 +2,7 @@
   song menu pushes. The song heads it; each of your lists is a flat row, name over count, with a switch that saves at
   once and toasts with Undo (D-08). + New playlist opens the name field in place, and Create and save makes the list
   with the song in it; offline it dims with the reason, as a list needs a server id (AR-23c). Back goes where it came
-  from. Saving never puts the song in the line. -->
+  from; on a cold load, to the song's page. Saving never puts the song in the line. -->
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { resolve } from '$app/paths';
@@ -61,7 +61,7 @@
 	}
 </script>
 
-<EncPushPage title={song?.title ?? t.song.saveTo} parent={resolve('/search')}>
+<EncPushPage title={song?.title ?? t.song.saveTo} parent={resolve('/(client)/search/song/[mediaId]', { mediaId: id })}>
 	{#snippet header()}<SongPushHead song={song} fallback={t.song.saveTo} />{/snippet}
 	<div class="body" data-screen="G-15" data-region="save-page">
 		<Loading

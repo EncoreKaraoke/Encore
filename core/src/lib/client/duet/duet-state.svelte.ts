@@ -1,6 +1,6 @@
 // G-28 Sing together for one song, shared by the Who with sheet and the phone's pushed page (ENC-NGSR-004): the song,
-// the people you can ask, and the ask itself, one `line.add` with the partner (D-04, D-07). Offline it isn't queued
-// (AR-23): the screens dim it with the reason.
+// the people you can ask, and the ask itself, one `line.add` with the partner (D-04, D-07). Offline the screens dim it
+// with the reason; a tap that beats the dim waits on this phone as any own op does (AR-23).
 import { t } from '$lib/copy';
 import { party } from '$lib/party/store.svelte';
 import { songName } from '$lib/client/song/detail';
@@ -47,8 +47,9 @@ export class DuetState {
 
 	/** Ask `pick`: `null` with no song yet, `mine` when it's already in your songs (§5: it says so and sends nothing),
 	 *  else `sent`. `turn`: your song already in the line (Your song, ENC-NGNOW-005), so the ask goes on it as
-	 *  `duet.invite` or `duet.open`. `onSettled` is told once the server has answered. */
-	send(pick: Ask, o: { turn?: string; onSettled?: (ok: boolean) => void } = {}): 'sent' | 'mine' | null {
+	 *  `duet.invite` or `duet.open`. `onSettled` is told once the server has answered. `queued`: the socket dropped
+	 *  before the tap, so the ask waits on this phone (AR-23) or was refused, and `onSettled` is never told. */
+	send(pick: Ask, o: { turn?: string; onSettled?: (ok: boolean) => void } = {}): 'sent' | 'queued' | 'mine' | null {
 		const song = this.song;
 		if (!song) return null;
 		if (this.mine && !o.turn) {
@@ -62,7 +63,9 @@ export class DuetState {
 				? t.toast.duet.posted(me, title)
 				: t.toast.duet.inviteSent(this.personOf(pick)?.firstName ?? '', title);
 		const ask = askOf(pick);
-		ops()?.run(
+		const run = ops();
+		const live = run?.online === true;
+		const id = run?.run(
 			!o.turn
 				? { op: 'line.add', turnId: uuid(), songId: this.#id(), partner: ask }
 				: ask.kind === 'open'
@@ -70,6 +73,6 @@ export class DuetState {
 					: { op: 'duet.invite', turnId: o.turn, to: ask.to },
 			{ title, message, onSettled: o.onSettled }
 		);
-		return 'sent';
+		return live && id ? 'sent' : 'queued';
 	}
 }

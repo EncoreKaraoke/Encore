@@ -83,19 +83,33 @@ test('AT-SR-08: Report a problem posts the report and comes back to the Song pag
 	await worker.stop();
 });
 
-test('ENC-NGSR-003: Save to a playlist and Sing it with someone open their sheets over the page', async ({ world }) => {
+test('AT-SR-09: Save to a playlist and Sing it with someone push their pages, and Back returns to the Song page', async ({
+	world
+}) => {
 	test.setTimeout(180_000);
 	const { worker, sam } = await room(world);
 	const url = sam.url();
+	const back = async () => {
+		await sam.getByRole('button', { name: en.nav.back }).click();
+		await expect(sam).toHaveURL(url);
+		await expect(sam.locator(PAGE).getByRole('heading', { level: 1 })).toHaveText(TITLE);
+	};
 	await sam.locator(PAGE).getByRole('button', { name: en.turn.yours.save }).click();
-	await expect(sam.getByRole('dialog', { name: en.song.saveTo })).toBeVisible();
-	await sam.goBack();
-	await expect(sam.getByRole('dialog', { name: en.song.saveTo })).toHaveCount(0);
+	await expect(sam).toHaveURL(`${url}/save`);
+	await expect(sam.locator('[data-region="save-page"]')).toBeVisible();
+	await expect(sam.getByRole('dialog')).toHaveCount(0);
+	await back();
 	await sam.locator(PAGE).getByRole('button', { name: en.duet.who.label }).click();
-	await expect(sam.locator('[data-region="duet-sheet"]')).toBeVisible();
-	await sam.goBack();
+	await expect(sam).toHaveURL(`${url}/duet`);
+	await expect(sam.locator('[data-region="duet-page"]')).toBeVisible();
 	await expect(sam.locator('[data-region="duet-sheet"]')).toHaveCount(0);
-	expect(sam.url()).toBe(url);
+	await back();
+	// A cold load has no history, so Back goes up to the song's page.
+	for (const leaf of ['save', 'duet']) {
+		await sam.goto(`${url}/${leaf}`);
+		await expect(sam.locator(`[data-region="${leaf}-page"]`)).toBeVisible();
+		await back();
+	}
 	await worker.stop();
 });
 
