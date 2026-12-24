@@ -59,6 +59,8 @@
 		listName?: string;
 		/** Playlists and crates (C-ROW-10): art and words are one button, the song's sheet. */
 		onopen?: (id: string) => void;
+		/** ENC-NGNOW-005: your own row's title pushes Your song. */
+		songLink?: { href: string; label: string };
 		/** The song's own ⋯ items, before Move and Remove (G-13's Add to your songs). */
 		lead?: RowMenuItem[];
 		/** C-ROW-10: the song left the library; struck through, and ⋯ has only Remove. */
@@ -91,6 +93,7 @@
 		lock = null,
 		listName,
 		onopen,
+		songLink,
 		lead = [],
 		gone = false,
 		me,
@@ -109,6 +112,7 @@
 	// H-06 §5: someone else's turn that is picking another song yields its place: no grip and no Play next (D-11).
 	const picking = $derived(tv?.status === 'picking' && !mine);
 	const heldLink = $derived(held && mine && !!onheld);
+	const link = $derived(songLink && !heldLink && !failed ? songLink : undefined);
 	const names = $derived(tv ? [tv.singer, tv.partner].filter((p) => p !== null).map((p) => p.firstName) : []);
 	const label = $derived(songOnly ? turn.song.title : w.rowLabel(turn.song.title, names.join(' + ')));
 	const yes = (c: Capability) => c === 'yes';
@@ -295,7 +299,15 @@
 			<span class="pl">{turn.place ?? ''}</span>
 		{/if}
 		{#if !songOnly}
-			<div class="tx">
+			<!-- ENC-NGNOW-005: your own row's words are one link to Your song, a full tap high; never round a button. -->
+			<svelte:element
+				this={link ? 'a' : 'div'}
+				class="tx"
+				class:link={link}
+				data-push={link ? '' : undefined}
+				href={link?.href}
+				aria-label={link?.label}
+			>
 				<b
 					>{turn.song.title}{#if tv?.forRoom}
 						<People role="img" aria-label={w.menuForRoom} class="room" data-for-room />{/if}</b
@@ -331,7 +343,7 @@
 							onclick={onheld}>{w.heldLine}</button
 						>{:else if held}<span class="line2">{w.heldLine}</span>{/if}
 				{/if}
-			</div>
+			</svelte:element>
 		{/if}
 		{#if hasMenu || gripOn || gripSlot}
 			<div class="ctl">
@@ -493,6 +505,15 @@
 		display: block;
 		overflow-x: clip;
 		text-overflow: ellipsis;
+	}
+	/* ENC-NGNOW-005: your own row's words are the way to Your song, drawn as they were, at least a tap high. */
+	.link {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		align-content: center;
+		min-height: var(--enc-size-tap);
+		color: inherit;
+		text-decoration: none;
 	}
 	/* A room song (D-12 `forRoom`): People after the title, in its line, so inline (Preflight makes an svg a block). */
 	.tx b :global(.room) {

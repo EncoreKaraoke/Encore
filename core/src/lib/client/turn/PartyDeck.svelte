@@ -21,14 +21,15 @@
 <script lang="ts">
 	import { t } from '$lib/copy';
 	import { toast } from '$lib/components/enc/toast/toast';
-	import { COALESCE_MS, ops } from '$lib/client/shell/session';
+	import { ops } from '$lib/client/shell/session';
 	import { deckBack } from '$lib/client/shell/history.svelte';
 	import { connectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
 	import { letOthersFirst } from '$lib/client/drawer/line';
 	import { startSwap } from '$lib/client/songs/swap.svelte';
 	import type { Turn } from '$lib/party/phone-view';
 	import Deck from './Deck.svelte';
-	import { deckPrefsOf, deckWhen, noGuideOf } from './deck';
+	import { deckWhen, noGuideOf } from './deck';
+	import { TurnPrefs } from './prefs.svelte';
 
 	const offline = $derived(connectionBanner.showFor === 'offline');
 	const deckId = $derived(deckTurnId() ?? undefined);
@@ -53,42 +54,12 @@
 	const deckWhenLine = $derived(deckWhen(stage, deckTurn?.etaMin ?? null));
 	/** Applies `patch` to the deck turn at once; the rollback puts it back (AR-22). */
 	const patchDeck = (patch: Partial<Turn>) => () => (deckId ? party.patchTurn(deckId, patch) : () => {});
-	/** §6: key and guide go together in `turn.prefs` (D-04), shown at once. */
-	// Your latest step, shown until its own delta is in: the delta for the step before it can still sit in the
-	// coalescing window and would step the readout back under your thumb (FRONTEND.md: an optimistic value may not move).
-	type DeckPrefs = { keyShift: number; guideLevel: number; guidePreset: number | null };
-	let prefsTap = $state<(DeckPrefs & { id: string; n: number }) | null>(null);
-	let prefsN = 0;
-	const deckPrefs = $derived<DeckPrefs>(
-		prefsTap && prefsTap.id === deckId
-			? prefsTap
-			: {
-					keyShift: deckTurn?.keyShift ?? 0,
-					guideLevel: deckTurn?.guideLevel ?? 0,
-					guidePreset: deckTurn?.guidePreset ?? null
-				}
+	/** §6: key and guide go together in `turn.prefs` (D-04), shown at once (prefs.svelte.ts). */
+	const prefs = new TurnPrefs(
+		() => deckId,
+		() => offline
 	);
-	function setPrefs(change: Parameters<typeof deckPrefsOf>[1]): void {
-		if (!deckId) return;
-		const { keyShift, guideLevel: guidePreset } = deckPrefsOf(deckPrefs, change);
-		// A key change leaves the guide as it plays: the room's default while the turn has no preset of its own.
-		const shown = { keyShift, guideLevel: guidePreset ?? deckPrefs.guideLevel, guidePreset };
-		const n = ++prefsN;
-		const done = () => void (prefsTap?.n === n && (prefsTap = null));
-		const sent = ops()?.run(
-			{ op: 'turn.prefs', turnId: deckId, keyShift, guideLevel: guidePreset },
-			{
-				apply: patchDeck(shown),
-				// Landed: its delta is in within one window. Refused: rolled back, so the store's value is the truth again.
-				onSettled: (ok) => (ok ? setTimeout(done, COALESCE_MS) : done())
-			}
-		);
-		if (sent) prefsTap = { id: deckId, ...shown, n };
-	}
-	// An op in flight when the socket drops never settles: the store's value, from the resync, is the truth again.
-	$effect(() => {
-		if (offline) prefsTap = null;
-	});
+	const deckPrefs = $derived(prefs.value);
 	let readyPending = $state(false);
 	function setReady(ready: boolean): void {
 		if (!deckId || readyPending) return;
@@ -152,8 +123,8 @@
 			preparing={deckTurn.status === 'preparing'}
 			offline={offline}
 			readyPending={readyPending}
-			onkey={(k) => setPrefs({ keyShift: k })}
-			onguide={(g) => setPrefs({ guideLevel: g })}
+			onkey={(k) => prefs.set({ keyShift: k })}
+			onguide={(g) => prefs.set({ guideLevel: g })}
 			onready={setReady}
 			onlater={waitLater}
 			onsolo={singSolo}

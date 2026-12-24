@@ -285,6 +285,12 @@
 		if (at >= 0) focusAfterRemoval(at);
 	}
 
+	/** ENC-NGNOW-005: on a phone your own song's title pushes Your song; the wide canvas keeps today's row. */
+	const yours = (turn: TurnView) =>
+		!layout.canvas && turn.singer.id === meId && turn.status !== 'failed' && turn.status !== 'picking'
+			? { href: resolve('/(client)/you/song/[turnId]', { turnId: turn.id }), label: t.turn.yours.open(turn.song.title) }
+			: undefined;
+
 	/** G-21: behind the next someone else's turn that can play (`letOthersFirst`, line.ts). */
 	const waitATurn = (id: TurnId) =>
 		void letOthersFirst(
@@ -496,6 +502,7 @@
 									onmove={move}
 									onsay={say}
 									roundOf={roundOfMove(turn.id)}
+									songLink={yours(turn)}
 									onremove={(id) => remove(id, 'everyone')}
 									onplaynext={playNext}
 									onmenu={personMenu}
@@ -569,6 +576,7 @@
 							count={lined}
 							onmove={moveMine}
 							onsay={say}
+							songLink={yours(turn)}
 							onremove={(id) => remove(id, 'mine')}
 							onmenu={mineMenu(i)}
 							onswap={(id) => void startSwap(id, turn.song.title)}

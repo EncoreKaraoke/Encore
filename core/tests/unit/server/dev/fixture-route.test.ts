@@ -45,7 +45,9 @@ function moment(name: string, served = true) {
 	if (s.now) s.now.lyricsUrl = `/api/tv/turns/${s.now.turnId}/lyrics`;
 	// G-26, G-23: the song on stage and every made song have their guide voice (#5784).
 	for (const song of s.songs) if (song.id === s.now?.songId || song.state === 'ready') song.hasGuide = true;
-	// NEW-02 (ENC-NGW-012): the song on stage has the prototype's measured range.
+	// NEW-02 (ENC-NGW-012): the song on stage has the prototype's measured range, Sam's Valerie Your song's.
+	const valerie = s.songs.find((x: { id: string }) => x.id === 'valerie');
+	if (valerie) valerie.range = { lowMidi: 47, highMidi: 69, p05Midi: 49, p95Midi: 66 };
 	const onStage = s.now && s.songs.find((x: { id: string }) => x.id === s.now.songId);
 	if (onStage) onStage.range = { lowMidi: 53, highMidi: 74, p05Midi: 56, p95Midi: 72 };
 	if (name === 'theo') s.songs.push(expect.objectContaining({ id: 'islands' }));
