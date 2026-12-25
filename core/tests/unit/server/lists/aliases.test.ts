@@ -82,6 +82,10 @@ test('a take named on both sides is one take; a bracket that names no take is th
 	expect(takesOf('Seven (Eng. Ver.)')).toBe(takesOf('Seven (English Version)'));
 	expect(takesOf('Seven (Kor. Ver.)')).toBe('ver:ko');
 	expect(takesOf('Seven (Jpn Ver.)')).toBe('ver:ja');
+	// A word edge is any letter's: "ñeng" is not "eng", and "Liveñ" is not "Live".
+	expect(takesOf('Seven (ñeng Ver.)')).toBe('');
+	expect(takesOf('Seven (Liveñ)')).toBe('');
+	expect(takesOf('Seven (Live, 2019)')).toBe('live');
 	expect(hitMatches(hit('Jung Kook', 'Seven (Eng. Ver.)', 185), track('Jung Kook', 'Seven', 184))).toBe(false);
 });
 

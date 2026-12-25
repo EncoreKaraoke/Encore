@@ -43,8 +43,9 @@ export function titleKeys(title: string): Set<string> {
 
 /** A tag in brackets or after " - " that names another recording: a remix, a live take, an acoustic one, or a
  *  language version ("English Ver.", "Eng. Ver."). Whole words only: "Lively", "Liverpool" and "Remixes" are not
- *  takes. `songKey` drops brackets, so without this "(English Ver.)" was the original. */
-const TAKE = /\b(?:(remix|live|acoustic)|([a-z]+)\.?\s+ver(?:sion)?)\b/gi;
+ *  takes. `songKey` drops brackets, so without this "(English Ver.)" was the original. Word edges are any letter's,
+ *  not ASCII `\b`'s: "ñeng Ver." is not "eng Ver.". */
+const TAKE = /(?<![\p{L}\p{N}])(?:(remix|live|acoustic)|([a-z]+)\.?\s+ver(?:sion)?)(?![\p{L}\p{N}])/giu;
 /** A language version's word or its short form, to one code: "Eng. Ver." and "English Version" are one take. */
 const LANG: Record<string, string> = Object.fromEntries(
 	Object.entries({
