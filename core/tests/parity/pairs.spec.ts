@@ -1001,6 +1001,31 @@ for (const [k, vps, why] of [
 	['G-05 Last call', ['p390', 'p320'], PIN_GEAR]
 ] as const)
 	for (const vp of vps) (PHONE_KNOWN[k] ??= {})[vp] = why;
+// ENC-NGRM-001: the phone's Room tab is hero B (no pin or search door, Surprise me its own row) and its shelves are
+// EncRail, so every pair drawn on it or over it differs from the old prototype's Discover.
+const ROOM_HERO =
+	'ENC-NGRM-001 (intended diff): the Room tab is hero B with its shelves on the 3.5 rail; the prototype draws the pin';
+for (const k of [
+	'C-25 Expired',
+	'C-25 No invite',
+	'G-05 Swapping a pick',
+	'G-20 Everyone, Sam 3rd',
+	'G-20 Mine (3 songs + failed Zombie)',
+	'G-20 Packed, scrolled to 8th',
+	'G-21 Menu on your first song (Move up disabled, Let others go first present)',
+	'G-27 Compact Clap',
+	'G-28 Who with, nothing picked',
+	'H-05 Compact card',
+	'H-06 Alex host, line open (only Skip locked)',
+	'H-06 No host: every row editable',
+	'H-07 Menu, own row, line locked',
+	"H-07 Menu, someone else's row, no host",
+	'S-01 Discover, browsing',
+	'S-01 Wide'
+])
+	for (const vp of ['p390', 'p320'] as const) (PHONE_KNOWN[k] ??= {})[vp] ??= ROOM_HERO;
+for (const k of ['G-28 No invites', 'G-21 Swap flow at 200 %', 'G-23 On deck, after Priya & Mina at 200 %'])
+	(PHONE_KNOWN[k] ??= {}).p320 ??= ROOM_HERO;
 // ENC-NGYOU-002: the next-gen Playlists and playlist page (you.md, NG-058 to NG-060); the prototypes are pinned.
 const NEW_ROW = '#6208 (intended diff): "+ New playlist ›" heads Playlists; the prototype draws it under the lists';
 const NG_LIST =

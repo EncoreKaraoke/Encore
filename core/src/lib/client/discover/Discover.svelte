@@ -511,8 +511,9 @@
 	.hero :global(.tabhead h1) {
 		font-size: var(--enc-font-size-phone-title);
 	}
+	/* No pull-up: it would sit over the bottom of the ⚙'s and the avatar's 44 px targets. */
 	.hero > .mut {
-		margin: calc(-1 * var(--enc-space-2xs)) 0 0;
+		margin: 0;
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}
