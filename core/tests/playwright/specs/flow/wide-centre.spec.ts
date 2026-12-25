@@ -7,7 +7,6 @@ import { queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { toast } from '../../world/toast';
 import { en } from '$lib/copy/en';
-import { deviceWords } from '$lib/components/enc/device-words';
 
 const WIDE = { width: 1180, height: 820 };
 const CENTRE = '.enc-shell-page';
@@ -33,21 +32,20 @@ test('AT-W-04: a phone link to a pushed page opens it in the centre column, with
 	const page = await world.openPhone('Sam');
 	await page.setViewportSize(WIDE);
 	const you = page.locator('[data-screen="G-29"]');
-	for (const [name, path] of [
-		[en.you.name.title, '/you/name'],
-		[en.you.account.title, '/you/account'],
-		[en.you.nights.title, '/you/nights'],
-		// AT-W-29: This device on the canvas.
-		[deviceWords(en.you.phone.title), '/you/phone'],
-		[en.you.help.title, '/you/help']
+	// ENC-NGSET-011: Help and about is Profile's door (Profile wears G-29 too).
+	for (const [from, name, path] of [
+		['/you', en.you.name.title, '/you/name'],
+		['/you', en.you.account.title, '/you/account'],
+		['/you', en.you.nights.title, '/you/nights'],
+		['/profile', en.you.help.title, '/you/help']
 	] as const)
-		await test.step(`You → ${name}`, async () => {
-			await page.goto('/you');
+		await test.step(`${from} → ${name}`, async () => {
+			await page.goto(from);
 			await expect(topBand(page)).toBeVisible({ timeout: 15_000 });
 			await you.getByRole('link', { name: new RegExp(`^${name}`) }).click();
 			await centrePage(page, path);
 			await page.locator(CENTRE).getByRole('button', { name: en.nav.back }).first().click();
-			await expect(page).toHaveURL(/\/you$/);
+			await expect(page).toHaveURL(new RegExp(`${from}$`));
 			await expect(topBand(page)).toBeVisible();
 		});
 	await test.step('Room settings → Turns', async () => {

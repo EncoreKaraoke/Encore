@@ -1,7 +1,7 @@
 <!-- G-29 You (/you): your chip and party, then two groups of C13 rows (Room settings' door is the Room tab's ⚙ alone,
-  AT-SET-13): About you (name, account, nights, playlists) and Log out and Delete your history (G-37's confirms).
-  This phone's switches, Help and Leave are Profile's (ENC-NGSET-011). Renders from the party store; the one fetch is
-  the nights count (D-35), "–" until it answers; nothing else here writes.
+  AT-SET-13): About you (name, account, nights, playlists) and Leave (G-37's three confirms). This phone's switches and
+  Help are Profile's (ENC-NGSET-011). Renders from the party store; the one fetch is the nights count (D-35), "–"
+  until it answers; nothing else here writes.
   See docs/FRONTEND.md#g-29-you and #leave-log-out-delete-history-g-37. -->
 <script module lang="ts">
 	/** The row link that last opened a sub-page, so Back lands on it (§6). The page mounts again on return. */
@@ -23,7 +23,7 @@
 	import DiscoverBack from '$lib/client/wide/DiscoverBack.svelte';
 	import { here, hereAll } from '$lib/client/wide/here';
 	import { loadNights, nightsCount, nightsDeleted } from './nights';
-	import { toJoin } from './exits';
+	import { leaveRoom, toJoin } from './exits';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { sheetsClosed } from '$lib/components/enc/sheet/back-hold';
 	import Check from '$lib/components/enc/icons/Check.svelte';
@@ -71,7 +71,7 @@
 		offline: !online
 	});
 
-	// G-37's two, through the server, never queued offline (AR-23). False when the phone was no longer in the room:
+	// G-37's three, through the server, never queued offline (AR-23). False when the phone was no longer in the room:
 	// it goes to /join as Leave does, not to a Couldn't save that can never succeed (#5369).
 	async function post(run: () => ReturnType<typeof api.post>): Promise<boolean> {
 		const code = party.room?.code;
@@ -103,12 +103,12 @@
 		afterConfirm(() => toast.info(t.toast.you.historyDeleted, { icon: Check }));
 	}
 
-	// D-32 `?state=confirm-logout|confirm-delhist` (01 §7.1): the parity pairs open that confirm on load, once its row
-	// can be pressed (the socket is up, and Delete history has its count).
+	// D-32 `?state=confirm-leave|confirm-logout|confirm-delhist` (01 §7.1): the parity pairs open that confirm on load,
+	// once its row can be pressed (the socket is up, and Delete history has its count).
 	const states = page.url.searchParams.get('state')?.split(',') ?? [];
-	let opening = $state(['logout', 'delhist'].find((r) => states.includes(`confirm-${r}`)) ?? null);
+	let opening = $state(['leave', 'logout', 'delhist'].find((r) => states.includes(`confirm-${r}`)) ?? null);
 	$effect(() => {
-		if (!opening || !online || !kept || (opening === 'delhist' && !nights)) return;
+		if (!opening || !online || (opening !== 'leave' && !kept) || (opening === 'delhist' && !nights)) return;
 		const button = document.querySelector<HTMLButtonElement>(
 			`[data-region="group-leave"] [data-row="${opening}"] button:not(:disabled)`
 		);
@@ -170,9 +170,20 @@
 		</SettingsGroup>
 	</div>
 
-	{#if kept}
-		<div data-region="group-leave">
-			<SettingsGroup title={h.groupLeave} level={2}>
+	<div data-region="group-leave">
+		<SettingsGroup title={h.groupLeave} level={2}>
+			<div data-row="leave">
+				<SettingsRow
+					label={t.confirm.leave.yes}
+					icon={Close}
+					offline={!online}
+					control={{
+						kind: 'destructive',
+						confirm: { ...confirmOf(t.confirm.leave), onconfirm: leaveRoom }
+					}}
+				/>
+			</div>
+			{#if kept}
 				<div data-row="logout">
 					<SettingsRow
 						label={h.logout}
@@ -193,9 +204,9 @@
 						}}
 					/>
 				</div>
-			</SettingsGroup>
-		</div>
-	{/if}
+			{/if}
+		</SettingsGroup>
+	</div>
 </main>
 
 <style>

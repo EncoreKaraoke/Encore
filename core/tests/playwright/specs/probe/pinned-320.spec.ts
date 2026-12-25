@@ -15,7 +15,8 @@ const SCREENS: { id: string; path: string; sel?: string }[] = [
 	{ id: 'G-25', path: '/turn?at=theo&state=failed' },
 	{ id: 'G-33', path: '/you/nights?at=theo' },
 	{ id: 'G-34', path: '/you/nights/n-oct?at=theo' },
-	{ id: 'G-35', path: '/you/phone?at=theo' },
+	// ENC-NGSET-011: This phone's switches moved to Profile, which wears G-29's screen like You.
+	{ id: 'G-29-profile', path: '/profile?at=theo', sel: '[data-screen="G-29"]' },
 	{ id: 'G-30', path: '/you/name?at=theo' },
 	{ id: 'G-30-packed', path: '/you/name?at=packed', sel: '[data-screen="G-30"]' },
 	{ id: 'S-10', path: '/?at=theo&maker=off&state=cantmake' },

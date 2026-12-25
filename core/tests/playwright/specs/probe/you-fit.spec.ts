@@ -12,7 +12,7 @@ async function clearOfNowBar(page: Page, control: Locator, what: string): Promis
 }
 
 test.describe('previewed', () => {
-	test("at 320 the Now bar covers none of You's, Account's or Phone settings' first controls", async ({ world }) => {
+	test("at 320 the Now bar covers none of You's, Account's or Profile's first controls", async ({ world }) => {
 		const page = await world.openPhone('Sam');
 		await page.setViewportSize({ width: 320, height: 640 });
 
@@ -26,10 +26,11 @@ test.describe('previewed', () => {
 		const keep = page.locator('[data-screen="G-31"]').getByRole('switch', { name: en.you.account.keep });
 		await clearOfNowBar(page, keep.locator('.tgl'), 'Keep me on this phone');
 
-		await page.goto('/you/phone');
-		const phone = page.locator('[data-screen="G-35"]');
-		for (const label of [en.you.phone.buzzLabel, en.you.phone.rmLabel])
-			await clearOfNowBar(page, phone.getByRole('switch', { name: label }).locator('.tgl'), label);
-		await page.screenshot({ path: test.info().outputPath('you-phone-p320.png') });
+		// ENC-NGSET-011: This phone's switches are Profile's now.
+		await page.goto('/profile');
+		const profile = page.locator('[data-screen="G-29"]');
+		for (const label of [en.you.phone.buzzLabel, en.you.phone.bigLyrLabel])
+			await clearOfNowBar(page, profile.getByRole('switch', { name: label }).locator('.tgl'), label);
+		await page.screenshot({ path: test.info().outputPath('profile-p320.png') });
 	});
 });

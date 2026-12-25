@@ -20,7 +20,7 @@
 		font-stretch: condensed;
 		font-size: calc(var(--enc-font-size-phone-title) * 1.35);
 		line-height: var(--enc-font-line-height-snug);
-		color: var(--enc-color-accent-primary);
+		color: var(--enc-color-accent-add);
 		overflow-wrap: anywhere;
 	}
 </style>

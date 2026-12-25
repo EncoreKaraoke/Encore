@@ -38,7 +38,8 @@
 	const me = $derived(party.me ? party.personView(party.me.singerId) : null);
 	const offline = $derived(party.connection !== 'online');
 	const accountValue = $derived(party.me?.kept ? a.stateKept : t.room.sheet.tonight);
-	const version = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '';
+	// The release alone ("2026.12"); a dev build's `git describe` tail is Help and about's to show.
+	const version = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__.split('-')[0] : '';
 	const leave = $derived(
 		party.room?.name
 			? t.confirm.inRow.leave(party.room.name)

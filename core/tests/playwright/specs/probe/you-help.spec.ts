@@ -87,11 +87,12 @@ test.describe('previewed', () => {
 		}
 	});
 
-	test('G-36-AT-03, AT-05, AT-07: You → Help → the door → Back closes it → Back → You; the code; Open the admin area loads /admin', async ({
+	// ENC-NGSET-011: Help's door is Profile's row.
+	test('G-36-AT-03, AT-05, AT-07: Profile → Help → the door → Back closes it → Back → Profile; the code; Open the admin area loads /admin', async ({
 		world
 	}) => {
 		const page = await world.openPhone('Sam');
-		await page.goto('/you');
+		await page.goto('/profile');
 		await page
 			.locator('[data-screen="G-29"]')
 			.getByRole('link', { name: new RegExp(en.you.help.title) })
@@ -113,7 +114,7 @@ test.describe('previewed', () => {
 		await expect(page.locator(DOOR)).toHaveCount(0);
 		await expect(page).toHaveURL(/\/you\/help$/);
 		await page.goBack();
-		await expect(page).toHaveURL(/\/you$/);
+		await expect(page).toHaveURL(/\/profile$/);
 		await page.goForward();
 		await expect(page).toHaveURL(/\/you\/help$/);
 		await expect(page.locator(DOOR)).toHaveCount(0);

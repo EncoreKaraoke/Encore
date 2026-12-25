@@ -107,7 +107,7 @@ test.describe('previewed', () => {
 		await expect(sam.locator(MORE)).toBeVisible({ timeout: 15_000 });
 		await expect(cog(sam)).toHaveCount(1);
 		await sam.goto('/profile');
-		await expect(sam.getByRole('link', { name: new RegExp(`^${en.you.phone.title}`) })).toBeVisible();
+		await expect(sam.getByRole('switch', { name: en.you.phone.rmLabel })).toBeVisible();
 		await expect(shelfRow(sam)).toHaveCount(0);
 	});
 });

@@ -5,8 +5,8 @@ import { en } from '$lib/copy/en';
 // AT-W-29 (wide.md §5): the canvas's words for the device in your hand.
 
 test('AT-W-29: this phone, your phone and Phone settings read as this device', () => {
-	expect(deviceWords(en.you.phone.title)).toBe('This device');
-	expect(deviceWords(en.you.home.groupPhone)).toBe('This device');
+	expect(deviceWords('Phone settings')).toBe('This device');
+	expect(deviceWords('This phone')).toBe('This device');
 	expect(deviceWords(en.you.account.stateKept)).toBe('Kept on this device');
 	expect(deviceWords(en.you.account.keep)).toBe('Keep me on this device');
 	expect(deviceWords(en.confirm.logout.title)).toBe('Log out on this device?');
