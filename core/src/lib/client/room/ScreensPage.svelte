@@ -133,7 +133,7 @@
 	// AT-SET-17: Add a screen open in its row (`openAddScreenRow`; a cold `/room/screens/add` too), with its invite.
 	const adding = $derived(!!page.state.addScreen);
 	const inv = new AddScreenInvite(() => adding && !locked);
-	// A lock arriving with a row open (or a cold load while locked) closes it and opens C-24, so a locked guest never
+	// A lock arriving with a row open (or a cold load while locked) closes it and toasts who locked it, so a locked guest never
 	// has a live rename, forget or code (#5120) and the swap is never a silent loss (S-06 §5, as SettingsRow's).
 	$effect(() => {
 		if (!locked || !(openId || adding)) return;

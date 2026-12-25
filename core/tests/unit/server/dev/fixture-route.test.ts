@@ -294,6 +294,16 @@ describe('moments (01 §7.1)', () => {
 		expect(now(['T-04/nolyrics'])?.lyricsUrl).toBeNull();
 	});
 
+	test('#6251: a state with its own doc names it in the lyrics URL, so a phone that read the plain one reads it', () => {
+		const url = (states: FixtureRequest['states']) =>
+			buildFixture(req({ at: 'theo', states }), T).snapshot.now?.lyricsUrl;
+		const turn = buildFixture(req({ at: 'theo', states: [] }), T).snapshot.now!.turnId;
+		expect(url([])).toBe(tvLyricsUrl(turn));
+		expect(url(['T-04/break'])).toBe(tvLyricsUrl(turn, 3));
+		expect(url(['T-04/line-timed'])).toBe(tvLyricsUrl(turn, 2));
+		expect(new Set([url([]), url(['T-04/break']), url(['T-04/line-timed'])]).size).toBe(3);
+	});
+
 	test('G-31 `login`: this phone is kept with a login under its own name; `kept` alone has none', () => {
 		const me = (states: FixtureRequest['states']) => buildFixture(req({ at: 'theo', states }), T).snapshot.me;
 		expect(me(['login'])).toMatchObject({ name: 'Sam', kept: true, hasLogin: true, username: 'Sam' });

@@ -1,6 +1,6 @@
 // ENC-ROOM-411 (C-11) and ENC-NGSET-007 a person (settings-person, -asked, -remove; AT-SET-20): /room/people/{id} on a
-// real build, in a real room of real phones. In the line, Make host asked in its row with Undo, Remove asked in its
-// row (no sheet, no alert: NG-069). shortcut: the "Sam can" switches wait on per-person grants (#6222). AT-04's parity
+// real build, in a real room of real phones. In the line, the host's "Sam can" switches (#6222), Make host asked in its
+// row with Undo, Remove asked in its row (no sheet, no alert: NG-069). AT-04's parity
 // and AT-10's `?at=theo` form need the fixture build; this runs AT-10 on the real room, whose unknown id is the same
 // server 404.
 import type { Page } from '@playwright/test';
@@ -156,6 +156,56 @@ test.describe('previewed', () => {
 		await sam.reload();
 		await expect(make).toBeVisible({ timeout: 10_000 });
 		await expect(pending).toHaveCount(0);
+	});
+
+	test('#6222: as host, "Priya can" Skip opens her skip through the lock, survives a reload, and turns off again', async ({
+		world
+	}) => {
+		const sam = await world.openPhone('Sam');
+		const priya = await world.openPhone('Priya');
+		expect((await sam.request.post('/api/room/host')).status()).toBe(200);
+		const locks = { locks: ['skip', 'sound'], all: false };
+		expect((await sam.request.put('/api/room/host/locks', { data: locks })).ok()).toBe(true);
+		const id = await idOf(sam, 'Priya');
+		// Her own `me`, as the server decides it: an empty PATCH answers it unchanged (one write each, under the cap).
+		type Me = { data: { capabilities: Record<string, string> } };
+		const caps = async () =>
+			((await (await priya.request.patch('/api/me', { data: {} })).json()) as Me).data.capabilities;
+		const saved = () => sam.waitForResponse((r) => r.url().endsWith(`/api/room/people/${id}/grants`) && r.ok());
+		expect(await caps()).toMatchObject({ skip: 'locked', sound: 'locked' });
+
+		await openPerson(sam, id, 'Priya');
+		const group = sam.locator(`${PAGE} [data-region="person-grants"]`);
+		await expect(group).toContainText(k.can('Priya'));
+		const skip = group.getByRole('switch', { name: en.host.control.skip.label });
+		const sound = group.getByRole('switch', { name: en.host.control.sound.label });
+		await expect(skip).not.toBeChecked();
+		await expect(sound).not.toBeChecked();
+		// A tap before hydration does nothing, so wait for the page to be live first.
+		await sam.waitForLoadState('networkidle');
+		const on = saved();
+		await skip.click();
+		await on;
+		await expect(skip).toBeChecked();
+		expect(await caps()).toMatchObject({ skip: 'yes', sound: 'locked' });
+		if (SHOTS) await sam.screenshot({ path: `${SHOTS}/c11-can-390.png` });
+		// The server's: a reload still has it on.
+		await sam.reload();
+		await expect(skip).toBeChecked({ timeout: 10_000 });
+		await expect(sound).not.toBeChecked();
+
+		// Priya is no host: her own PUT is refused, and Sam's page has no "can" group on her phone.
+		const self = await priya.request.put(`/api/room/people/${id}/grants`, { data: { controls: ['skip', 'sound'] } });
+		expect(self.status()).toBe(403);
+		await openPerson(priya, await idOf(priya, 'Sam'), 'Sam');
+		await expect(priya.locator(`${PAGE} [data-region="person-grants"]`)).toHaveCount(0);
+
+		await sam.waitForLoadState('networkidle');
+		const off = saved();
+		await skip.click();
+		await off;
+		await expect(skip).not.toBeChecked();
+		expect(await caps()).toMatchObject({ skip: 'locked', sound: 'locked' });
 	});
 
 	test('C-11-AT-07: your own page has no Remove; its Host row offers Take host', async ({ world }) => {

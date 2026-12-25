@@ -79,7 +79,9 @@ test('AT-NOW-01, AT-NOW-03, AT-NOW-04: the pill pushes Now; Key + is +1 on the T
 	}
 });
 
-test('AT-NOW-02: a host-locked Skip shows its lock on Now and opens Locked by the host', async ({ world }) => {
+test('AT-NOW-02, AT-SET-23: a host-locked Skip shows its lock on Now and toasts "Alex locked this"', async ({
+	world
+}) => {
 	test.setTimeout(150_000);
 	const { worker, fay } = await room(world);
 	try {
@@ -94,7 +96,8 @@ test('AT-NOW-02: a host-locked Skip shows its lock on Now and opens Locked by th
 		// The sound lock is one row naming whose controls they are.
 		await expect(fay.locator('[data-region="now-sound"]')).toContainText("Alex's controls");
 		await skip.click();
-		await expect(fay.getByRole('dialog', { name: 'Skip is locked' })).toBeVisible();
+		await expect(fay.locator(TOAST)).toContainText('Alex locked this');
+		await expect(fay.getByRole('dialog', { name: 'Skip is locked' })).toHaveCount(0);
 	} finally {
 		await worker.stop();
 	}

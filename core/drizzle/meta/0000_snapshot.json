@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "452b7945-8644-4db1-acc8-7d57dcc48138",
+  "id": "faf757f3-579f-43fd-80f3-1b8fbb967132",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -3808,6 +3808,73 @@
             "check_id"
           ],
           "name": "room_check_state_room_id_check_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "room_grants": {
+      "name": "room_grants",
+      "columns": {
+        "room_id": {
+          "name": "room_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "singer_id": {
+          "name": "singer_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "control": {
+          "name": "control",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "room_grants_room_id_rooms_id_fk": {
+          "name": "room_grants_room_id_rooms_id_fk",
+          "tableFrom": "room_grants",
+          "tableTo": "rooms",
+          "columnsFrom": [
+            "room_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "room_grants_singer_id_participants_id_fk": {
+          "name": "room_grants_singer_id_participants_id_fk",
+          "tableFrom": "room_grants",
+          "tableTo": "participants",
+          "columnsFrom": [
+            "singer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "room_grants_room_id_singer_id_control_pk": {
+          "columns": [
+            "room_id",
+            "singer_id",
+            "control"
+          ],
+          "name": "room_grants_room_id_singer_id_control_pk"
         }
       },
       "uniqueConstraints": {},

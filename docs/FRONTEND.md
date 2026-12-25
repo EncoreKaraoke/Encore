@@ -2577,6 +2577,11 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
   Everyone's row says Host or Away).
 - **In the line:** their songs, as singer or partner, in the line's order: art, title, then artist and place ("Toto ·
   1st", the place being where the turn stands in `lineOrder`). Nothing in line, no group. Read only.
+- **"Sam can"** (the host only, on anyone else's page; #6222): a group of two switches, **Skip** and **Key and
+  guide** (C-23's labels), that let this person through those locks (`putGrants`, the whole set each time). They
+  are optimistic, as C-23's: a refusal rolls the switch back and the row says Couldn't save. A grant does nothing
+  while its control is open. The host's state carries everyone's grants (`HostState.grants`); the server says which
+  ([Per-person grants](SERVER.md#per-person-grants)).
 - **Actions** (anyone else), flat rows, no sheet or alert (NG-069):
   - The host's **Make host** sends the D-02 invite and stays on the page. While that person's invite is out, the row
     is the in-row pending "Asked Sam to host" with **Undo**, which takes the invite back (`cancelInvite`). The server
@@ -2589,8 +2594,6 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
     for C-10 with `history.back()` when C-10 is the page before, else by replacing this entry, so Back never finds
     the removed person. A `not_found` / `stale` (already gone) toasts "That person has left the room." and goes to
     C-10 with nothing put back (#5121); `locked` opens C-24, anything else says Couldn't save.
-  - shortcut: the spec's "Sam can" switches (Skip, Key and guide) need per-person grants on the server; they land
-    with #6222.
 - **You:** your own page has no Actions; one flat group holds C-01 §4's Host row, as on the hub (`hostRowOf`): Take
   host, Host controls, or "{Name} is the host" (kept, RoT §3.1.6). Host controls opens `/room/host`; the other two open
   C-22 over the page.
@@ -2655,65 +2658,54 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
 
 ### C-23 Host controls
 
-`src/routes/(client)/room/host/+page.svelte` (ENC-HOST-423), a Room settings page in `RoomShell` (Back to `/room`,
-no HOST badge: the status plate says it, R5-59); the switch order and writes are
-`client/host/host-controls.ts`, beside C17's `StatusPlate` (ok, warn, hint) and `PersonPick`.
+`src/routes/(client)/room/host/+page.svelte` (ENC-HOST-423; Who can do what since ENC-NGSET-008), a Room settings
+page in `RoomShell` (Back to `/room`), titled Who can do what. The rows and writes are `client/host/host-controls.ts`
+(`WHO_ROWS`, `rowLock`).
 
-- **Three views from `room.host`:** you (the status plate, Hand over host, Stop being host, Lock everything, the ten
-  switches in C-23 §3's order with Key and guide third, and The line), someone else (`{host} is the host` and Ask), and nobody (the hint plate
-  and Take host, which opens C-22 over the page and closes back to it).
-- **The switches** are C13 toggle rows, so each shows Saving…, then Saved, and rolls back on a refusal. Each tap
-  sends the whole `{ locks, all }`, built on the last one sent, so quick taps on two rows both count. A polite live
-  region says "Locked {label}" or "Unlocked {label}", with the row's own label ("Editing the line"). Lock everything is the `all` flag: it keeps the single locks
-  underneath, disables the ten rows (on, with no helper), and its toast's Undo puts back what was there.
-- **Lean copy (ui-lean-2, #3548):** the rows carry no helper lines; the status plate is "You're the host · since
-  {time} · {n} of 10 locked"; a pending invite disables Hand over host and describes it by the pending plate. The
-  line's row is its count, "{n} waiting", with no value: a second "The line" under its heading would repeat it
-  (#4654).
-- **The locks group's (i)** (R5-60) is the disclosure kit's P1 popover (`SettingsGroup`'s `info`), not a footnote.
-- **Hand over host** is a sheet on a shallow entry with no URL (AR-32): pick someone here, the invite goes, and the
-  page shows the pending plate with Cancel, also after a reload (`HostState.invite`). When the invitee accepts, the
-  page turns to their view and toasts it. A decline or expiry reaches the host's phone on any page as `event
-host.invite-answer` (`client/host/invite-answer.ts`, wired in the shell); Ask someone else reopens the sheet here.
-  An invitee who left meanwhile (`not_found` / `stale`) toasts "{name} didn't answer. You're still the host." With
-  nobody else here, Hand over host is disabled: "Nobody else is here". Cancel sends one DELETE however often it's
-  tapped.
-- **Stop being host** confirms first; yes toasts with Undo, which posts the kept state back inside 5 s (D-40), and
-  `/room` takes the page's entry, so Back never reopens Host controls as the host.
-- **Offline**, every row and switch is disabled with the reconnecting line, and nothing is queued.
-- Dev fixtures: `?state=handover-pending` (an invite to Priya) and `?state=hand-over` (the sheet open on load); with
-  `host=me`, a state's locks and invite stay with this phone.
+- **Three views from `room.host`:** you (seven Anyone / Host rows, then Stop being host), someone else (`{host} is the
+  host` and Ask), and nobody (the hint plate and Take host, which opens C-22 over the page and closes back to it).
+- **Seven rows over ten controls (AT-SET-21):** Skip, Pause and restart, Key and guide, The line, Change settings,
+  Remove people and End the night, each a C13 segmented row. Change settings holds four (`settings`, `screens`,
+  `crates`, `phases`); the rest one each. A row reads Host when any of its controls is locked, and setting it locks
+  or unlocks all of them.
+- **Optimistic (C-SET-01):** each tap sends the whole `{ locks, all }`, built on the last one sent, so quick taps on
+  two rows both count; a refusal rolls the row back. A polite live region says "Locked {label}" or "Unlocked
+  {label}".
+- **Lock everything (AT-SET-22)** is Room settings' row (the `all` flag). Under it every row reads Host; a row set to
+  Anyone turns it off and keeps the other nine controls locked.
+- **Stop being host** asks in its row (`SettingsConfirmRow`, Cancel or Stop); Stop toasts with Undo, which posts the
+  kept state back inside 5 s (D-40), and `/room` takes the page's entry, so Back never reopens the page as the host.
+- **Hand over** is C-11's Make host on the person page (AT-SET-20). A decline or expiry reaches the host's phone on
+  any page as `event host.invite-answer` (`client/host/invite-answer.ts`, wired in the shell); Ask someone else opens
+  People. An accept toasts "{name} is the host now" on the old host's phone, on any page (`lock-toasts.ts`).
+- **Offline**, every row and Stop are disabled with the reconnecting line, and nothing is queued.
+- Dev fixtures: `?state=handover-pending` (an invite to Priya, which this page doesn't show) and `?state=lock-all`;
+  with `host=me`, a state's locks and invite stay with this phone. `?state=hand-over` opens nothing now (the
+  prototype's `#handto` sheet); its pair is marked as intended.
 - **AT-02's quality matrix** is `flow/host-controls-quality.spec.ts` on a fixture build: all five states at 320, 390,
   768 and 1280.
-- **Plates with an action (#5060).** C17's line is sized from its longest word, so Cancel wraps under "Waiting for
-  Maximiliana to accept." rather than squeezing the name until it is clipped.
-- **Ordinary names (#5073)** keep Cancel beside the line, and only a word too wide to sit beside it puts Cancel
-  under the line, at the plate's end.
-- shortcut: AT-04's parity pairs skip until the parity harness's app side joins a phone and previews (every `(client)`
-  pair does today).
 
 ### C-24 Locked by the host
 
 A locked room control keeps its place with a lock (`party.me.capabilities`, never `locks[]`, AR-12), and tapping it
-opens one sheet: `openLocked(control)` (`client/host/locked.svelte.ts`), which `PartyLocked` in the `(client)` layout
-shows as `LockedSheet`.
+toasts "{host} locked this" and opens nothing (AT-SET-23): `openLocked(control)` (`client/host/locked.svelte.ts`).
+ENC-NGSET-008 removed C-24's sheet (`LockedSheet`, `PartyLocked`).
 
-- **Where it opens from:** the playback row's Restart, Pause and Skip, the line's "{host}'s line" heading, the Room
-  sheet's End the night, and a crate's Edit crate. C-01 and the Room settings pages show the page plate instead
-  (`RoomShell`).
-- **The sheet:** "{Control} is locked", who locked it and, for a quiet host, the minutes until the locks lift (a 15 s
-  clock, `lockClock`, shared with RoomShell's page plate so the two never differ; `lockViewOf` in
-  `client/host/lock.ts`). Ask {host} sends D-40's ask for that control, and OK closes it. If
-  the lock lifts while it shows, it reads "{Control} is open" with OK only.
-- **History:** an event sheet with no entry (AR-34). Back or Esc closes it, and focus goes back to the control.
-- **A refused op** (`reject locked`, a race) rolls back, then opens the sheet for its control (`controlOfOp`, the
-  ops sink's `locked`). It reads locked even before the `me.patch` with the lock arrives, then follows the live
-  capability (`lockedSheet.told`, #4942).
+- **Where it toasts from:** the playback row's Restart, Pause and Skip, the line's "{host}'s line" heading, the Room
+  sheet's End the night, a crate's Edit crate, Screens' rows and Add a screen. C-01 and the Room settings pages show
+  the page plate instead (`RoomShell`, whose quiet-host minutes run on the 15 s `lockClock`; `lockViewOf` in
+  `client/host/lock.ts`).
+- **Ask {host}** is the toast's action: it sends D-40's ask for that control, so the control's name ("Skip: locked by
+  Alex. Ask Alex") still says what a tap offers. With no host, the toast has no action.
+- **History and focus:** a toast, so no entry, and focus stays on the control.
+- **A refused op** (`reject locked`, a race) rolls back, then toasts for its control (`controlOfOp`, the ops sink's
+  `locked`).
 - **On the host's phone**, an ask toasts "{name} asked about {what}." When the server lifts a quiet host's locks
   (`notice.open`), guests get "{host}'s phone went quiet: room controls are open"
   (`client/host/lock-toasts.ts`).
 - **Offline beats locked:** the control is disabled with the offline line, and the lock glyph goes.
-- **Lean copy (#3548):** no body line on the sheet (R5-68); who locked it is the dialog's description.
+- Dev fixtures: `?state=locked-skip` and `host-quiet` set Alex's preset locks (and quiet phone); the prototype's sheet
+  over them has no app side, and their pairs are marked as intended.
 - **One settings lock (#3653):** `settings` locks Turns, TV look and sound together, so the prototype's `#locked/turns`
   (TV look locked, Turns open) has no app state. C-24 §2 marks that row prototype only, and its pair has no app URL
   (`NO_APP_STATE`).

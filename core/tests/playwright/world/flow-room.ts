@@ -120,8 +120,8 @@ export function firstSnapshot(page: Page, timeout = 10_000): Promise<RoomSnapsho
 // stand-ins (DL-BLD-58); delete an entry when its screen lands.
 const STAND_INS: Record<string, string> = {
 	'A-04': '[data-region="admin-sign-in"]',
-	// C-24 has two surfaces: the plate on a locked settings page, and the popup a locked control (Skip) opens.
-	'C-24': '[data-region="lock-plate"], [data-region="locked"]',
+	// C-24 is the plate on a locked settings page; a locked control (Skip) toasts instead (ENC-NGSET-008, AT-SET-23).
+	'C-24': '[data-region="lock-plate"]',
 	'G-05': '[data-region="discover"]',
 	'G-06': '[data-region="search"]',
 	'G-07': '[data-region="browse"]',
