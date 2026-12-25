@@ -2,6 +2,7 @@
   Your nights (ENC-NGYOU-003), each with its count. Playlists' mosaic, four songs from your playlists (blank art where
   there are fewer), is decoration. -->
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
 	import type { SongView } from '$lib/party/types';
@@ -22,9 +23,10 @@
 
 	// NEW-06: the two counts in one read; no number until it answers, and none on a failure.
 	let stats = $state<MeStats | null>(null);
+	// Only the signed-in singer is tracked: the read itself stays untracked, as SungBefore's and YourNights' do.
+	const load = () => request<MeStats>('/api/me/stats').then((r) => (stats = r.ok ? r.data : null));
 	$effect(() => {
-		if (!party.me?.singerId) return;
-		void request<MeStats>('/api/me/stats').then((r) => (stats = r.ok ? r.data : null));
+		if (party.me?.singerId) untrack(() => void load());
 	});
 </script>
 
