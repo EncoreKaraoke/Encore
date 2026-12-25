@@ -3009,8 +3009,8 @@ dialog is named "Add all to the line" (`aria-label`), not by its title, so the n
 ### Profile (ENC-NGSET-011)
 
 `src/lib/client/you/ProfilePage.svelte` at `/profile` (settings.md `profile`, AT-SET-26), with `LyricPreview.svelte`
-and `exits.ts`. It replaces Phone settings (G-35, `/you/phone`), whose route is gone, so G-35's parity pair skips on
-its 404.
+and `exits.ts`. It replaces Phone settings (G-35, `/you/phone`), whose route is gone; `pairs.spec.ts` lists G-35 in
+`REMOVED`, so its generated pair no longer runs.
 
 - **The page:** a pushed page titled Profile with Back to Home. The hero (avatar and name) is one link to Name and
   colour, "Edit name and colour". Then flat groups: Buzz when I'm next, Bigger lyrics (its preview line opens in the
