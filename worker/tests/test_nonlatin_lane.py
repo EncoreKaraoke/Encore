@@ -811,6 +811,8 @@ async def test_the_unit_arm_reaches_the_steps_own_decode_and_its_lexical_gate(
 TARGET_BUILDERS = frozenset(
     {
         "generate",
+        # The step's global decodes, which hand `units` on to `generate` (`align_floor`).
+        "self._floored",
         "regenerate",
         "char_targets",
         "alignable_chars",
