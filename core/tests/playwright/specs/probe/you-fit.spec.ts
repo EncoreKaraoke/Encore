@@ -28,7 +28,7 @@ test.describe('previewed', () => {
 
 		// ENC-NGSET-011: This phone's switches are Profile's now.
 		await page.goto('/profile');
-		const profile = page.locator('[data-screen="G-29"]');
+		const profile = page.locator('[data-screen="profile"]');
 		for (const label of [en.you.phone.buzzLabel, en.you.phone.bigLyrLabel])
 			await clearOfNowBar(page, profile.getByRole('switch', { name: label }).locator('.tgl'), label);
 		await page.screenshot({ path: test.info().outputPath('profile-p320.png') });

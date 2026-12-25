@@ -17,6 +17,7 @@ import { DEMO_LIBRARY } from '../../world/seed';
 import { readySong, queueReady } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { joinData } from '../../world/join';
+import { leaveFromProfile, leaveHere, leaveRow } from '../../world/exits';
 import { en } from '$lib/copy/en';
 
 /** A tab whose session went: G-02's `/join` in its place (ENC-JOIN-090), its dock gone. */
@@ -49,20 +50,8 @@ async function twoTabs(browser: Browser, world: World, name: string, width: numb
 	return { context, a, b };
 }
 
-/** G-29 You's Leave row (G-37's confirm), as a guest leaves (ENC-YOU-090 deleted the old You pane). */
-const leaveRow = (tab: Page) =>
-	tab.locator('[data-screen="G-29"] [data-region="group-leave"] [data-row="leave"] button');
-async function leave(tab: Page): Promise<void> {
-	await leaveRow(tab).click();
-	await tab.locator('[data-region="confirm"]').getByRole('button', { name: en.confirm.leave.yes }).click();
-	await tab.waitForURL((u) => u.pathname === '/join');
-}
-/** Leave through the real You, as a guest does. */
-async function leaveFrom(tab: Page): Promise<void> {
-	await tab.goto('/you');
-	await expect(leaveRow(tab)).toBeEnabled({ timeout: 15_000 });
-	await leave(tab);
-}
+/** Leave through Profile's row, asked in place, as a guest does (ENC-NGSET-011). */
+const leaveFrom = leaveFromProfile;
 
 /** The tab that tapped Leave: G-02's join, and it stays there. Read twice, the second time well past the server's
  *  close and a re-check, so a late move cannot slip in after the first look. */
@@ -102,11 +91,11 @@ test('the leaver whose /api/me never answers still lands on the join screen (lef
 	const context = await browser.newContext({ viewport: { width: 390, height: 844 }, baseURL: world.baseURL });
 	const a = await context.newPage();
 	await world.joinAs(a, 'Maya');
-	await a.goto('/you');
+	await a.goto('/profile');
 	await expect(leaveRow(a)).toBeEnabled({ timeout: 15_000 });
-	// From here /api/me hangs, so the server's close can't settle this tab: only You's own call can.
+	// From here /api/me hangs, so the server's close can't settle this tab: only Profile's own call can.
 	await a.route('**/api/me', () => {});
-	await leave(a);
+	await leaveHere(a);
 	await leaverSeesPlainJoin(a);
 	await context.close();
 });

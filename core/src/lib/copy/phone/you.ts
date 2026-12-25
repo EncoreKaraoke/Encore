@@ -114,12 +114,11 @@ export const you = {
 	home: {
 		at: (party: string) => `At ${party}`,
 		groupAbout: 'About you',
-		groupLeave: 'Leave',
 		accountKept: 'Kept',
 		accountLogin: 'Login set',
+		// Account's last two rows (ENC-NGSET-011).
 		logout: 'Log out on this phone',
-		delhist: 'Delete your history',
-		noHistory: 'Nothing to delete yet'
+		delhist: 'Delete your history'
 	},
 	// ENC-NGSET-011: Profile's switches, this phone's own and never sent to the box.
 	phone: {

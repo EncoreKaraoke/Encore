@@ -1,5 +1,5 @@
 // ENC-NGW-002 on an ENCORE_FIXTURES=1 build: the canvas's shared pieces (wide.md §2): a confirm asked in place
-// (AT-W-05), the toast slot above the band (AT-W-06) and the connection line on the band's top edge (AT-W-07).
+// (AT-W-05; on Account since ENC-NGSET-011), the toast slot above the band (AT-W-06) and the connection line on the band's top edge (AT-W-07).
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/flow-room';
 import { toast } from '../../world/toast';
@@ -19,12 +19,16 @@ test('AT-W-05: a confirm asks in its row, Cancel and yes share one top and heigh
 	world
 }) => {
 	const page = await world.openPhone('Sam');
-	await open(page, '/you');
-	// The row, not the pair's yes (which carries the same words).
-	const row = page.locator('button.setr', { hasText: en.confirm.leave.yes });
+	// ENC-NGSET-011: You's exits left for Profile and Account; Account's Sign out other phones (a login's) is a
+	// destructive row's pair.
+	await page.setViewportSize({ width: 1180, height: 820 });
+	await page.goto('/you/account?at=theo&state=login');
+	await expect(page.locator('[data-region="top-band"]')).toBeVisible({ timeout: 15_000 });
+	// The row, not the pair's yes.
+	const row = page.locator('button.setr', { hasText: deviceWords(en.you.account.signOut) });
 	await row.click();
 	const pair = page.locator('[data-region="confirm-pair"]');
-	await expect(pair).toContainText(en.confirm.leave.title);
+	await expect(pair).toContainText(deviceWords(en.you.account.signOutConfirm.title));
 	// In place: no sheet, and the row has given way to the ask.
 	await expect(page.getByRole('alertdialog')).toHaveCount(0);
 	await expect(row).toHaveCount(0);
@@ -46,20 +50,20 @@ test('AT-W-05: a confirm asks in its row, Cancel and yes share one top and heigh
 
 test('AT-W-05: one ask at a time; a second row’s ask puts the first row back', async ({ world }) => {
 	const page = await world.openPhone('Sam');
-	// Theo's world with a login (kept), so You shows Log out under Leave.
+	// Theo's world with a login (kept), so Account shows Log out and Delete your history (ENC-NGSET-011).
 	await page.setViewportSize({ width: 1180, height: 820 });
-	await page.goto('/you?at=theo&state=login');
+	await page.goto('/you/account?at=theo&state=login');
 	await expect(page.locator('[data-region="top-band"]')).toBeVisible({ timeout: 15_000 });
-	const leave = page.locator('button.setr', { hasText: en.confirm.leave.yes });
-	const logout = page.locator('button.setr', { hasText: en.confirm.logout.yes });
-	const pair = page.locator('[data-region="confirm-pair"]');
-	await leave.click();
-	await expect(pair).toContainText(en.confirm.leave.title);
+	const logout = page.locator('button[data-confirm-row]', { hasText: deviceWords(en.you.home.logout) });
+	const delhist = page.locator('button[data-confirm-row]', { hasText: en.you.home.delhist });
+	const ask = page.locator('[data-confirm-row="open"]');
 	await logout.click();
-	await expect(pair).toHaveCount(1);
-	await expect(pair).toContainText(deviceWords(en.confirm.logout.title));
-	await expect(leave).toBeVisible();
-	await expect(pair.locator('[data-cancel]')).toBeFocused();
+	await expect(ask).toContainText(deviceWords(en.confirm.logout.title));
+	await delhist.click();
+	await expect(ask).toHaveCount(1);
+	await expect(ask).toContainText(en.confirm.delhist.title);
+	await expect(logout).toBeVisible();
+	await expect(ask.getByRole('button', { name: en.state.cancel })).toBeFocused();
 });
 
 test('AT-W-06: a toast shows in one slot just above the band at the centre’s left edge, at most 24rem wide', async ({
@@ -107,9 +111,10 @@ test('AT-W-07: offline, "Reconnecting…" rides the band’s top edge, no phone 
 test('ENC-NGW-002: under 37.5em the phone keeps its confirm sheet and its connection plate', async ({ world }) => {
 	const page = await world.openPhone('Sam');
 	await page.setViewportSize({ width: 390, height: 844 });
-	await page.goto('/you?at=arrive&state=joined');
-	await page.getByRole('button', { name: en.confirm.leave.yes }).click();
-	await expect(page.getByRole('alertdialog')).toContainText(en.confirm.leave.title);
+	// Account's Sign out other phones (a login's), a destructive row's confirm (ENC-NGSET-011 moved You's exits).
+	await page.goto('/you/account?at=theo&state=login');
+	await page.locator('button.setr', { hasText: en.you.account.signOut }).click();
+	await expect(page.getByRole('alertdialog')).toContainText(en.you.account.signOutConfirm.title);
 	await expect(page.locator('[data-region="confirm-pair"]')).toHaveCount(0);
 });
 
@@ -122,8 +127,9 @@ test('frames: confirm in place, toast and reconnecting at 1180 × 820 and 820 ×
 		[1180, 820],
 		[820, 1180]
 	] as const) {
-		await open(page, '/you', w, h);
-		await page.getByRole('button', { name: en.confirm.leave.yes }).click();
+		await page.setViewportSize({ width: w, height: h });
+		await page.goto('/you/account?at=theo&state=login');
+		await page.locator('button.setr', { hasText: deviceWords(en.you.account.signOut) }).click();
 		await expect(page.locator('[data-region="confirm-pair"]')).toBeVisible();
 		await page.screenshot({ path: `${dir}/confirm-${w}.png`, animations: 'disabled' });
 		await open(page, '/', w, h);

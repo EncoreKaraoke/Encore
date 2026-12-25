@@ -6,6 +6,7 @@ import { SEL } from '../../world/selectors';
 import { readySong, singOnce } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { stageClear } from './audio-probe-support';
+import { accountRow, ask, leaveFromProfile } from '../../world/exits';
 import type { Page } from '@playwright/test';
 import { en } from '$lib/copy/en';
 
@@ -57,20 +58,15 @@ test('Theo adds a login, logs in on another phone, and logs that phone out', asy
 		const me = (await other.request.get('/api/me').then((r) => r.json())) as { singer: { displayName: string } };
 		expect(me.singer.displayName).toBe('Theo');
 
-		// Log out, then Leave, on G-29 You (G-37's confirms): this phone forgets Theo and goes; the next scan is a
-		// plain join.
-		await other.goto('/you');
-		const row = (exit: string) =>
-			other.locator(`[data-screen="G-29"] [data-region="group-leave"] [data-row="${exit}"] button`);
-		const confirm = other.locator('[data-region="confirm"]');
-		await expect(row('logout')).toBeEnabled({ timeout: 15_000 });
-		await row('logout').click();
+		// Log out on Account, then Leave on Profile, each asked in its row (ENC-NGSET-011): this phone forgets Theo
+		// and goes; the next scan is a plain join.
+		await other.goto('/you/account');
+		await expect(accountRow(other, 'logout')).toBeEnabled({ timeout: 15_000 });
+		await accountRow(other, 'logout').click();
 		await frames(other, 'logout-confirm', shot);
-		await confirm.getByRole('button', { name: en.confirm.logout.yes }).click();
-		await expect(row('logout')).toHaveCount(0);
-		await row('leave').click();
-		await confirm.getByRole('button', { name: en.confirm.leave.yes }).click();
-		await other.waitForURL((u) => u.pathname === '/join');
+		await ask(other).getByRole('button', { name: en.confirm.logout.yes, exact: true }).click();
+		await expect(accountRow(other, 'logout')).toHaveCount(0);
+		await leaveFromProfile(other);
 		await other.goto(`/join/${encodeURIComponent(world.code)}`);
 		await expect(other.locator(SEL.nameInput)).toBeVisible();
 		await expect(other.getByText(en.join.back.title('Theo'))).toHaveCount(0);

@@ -135,10 +135,10 @@ const STAND_INS: Record<string, string> = {
 	// The Now bar's dock, on (client) pages and /turn.
 	'G-18': '[data-region="nowbar"]',
 	// App navigation is the tab bar under the Now bar pill (#4467); Key and guide is a sheet over the turn, and the
-	// three exits are You's S-06 confirms.
+	// three exits are each asked in their row, on Profile and Account (ENC-NGSET-011).
 	'G-19': '[data-region="nav"]',
 	'G-26': '[data-region="sound-sheet"]',
-	'G-37': '[data-region="confirm"]',
+	'G-37': '[data-confirm-row="open"]',
 	// The line is a part of the drawer, not a screen root; H-06 is the same part with room controls on.
 	'G-20': '[data-region="line"]',
 	'H-06': '[data-region="line"]',

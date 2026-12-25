@@ -29,8 +29,9 @@ async function follow(page: Page, href: string): Promise<void> {
 	await page.waitForURL((url) => url.pathname === href);
 	expect(await page.evaluate(() => (window as { testFollow?: string }).testFollow)).toBe(href);
 }
-const leaveRow = (page: Page) =>
-	you(page).locator('[data-row="leave"]').getByRole('button', { name: en.confirm.leave.yes });
+const ACCOUNT = '[data-screen="G-31"]';
+/** Account's Keep me on this phone, on: turning it off asks first (S-06). */
+const keepOff = (page: Page) => page.locator(ACCOUNT).getByRole('switch', { name: en.you.account.keep });
 
 test('QA-11, AR-31: a joined phone that goes to /join is sent home, and Back and Forward never show it', async ({
 	world
@@ -109,19 +110,21 @@ test('AR-34: a confirm adds no history entry, and Back closes it without leaving
 	await page.goto('/you');
 	await follow(page, '/turn');
 	await expect(page.locator('[data-region="turn"], [data-stand-in="turn"]').first()).toBeVisible();
-	await follow(page, '/you');
-	await expect(you(page)).toBeVisible();
+	// ENC-NGSET-011: Leave asks in its row now; Account's Keep me off is a confirm sheet, on a kept phone.
+	expect((await page.request.post('/api/me/keep', { data: {} })).ok()).toBe(true);
+	await follow(page, '/you/account');
+	await expect(page.locator(`${ACCOUNT} h1`)).toBeFocused({ timeout: 15_000 });
 	await worker.stop();
 	const url = page.url();
 	const before = await length(page);
-	await leaveRow(page).click();
+	await keepOff(page).click();
 	await expect(page.getByRole('alertdialog')).toBeVisible();
 	expect(await length(page)).toBe(before);
 	await page.goBack();
 	await expect(page.getByRole('alertdialog')).toHaveCount(0);
 	expect(page.url()).toBe(url);
-	await expect(you(page)).toBeVisible();
-	await leaveRow(page).click();
+	await expect(page.locator(ACCOUNT)).toBeVisible();
+	await keepOff(page).click();
 	await expect(page.getByRole('alertdialog')).toBeVisible();
 	await page.getByRole('alertdialog').getByRole('button', { name: en.state.cancel, exact: true }).click();
 	await expect(page.getByRole('alertdialog')).toHaveCount(0);

@@ -55,11 +55,21 @@ import {
 import { readScreen, settledScreen, TV_SCREEN_MAPS } from './tv-semantic-screens';
 import { soundOn } from '../playwright/world/tv-room';
 
-/** Screens the app removed on purpose (intended diff), whose generated pairs no longer run. */
+/** Screens, or single pairs (`${screen} ${name}`), the app removed on purpose (intended diff), whose generated pairs
+ *  no longer run. */
+const SHEET_GONE =
+	"ENC-NGSET-011: You's Leave, Log out and Delete history ask in their rows on Profile and Account (NG-069), so /you opens no confirm sheet";
 const REMOVED = new Map([
-	['G-35', "ENC-NGSET-011: Phone settings (/you/phone) is gone; its switches are Profile's rows (AT-SET-26)"]
+	[
+		'G-35',
+		"ENC-NGSET-011: Phone settings (/you/phone) redirects to Profile; its switches are Profile's rows (AT-SET-26)"
+	],
+	['S-06 Leave (plain)', SHEET_GONE],
+	['S-06 No Undo', SHEET_GONE],
+	['S-06 Wide (centred dialog)', SHEET_GONE]
 ]);
-const PAIRS = GENERATED.filter((p) => !REMOVED.has(p.screen));
+const removed = (p: { screen: string; name: string }) => REMOVED.has(p.screen) || REMOVED.has(`${p.screen} ${p.name}`);
+const PAIRS = GENERATED.filter((p) => !removed(p));
 
 const PROTO = `http://127.0.0.1:${process.env.ENCORE_PARITY_PORT}`;
 
@@ -1456,7 +1466,6 @@ const AT_PAIRS: Record<string, { at: string; sizes?: Vp[] }> = {
 	),
 	'S-04 Shelves of tiles (Discover)': { at: 'S-04-AT-04' },
 	'S-08 Removed by Alex': { at: 'S-08-AT-05' },
-	'S-06 Leave (plain)': { at: 'S-06-AT-04' },
 	'S-09 Default': { at: 'S-09-AT-04' },
 	'S-10 base route': { at: 'S-10-AT-04' },
 	'S-11 Default': { at: 'S-11-AT-04' }
@@ -1930,8 +1939,10 @@ const MATRIX_UNMARKED: [string, string, string[]][] = [
 	['S-04 Tiles grid (crates)', TABS_WIDE, PANEL_ALL]
 ];
 
-test('each removed screen still has generated pairs, so its REMOVED row is not stale', () => {
-	expect([...REMOVED.keys()].filter((s) => !GENERATED.some((p) => p.screen === s))).toEqual([]);
+test('each removed screen or pair still has generated pairs, so its REMOVED row is not stale', () => {
+	expect(
+		[...REMOVED.keys()].filter((k) => !GENERATED.some((p) => p.screen === k || `${p.screen} ${p.name}` === k))
+	).toEqual([]);
 });
 
 // #5753: a screen PR that marks a pair at 100 % meets the runs only the nightly's matrix makes of it here, on the PR.
