@@ -53,7 +53,7 @@ const pairs = (page: Page, lineStart: number) =>
 		});
 	}, lineStart);
 
-test('TV-08: the 40-character line is two rows; the 64-letter word is cut into rows that fit, never wrapped or clipped', async ({
+test('TV-08: the 49-character line is two rows; the 64-letter word is cut into rows that fit, never wrapped or clipped', async ({
 	page
 }) => {
 	await open(page);

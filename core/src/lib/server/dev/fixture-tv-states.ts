@@ -8,10 +8,11 @@ import type { Moment, STATES } from './fixture-registry';
 import { addWarning, reactionBursts, setHost, setPeople, surpriseFor } from './fixture-people';
 import type { FixtureRoom, FixtureSnapshot } from './fixtures';
 
-/** party.js's invented lyric lines (not from any song), the prototype's T-04 lyrics. */
+/** party.js's invented lyric lines (not from any song), the prototype's T-04 lyrics. The second runs on past party.js's
+ *  (53 characters, not 39) so the song still has a two-row line at the lyric box's 46 (#6272); the rest fit one row. */
 const LYRICS = [
 	'Every light in the room is on you now',
-	'Hold the note and let the whole room in',
+	'Hold the note and let the whole room in on it tonight',
 	'Sing it loud, the sofa knows the words',
 	'One more chorus, then you take a bow',
 	'Turn it up, the neighbours want this too',
@@ -22,8 +23,9 @@ const LYRICS = [
 /** Each fixture line is sung over this long, with this gap before the next. */
 const LINE_MS = 4_000;
 const GAP_MS = 500;
-/** T-04 AT-21 (01 fixture spec): a line-timed doc's Latin line (40 characters) and its CJK line (19). */
-const LINE_TIMED = ['We sang it loud under the paper lanterns', '夜空に光る星たちと、今夜も一緒に歌おう'];
+/** T-04 AT-21 (01 fixture spec): a line-timed doc's Latin line and its CJK line (19), each two rows. The Latin line
+ *  was 40 characters, two rows at the old column's 38; it is 51 for the lyric box's 46 (#6272). */
+const LINE_TIMED = ['We sang it loud under the paper lanterns until dawn', '夜空に光る星たちと、今夜も一緒に歌おう'];
 /** 16 s, not 4: at 4 s the Latin line's first row is sung 0.46 s after 40 %, before the TV has loaded to show it. */
 const LINE_TIMED_MS = 16_000;
 /** Where the line-timed doc's third Latin line, or the CJK line after it, starts (the fifth or sixth line). */

@@ -12,13 +12,17 @@ import { lineBounds, wordGap, type LyricLine, type LyricsDoc, type LyricWord } f
 import { gapsOf } from '../../lyric-gaps';
 import type { BuiltLine, LinePart } from './types';
 
-/** TV-08: a longer line splits into rows at build. The owner's ruling (#3590) moves 04's 28 to about two thirds of
- *  the screen: the sign face runs about 18 px a character at the 48 px lyric size, so 38 is about 680 of the 960, inside
- *  T-04's 698 px column. At 28 a split line's rows ran about a third of the screen. Both are at the default look;
- *  `rowCap` divides them by the room's lyric size. */
-export const ROW_MAX_CHARS = 38;
-/** A duet line's chip takes 125 px of the column (573 px left), so its rows split sooner. */
-export const DUET_ROW_MAX_CHARS = 31;
+/** TV-08: a longer line splits into rows at build. The owner's ruling (#3590) fills the row to the column's edge less a
+ *  little: the sign face runs about 18 px a character at the 48 px lyric size, and 38 filled T-04's old 698 px column.
+ *  The next-gen lyric box is the whole safe frame, 54 rem (864 px at 960, #6272), so 46 is about 830 of it. At the
+ *  default look; `rowCap` divides them by the room's lyric size. */
+export const ROW_MAX_CHARS = 46;
+/** A duet line on T-04 names its singer with a voice mark, about 19 px and a gap (832 px left). */
+export const MARK_ROW_MAX_CHARS = 44;
+/** A Both line's chip, and T-14's singer chips, take about 100 to 111 px and a gap (about 740 px left). */
+export const DUET_ROW_MAX_CHARS = 40;
+/** What sits before a line's rows: nothing (a solo, an unattributed line), T-04's voice mark, or a chip. */
+export type RowLabel = 'none' | 'mark' | 'chip';
 
 /** TV-08, DL-BLD-182: the caps count width, a full-width character (CJK, kana, Hangul, full-width punctuation) as 3,
  *  about 1 em against the sign face's ~0.375 em, so 12 CJK characters fit a row. */
@@ -29,10 +33,15 @@ const NO_START = /^[、。，．！？」』）〕】ーぁぃぅぇぉっゃゅ
 const NO_END = /[「『（〔【]$/u;
 
 /** TV-08's cap for a line: the characters that fit its column at the room's lyric size (which grows the lyrics only).
- *  The TV has one text size (#5857), so the column is always T-04's 43.625 rem (less a duet chip). */
-export function rowCap(duet: boolean, look = 1): number {
-	return Math.floor((duet ? DUET_ROW_MAX_CHARS : ROW_MAX_CHARS) / look + 1e-9);
+ *  The TV has one text size (#5857), so the column is always the 54 rem lyric box, less the line's label. */
+export function rowCap(label: RowLabel, look = 1): number {
+	const cap = label === 'mark' ? MARK_ROW_MAX_CHARS : label === 'chip' ? DUET_ROW_MAX_CHARS : ROW_MAX_CHARS;
+	return Math.floor(cap / look + 1e-9);
 }
+/** A line's label, as LyricRow draws it: with `marks` (T-04) a part line's voice mark and a Both line's chip; without
+ *  (T-14's words) a chip on every part line. */
+const labelOf = (part: LinePart, marks: boolean): RowLabel =>
+	!part ? 'none' : marks && part !== 'both' ? 'mark' : 'chip';
 /** #3611: how long a pair holds its end past the row's last word. The check that sees the row done cancels it, up to
  *  a check later, in the frame of the line change; a pair that ended on its own first dropped its layer and repainted
  *  the row between lines. Bounded, so a pair no check reaches still ends (TV-73: nothing lingers). */
@@ -224,8 +233,8 @@ function sweptWords(text: string, [start, end]: [number, number]): LyricWord[] {
 
 /** The built lines of a song: timed lines only, in order. A line with no timed words but its own span (line timing,
  *  #5514) is swept across that span; one with no time at all can't be sung along. Rows split at `rowCap` for the
- *  room's lyric size, so they still fit the column. */
-export function buildLines(doc: LyricsDoc, duet: boolean, o: { look?: number } = {}): BuiltLine[] {
+ *  room's lyric size and the line's label (`marks`: T-04's voice marks), so they still fit the column. */
+export function buildLines(doc: LyricsDoc, duet: boolean, o: { look?: number; marks?: boolean } = {}): BuiltLine[] {
 	const part = partsOf(doc, duet);
 	return doc.lines.flatMap((line, i) => {
 		const kept = line.words.filter(timed);
@@ -233,7 +242,7 @@ export function buildLines(doc: LyricsDoc, duet: boolean, o: { look?: number } =
 		const swept = !kept.length && !!bounds && bounds[1] > bounds[0];
 		const words = swept ? sweptWords(line.text, bounds) : kept;
 		if (!words.length || !bounds) return [];
-		const cap = rowCap(!!part[i], o.look);
+		const cap = rowCap(labelOf(part[i] ?? null, !!o.marks), o.look);
 		const rows = partsAtBreaks(line.text, words).flatMap((p) => splitRows(p, cap));
 		// A swept line's reading sweeps the same span whole, in step with the line.
 		const [start, end] = bounds;
