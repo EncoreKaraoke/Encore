@@ -155,12 +155,13 @@
 		if (crate) Object.assign(crate, res.data);
 	}
 
-	/** Name, in its row: trimmed; empty, too long or unchanged saves nothing. A refusal leaves the saved name. */
+	/** Name, in its row: trimmed; empty, too long or unchanged saves nothing. A refusal throws, so the row stays open
+	 *  with what was typed and says Couldn't save; the saved name stands. */
 	async function saveName(typed: string): Promise<void> {
 		if (!crate) return;
 		const name = nameToSave(typed, crate.name);
 		if (!name) return;
-		await patch({ name }).catch(() => {});
+		await patch({ name });
 	}
 
 	async function setFeatured(on: boolean): Promise<void> {

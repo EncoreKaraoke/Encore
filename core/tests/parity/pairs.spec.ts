@@ -460,6 +460,8 @@ const MINI_037 =
 	"#5899 (intended diff): the mini-player's NG-037 rule, line 1 the song and line 2 its singer then your status, 62 px tall; the prototype's bar is the older one-line pill (singer · title), 49 px";
 const TABS_NGSH =
 	"#5898 (intended diff): ENC-NGSH-001's tabs Room · Search · You; the prototype's bar is Discover · Playlists · You";
+const FLAT_NGSET_007 =
+	'ENC-NGSET-007 (intended diff): C-11 is flat settings rows, no name-chip head, and Remove from the room asks in its row; the prototype heads the page with the name chip and asks in a sheet';
 const G34_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar and Save picture pinned above it sit 18 px higher than the prototype's";
 const G34_SING =
@@ -1180,6 +1182,16 @@ const PART_MARKS: { part: string; why: string; runs: [string, (keyof typeof VIEW
 			['S-04 Tiles grid (crates)', ['p390', 'p320']],
 			['S-04 Shelves of tiles (Discover)', ['p390', 'p320']]
 		]
+	},
+	{
+		// #6226's flat C-11, at the phone sizes where it fails the page (#6226 CI). Its other runs pass; You @p320
+		// keeps its own mark above.
+		part: 'the flat person page (ENC-NGSET-007)',
+		why: FLAT_NGSET_007,
+		runs: [
+			['C-11 You', ['p390']],
+			['C-11 Confirm', ['p390', 'p320', 'w1440']]
+		]
 	}
 ];
 /** Each part-marked run (`${pair} @${vp}`) and its part's reason. */
@@ -1623,6 +1635,14 @@ const still = (p: Page) => p.waitForFunction(stillNow, undefined, { timeout: SET
 async function sheetIn(page: Page, proto: Page): Promise<void> {
 	if (!(await proto.locator('.sheet[role="dialog"]').count())) return;
 	await page.getByRole('dialog').or(page.getByRole('alertdialog')).first().waitFor({ timeout: SETTLE_MS });
+	await still(page);
+}
+
+/** Confirms the app asks in their row (ENC-NGSET-007), where the prototype opens a sheet: the open row is waited for,
+ *  not a dialog. */
+const IN_ROW_CONFIRM = new Set(['C-11 Confirm']);
+async function rowAsks(page: Page): Promise<void> {
+	await page.locator('[data-confirm-row="open"]').first().waitFor({ timeout: SETTLE_MS });
 	await still(page);
 }
 
@@ -2148,7 +2168,8 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 			}
 			test.skip(panel && !!panelSkip(pair), panelSkip(pair));
 			if (panel) await openPanel(page, proto);
-			if (!tv) await sheetIn(page, proto);
+			if (IN_ROW_CONFIRM.has(`${pair.screen} ${pair.name}`)) await rowAsks(page);
+			else if (!tv) await sheetIn(page, proto);
 			if (pair.mode === 'visual') {
 				// The prototype's screenshot, taken in this run, is the expected file (QA-04).
 				const base = `${pair.screen}-${pair.name.replace(/\W+/g, '-')}-${vp}${axis.replace(/ /g, '-')}`;
