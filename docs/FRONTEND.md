@@ -2337,6 +2337,12 @@ over it, on the load's own entry (AR-32).
 - **At 320** the placeholder fits: an empty field's end padding is the small one, as it has no Clear. The
   "Or try a crate" line is gone: a phone's crates are the hero's scopes (ENC-NGSR-001), and the canvas's focused
   field shows its chips alone (ENC-NGW-007).
+- **The canvas (ENC-NGW-007, r6 spot-search).** One chip row under the band: Songs and Artists lead it, then the
+  crates as scopes, fading at the column's edge. Artists lists the results' artists, or the library's with no query,
+  most songs first (`artistsOf`, at most 20); a tap searches that artist and turns Songs back on. Focus shows Recent,
+  Searched tonight and Keywords as a phone does. Results are the phone's flat rows under "Library · n" and
+  "Online · n", with Load more. A banned top row is the toast "Not tonight: banned here" with Pick another, not the
+  popup; the row leaves the results the same way.
 - shortcut: the crate chips link to G-08's route; the
   fixture-backed cases (`?at=`, `?state=`) come with the fixture probes; the wide layout is phase 5.
 

@@ -31,6 +31,22 @@ export function inScope(songs: readonly Song[], q: string): Song[] {
 	return songs.filter((s) => s.title.toLocaleLowerCase().includes(n) || s.artist.toLocaleLowerCase().includes(n));
 }
 
+/** shortcut: the first few artists; a "More" if a long list shows. */
+export const ARTISTS_MAX = 20;
+
+/** The canvas's Artists: each name once with its song count, most songs first, then A to Z; blank names left out. */
+export function artistsOf(names: readonly string[]): { name: string; count: number }[] {
+	const counts = new Map<string, number>();
+	for (const raw of names) {
+		const name = raw.trim();
+		if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
+	}
+	return [...counts]
+		.map(([name, count]) => ({ name, count }))
+		.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+		.slice(0, ARTISTS_MAX);
+}
+
 /** shortcut: a library with many tags shows the most-used few; a "More" chip if hosts tag widely. */
 export const KEYWORDS_MAX = 8;
 
