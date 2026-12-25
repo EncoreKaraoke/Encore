@@ -239,7 +239,7 @@ describe('#5852 layers, as errors in bun run lint', () => {
 	});
 	test('the repo config that bun run lint uses has the layer as an error', async () => {
 		const eslint = new ESLint({ cwd: core });
-		const cfg = await eslint.calculateConfigForFile(resolve(core, 'src/lib/client/host/LockedSheet.svelte'));
+		const cfg = await eslint.calculateConfigForFile(resolve(core, 'src/lib/client/host/LockPlate.svelte'));
 		expect(cfg.rules['encore-layers/imports'][0]).toBe(2);
 		expect(cfg.rules['no-restricted-imports'][0]).toBe(2);
 	});
@@ -315,7 +315,7 @@ describe('AR-36 no literal UI strings', () => {
 	});
 	test('no-literal-ui-strings is an error in the repo config that bun run lint uses', async () => {
 		const eslint = new ESLint({ cwd: core });
-		const cfg = await eslint.calculateConfigForFile(resolve(core, 'src/lib/client/host/LockedSheet.svelte'));
+		const cfg = await eslint.calculateConfigForFile(resolve(core, 'src/lib/client/host/LockPlate.svelte'));
 		expect(cfg.rules['encore/no-literal-ui-strings'][0]).toBe(2);
 	});
 	test('aria-hidden glyphs, mustaches and style text pass', () => {

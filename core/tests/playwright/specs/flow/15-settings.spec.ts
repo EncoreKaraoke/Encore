@@ -274,13 +274,13 @@ for (const size of SIZES)
 				await expect(page.locator('[data-region="take-host"]')).toBeVisible();
 			});
 
-			await test.step('the host → Host controls: a lock per control, Lock everything', async () => {
+			await test.step('the host → Who can do what: seven Anyone / Host rows (Lock everything is Room settings’)', async () => {
 				expect((await page.request.post('/api/room/host')).status()).toBe(200);
 				await page.goto('/room/host');
 				await expectScreen(page, 'C-23');
 				const locks = page.locator('[data-screen="C-23"] [data-region="host-locks"]');
-				await expect(locks.getByText(en.host.ctl.allLabel, { exact: true })).toBeVisible();
-				await expect(locks.getByRole('switch').nth(1)).toBeVisible();
+				await expect(locks.getByRole('group')).toHaveCount(7);
+				await expect(locks.getByText(en.host.ctl.allLabel, { exact: true })).toHaveCount(0);
 			});
 
 			await test.step('the host → a person: Make host', async () => {

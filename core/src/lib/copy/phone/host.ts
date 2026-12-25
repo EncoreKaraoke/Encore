@@ -28,27 +28,12 @@ export const host = {
 		youAre: (time: string) => ({ lead: "You're the host", text: ` · since ${time} · ` }),
 		nLocked: (n: number, total: number) => `${n} of ${total} locked`,
 		nothingLocked: 'Nothing locked',
-		pending: (name: string) => ({ lead: `Waiting for ${name} to accept.`, text: '' }),
-		// C-11's Make host reason; Host controls' own row says it with the pending plate (R5-62).
-		handWaiting: 'An invite is waiting for an answer',
-		// Hand over host's reason with nobody else here (C-23 §11).
-		handNobody: 'Nobody else is here',
-		groupLocks: 'Lock room controls',
 		allLabel: 'Lock everything',
-		// R5-61: a switch says what it stops; C-24's sheet titles keep the control's own label.
-		lockLabel: (control: string): string | undefined =>
-			({ line: 'Editing the line', people: 'Removing people' })[control],
-		locksNote: (me: string) =>
-			`Guests still see a locked control, with a lock and “Ask ${me}”. It's a friendly “please don't touch”, not a password.`,
-		waiting: (n: number) => `${n} waiting`,
+		// ENC-NGSET-008 Who can do what: the two rows not named by their control's label.
+		whoLabel: (row: string): string | undefined => ({ settings: 'Change settings', people: 'Remove people' })[row],
 		announceLocked: (label: string) => `Locked ${label}`,
 		announceUnlocked: (label: string) => `Unlocked ${label}`,
 		nobody: 'Nobody is the host'
-	},
-	// C-23's Hand over host sheet
-	hand: {
-		title: 'Hand over host',
-		here: 'here'
 	},
 	control: {
 		skip: { label: 'Skip', hint: "Skip anyone's song" },
@@ -67,18 +52,11 @@ export const host = {
 	},
 	// C-24 Locked by the host (C13 `lock`, C1d, C6)
 	locked: {
+		// ENC-NGSET-008 (AT-SET-23): a locked control's tap, in place of C-24's sheet.
+		toast: (host: string) => `${host} locked this`,
 		title: (label: string) => `${label} is locked`,
-		// Not on C-24's sheet (R5-68). The refused-op toast and the hub's and Screens' own locked sheets still say it.
+		// The refused-op toast's line (op-words).
 		body: (host: string) => `${host} locked it. Your own songs still work.`,
-		// "{lead} · {unlocks}{mins}" with the lead and the minutes bold, as the prototype's plate (R5-135).
-		quiet: {
-			lead: (host: string) => `${host}'s phone is quiet`,
-			unlocks: 'unlocks in ',
-			mins: (n: number) => `${n} min`
-		},
-		openTitle: (label: string) => `${label} is open`,
-		openBody: (host: string) => `Anyone can change this now. ${host} hasn't locked it.`,
-		openNobody: 'Anyone can change this now. Nobody is the host.',
 		plateLead: (host: string) => `${host} is the host`,
 		// C-24 shape F, the line under the bold `plateLead`: the page's label as written ("Turns locked"); under Lock
 		// everything it is `allPlate`. The plate's own Ask button names the host, so the line doesn't.

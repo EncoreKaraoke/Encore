@@ -142,8 +142,13 @@ function settingsOf(room: Sync['settings']): RoomSettings {
 /** The host as this viewer sees it: the pending invite is on the host's own sockets only (D-40). */
 function hostFor(facts: RoomFacts): HostState | null {
 	const host = facts.host;
+	if (!host) return null;
 	const invite = facts.handover.invite;
-	return host && invite && facts.viewer === host.by.singerId ? { ...host, invite } : host;
+	if (facts.viewer === host.by.singerId) return invite ? { ...host, invite } : host;
+	// #6222: anyone but the host sees only their own grants, so nobody learns whom the host trusts.
+	const { grants, ...rest } = host;
+	const mine = facts.viewer ? grants?.[facts.viewer] : undefined;
+	return mine ? { ...rest, grants: { [facts.viewer!]: mine } } : rest;
 }
 
 function roomOf(sync: Sync, facts: RoomFacts): RoomView {

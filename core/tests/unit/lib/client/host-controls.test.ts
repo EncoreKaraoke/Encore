@@ -8,9 +8,13 @@ import {
 	cancelInvite,
 	handOver,
 	lineLock,
+	putGrants,
 	putLocks,
 	restoreHost,
+	rowLock,
 	stopHost,
+	WHO_ROWS,
+	withGrant,
 	withLock
 } from '$lib/client/host/host-controls';
 import { buildFixture } from '$lib/server/dev/fixtures';
@@ -27,6 +31,29 @@ test('ENC-NGW-005: the Line Lock off under Lock everything opens the line only; 
 	});
 	expect(lineLock({ locks: ['skip', 'line'], all: false }, false)).toEqual({ locks: ['skip'], all: false });
 	expect(lineLock({ locks: [], all: true }, true)).toEqual({ locks: ['line'], all: true });
+});
+
+test('AT-SET-21: Who can do what has seven rows over the ten controls, each once; Change settings holds four', () => {
+	expect(WHO_ROWS.map((r) => r.id)).toEqual(['skip', 'playback', 'sound', 'line', 'settings', 'people', 'night']);
+	expect(WHO_ROWS.flatMap((r) => r.controls).sort()).toEqual([...ROOM_CONTROLS].sort());
+	expect(WHO_ROWS.find((r) => r.id === 'settings')?.controls).toEqual(['settings', 'screens', 'crates', 'phases']);
+});
+
+test('AT-SET-21/22: a row sets its controls together; Anyone under Lock everything opens that row and ends it', () => {
+	const change = ['settings', 'screens', 'crates', 'phases'] as const;
+	expect(rowLock({ locks: ['skip'], all: false }, change, true)).toEqual({
+		locks: ROOM_CONTROLS.filter((c) => c === 'skip' || (change as readonly string[]).includes(c)),
+		all: false
+	});
+	expect(rowLock({ locks: ['skip', 'settings', 'crates'], all: false }, change, false)).toEqual({
+		locks: ['skip'],
+		all: false
+	});
+	const off = rowLock({ locks: [], all: true }, change, false);
+	expect(off.all).toBe(false);
+	expect(off.locks).toEqual(ROOM_CONTROLS.filter((c) => !(change as readonly string[]).includes(c)));
+	// Host under Lock everything changes nothing but the single lock underneath it.
+	expect(rowLock({ locks: [], all: true }, ['skip'], true)).toEqual({ locks: ['skip'], all: true });
 });
 
 /** A fake request that records what was sent and answers `reply`. */
@@ -68,6 +95,17 @@ test('C-23 §7: PUT …/locks sends { locks, all } and answers the host; a refus
 	expect(ok.seen).toEqual([['/api/room/host/locks', { locks: ['line'], all: true }]]);
 	const refused = fake({ ok: false, code: 'forbidden', retryable: false });
 	expect(putLocks(['line'], false, refused.send)).rejects.toMatchObject({ code: 'forbidden' });
+});
+
+test('#6222 C-11 Sam can: a switch sends the person whole set; a refusal throws so the row rolls back', async () => {
+	expect(withGrant([], 'sound', true)).toEqual(['sound']);
+	expect(withGrant(['sound'], 'skip', true)).toEqual(['skip', 'sound']);
+	expect(withGrant(['skip', 'sound'], 'skip', false)).toEqual(['sound']);
+	const ok = fake({ ok: true, data: { controls: ['skip'] } });
+	expect(await putGrants('sam 1', ['skip'], ok.send)).toEqual(['skip']);
+	expect(ok.seen).toEqual([['/api/room/people/sam%201/grants', { controls: ['skip'] }]]);
+	const refused = fake({ ok: false, code: 'forbidden', retryable: false });
+	expect(putGrants('sam', [], refused.send)).rejects.toMatchObject({ code: 'forbidden' });
 });
 
 test('C-23 §7: hand over posts { to }; cancel deletes that invite; a failure is null or false, one gone "gone"', async () => {

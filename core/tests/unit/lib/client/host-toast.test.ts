@@ -19,13 +19,10 @@ test('the others hear Stop being host, Take host and an accepted hand-over', () 
 	expect(seen).toEqual(['Room controls are open to everyone', 'Sam is the host', 'Sam is the host now']);
 });
 
-test('the phone that made the change says nothing; on Host controls the accepted toast is the page’s', () => {
+test('the phone that made the change says nothing', () => {
 	for (const key of ['notice.release', 'notice.host', 'notice.hostNow'] as const)
 		expect(hostToast(notice(key, 'me'), 'me', nameOf), key).toBe(true);
-	expect(hostToast(notice('notice.hostNow', 'sam'), 'me', nameOf, true)).toBe(true);
 	expect(seen).toEqual([]);
-	hostToast(notice('notice.release'), 'me', nameOf, true);
-	expect(seen).toEqual(['Room controls are open to everyone']);
 });
 
 test('any other notice is left to the next handler', () => {

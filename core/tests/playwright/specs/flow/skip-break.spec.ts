@@ -66,11 +66,10 @@ test('G-24-AT-21: Skip solo sends one play.seek naming its gap', async ({ room }
 	expect((seeks[0] as unknown as { op: { fromGap?: number } }).op.fromGap).toEqual(expect.any(Number));
 });
 
-/** Sam's phone on `/now` with `state` loaded. The drawer reads a turn's doc once, so it reloads to read the breaks one. */
+/** Sam's phone on `/now` with `state` loaded. The drawer reads the breaks doc on the load: the turn's lyrics URL names
+ *  it (#6251). A reload raced the load and could keep the plain doc. */
 async function samOnNow(room: FlowRoom, state: string): Promise<Page> {
 	const { guest } = await room.open('theo', { guest: '/now', host: '/search', tv: '/tv' });
-	await room.load('theo', state);
-	await guest.page.reload();
 	await room.load('theo', state);
 	return guest.page;
 }
@@ -91,12 +90,15 @@ test('H-05-AT-18: the drawer’s strip shows the break under the playback row, w
 	await expect(strip.getByRole('button', { name: /^Skip / })).toHaveCount(0);
 });
 
-test('H-05-AT-19: under the Skip lock the strip’s Skip is locked and opens “Skip is locked”', async ({ room }) => {
+test('H-05-AT-19, AT-SET-23: under the Skip lock the strip’s Skip is locked and toasts “Alex locked this”', async ({
+	room
+}) => {
 	const page = await samOnNow(room, 'locked-skip,T-04/break');
 	const locked = page.locator(STRIP).getByRole('button', { name: 'Skip solo: locked by Alex. Ask Alex' });
 	await expect(locked).toBeVisible();
 	await locked.click();
-	await expect(page.getByRole('heading', { name: 'Skip is locked' })).toBeVisible();
+	await expect(page.locator('[data-region="toast-shown"]')).toContainText('Alex locked this');
+	await expect(page.getByRole('dialog', { name: 'Skip is locked' })).toHaveCount(0);
 });
 
 // The PR's frames: SKIP_SHOTS=<dir> writes them; any other run skips this.

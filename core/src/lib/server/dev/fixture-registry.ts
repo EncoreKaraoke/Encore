@@ -90,14 +90,15 @@ export const STATES = {
 	'lock-all': 'lock-all',
 	'locked-all': 'lock-all',
 	lockall: 'lock-all',
-	/** C-24: "Skip is locked" open on load (app.js `#locked/skip`); with no host yet, Alex holds the prototype's
-	 *  preset locks (Skip, Turns and TV look). `host-quiet` is that sheet with Alex's phone quiet, its locks lifting in
-	 *  the room's 5 min (`#locked/quiet`, `startQuiet`). */
+	/** C-24 (app.js `#locked/skip`): with no host yet, Alex holds the prototype's preset locks (Skip, Turns and TV
+	 *  look). `host-quiet` is that with Alex's phone quiet, its locks lifting in the room's 5 min (`#locked/quiet`,
+	 *  `startQuiet`). The prototype opens its locked sheet on load; the app has none (ENC-NGSET-008's toast). */
 	'locked-skip': 'locked-skip',
 	'host-quiet': 'host-quiet',
 	/** C-23: the host has a hand-over to Priya waiting (`HostState.invite`); with `host=me`, the host is this phone. */
 	'handover-pending': 'handover-pending',
-	/** C-23: `/room/host` with Hand over host open; the page opens it on load, so the room is unchanged. */
+	/** C-23 (app.js `#handto`): the prototype's Hand over host sheet; the app has none (ENC-NGSET-008: Make host is
+	 *  on the person page), so the room and the page are unchanged. */
 	'hand-over': 'hand-over',
 	/** C-22: Take host? open over the page on load (with `host=alex`, someone else is host); the room is unchanged. */
 	'take-host': 'take-host',
