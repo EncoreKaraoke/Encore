@@ -10539,3 +10539,63 @@ Intro-set wrecks: **5 of 7 → 4 of 7**, +3 no-truth. Tom's Diner's line 4 lands
 - The new 10: 9 of 10 identical, the 10th being Someone Like You's.
 
 Every run was end to end, from fetched audio through the vocal stem to a published document, and every stem was heard: the worker's Whisper base found words on all seven intro-set stems. The floor's trail note names exactly those two songs. Blind-mode wrecks are 18 of 66 on both trees, and 5 → 4 of the new 10.
+
+### Talk, crams and held words (2026-12-25)
+
+The intro set's remaining wrecks, worked under the owner's rule that an honest "can't time this" beats a wrong line (#6113). There are two changes: a talk floor for a first line whose opening is not unique, and untiming the lines the audio does not support (docs/arch/04-alignment.md §3.3-3.4). Kana and Thai also became one token a character, with a 4-character opening, for the floor and for `audio_lines.py`'s grounding.
+
+**Two truths changed.** They are bench-only and local, graded only against Whisper medium and the stem's onsets.
+- **No Woman No Cry: another_cut.** The sheet holds the song twice, and the live take sings it once plus a reprise. Grounded with `audio_lines.py SONG_DIR en --model medium --write WHY`: lines 10 (112.9 s) and 22 (187.88 s). The old grounding rule kept 4. The new rule also drops an opening sung inside another line, and that removed lines 51 and 87. Tom's Diner (58), Someone Like You (7), Sheeran (9) and Clapton (5) ground identically under both rules.
+- **Hallelujah: lines 46-57 re-clocked to the stem's onsets** (vocal onset in a 2.5 s window, threshold 0.15). Onsets: 314.34, 316.24, 319.84, 323.04, 326.54, 330.44, 333.74, 336.94, 340.44, 344.14, 347.54 and 351.14 s. Shifts, in order: −1.60, −0.69, −1.33, −1.18, −0.82, −1.04, −0.50, −0.25, −0.52, −0.43, −0.48 and +2.36 s. Its worst line goes from 22.99 to 20.63 s. Lines 53-56 still score 3.5-6 s off, because the decode skips the repeat at 340.4 s. Line 57 publishes at 378.17 s against 357.54 s. The planned rule ("over 10 s past the last voice onset") does not fire, since there is voice at 378.3-384.7 s. This is a repeated-line drift and is not repaired here (#6280).
+
+**The first cut untimed correct lines, and was replaced.** It had three rules: talk, a held word beside a badly scored one ("stretched"), and a cram that no segment hearing the sheet overlaps. Its rules at commit 0e37874d65 were replayed offline on the base run's published documents and the bench's cached transcripts. They took 261 lines, and 149 of those were within 2 s:
+- `wc-rap-humble`: 29 lines, all within 0.6 s.
+- `wc-new-ddududu`: 23 lines, all within 1.3 s.
+- `wc-es-adiosle`: 21 lines, all within 0.5 s.
+
+The talk floor also fired on two Spanish songs whose first lines were right, at 75.3 s and 35.7 s. The cause was the transcript: the bench declares `--language en` for a whole run, so a Spanish, Korean or Icelandic stem in an English run is transcribed as English gibberish. A job with no language falls back to English the same way. Gibberish shares no three-word run with the sheet, so it read as talk. Two signals separate it, replayed offline on the base runs' documents and the bench's cached transcripts:
+- **Share of segments that hear the sheet:**
+  - real talk intros: Nirvana 22/48, Tom's Diner 29/58, Someone Like You 41/126, No Woman No Cry 32/67, all at least 0.32.
+  - misheard languages: `wc-es-adiosle` 6/54, `wc-new-ddududu` 8/86, `wc-new-aisepego` 1/35, `wc-es-saboromi` 7/28 and Nessun Dorma 0/17, all at most 0.25.
+- **Segment density:** the two Chinese transcripts that misfired (`amll-zh-shuangjiegun`, `amll-zh-yue-haikuo`) have 11-12 segments for the whole song, under 6 a minute, too coarse to place talk. The intro set's transcripts have 7-15 a minute.
+
+The talk floor and both rules now read a transcript only when at least 0.3 of its segments hear the sheet and it has at least 6 segments a minute (`readable`). A cram now also needs the transcript within 1 s of each line to be silent or under 30% sheet words. Near humble's fast lines, 67-100% of the transcript's words are the sheet's. Near No Woman No Cry's crammed lines, the transcript says nothing. A cram must also be 5 or more consecutive such lines. The stretched rule is dropped: it untimed held lines that started right (Sheeran 37 at −1.3 s, Kinematic 13 at −1.8 s, One Way Street 10 at −0.3 s, Bohemian Rhapsody 31 at +0.3 s, Shape of You 31 at −1.1 s) as readily as wrong ones (Tom's Diner 4 at +50.8 s, Ue o Muite 14 at −17.6 s).
+
+**Every untimed line, across every set.** There are 30, and every one was more than 6 s off before:
+- Tom's Diner 0-3, the vocalise inside the talk: −9.9, +6.3, +20.3 and +42.3 s.
+- No Woman No Cry 0-24, a cram into the intro: −22.4 to −169.4 s.
+- Someone Like You (live) 0: −180.5 s.
+
+Lines that go missing, per set:
+
+| set | missing |
+| --- | --- |
+| intro | 30 (both of No Woman No Cry's grounded lines among them) |
+| edge | 4 (Tom's Diner, also counted in intro) |
+| new 10 | 1 (Someone Like You, also counted in intro) |
+| any other set, core-28 included | 0 |
+
+**Result, blind mode, base the #6257 floor tree, scored with `wreck_score.py ROOT blind RUN --reclocked` on the same truths.** Every number below comes from one run of commit 696c9c57de, from a worktree pinned to it. A second run of the same code (f88abe151b, docs aside) gave byte-identical documents in every set.
+
+| set | wrecks before | after | no-truth before → after |
+| --- | --- | --- | --- |
+| intro (7) | 4 | 1 | 3 → 5 |
+| edge (13) | 2 | 1 | 1 → 2 |
+| live groups (6) | 3 | 3 | 0 → 0 |
+| new 10 | 4 | 4 | 2 → 2 |
+| the other #6113 groups (53) | 17 | 17 | 1 → 1 |
+| core-28 | 6 | 6 | 0 → 0 |
+
+| song | before | after |
+| --- | --- | --- |
+| Where Did You Sleep | wrong, 58.18 s | ok, 2.01 s (talk floor at 72.8 s) |
+| Tom's Diner | wrong, 5.13 s | no-truth, 2.57 s; line 4 at +0.74 s (talk floor at 80.3 s) |
+| No Woman No Cry | wrong, 160.92 s | no-truth: both grounded lines untimed |
+| Hotel California (live) | wrong, 219.41 s | wrong, 89.36 s (talk floor at 140.2 s) |
+| Hallelujah | wrong, 20.63 s | unchanged |
+
+**Byte-identical where no rule fires.** Every published blind document was hashed against the base:
+- core-28: 56 of 56 files identical.
+- The other sets: only the five songs above with a floor or an untimed line differ: Tom's Diner, No Woman No Cry, Where Did You Sleep, Someone Like You and Hotel California. Every other document is identical.
+
+**ASR cost is unchanged.** The rules read the transcript the floor already takes (0.09-0.11× song length, above), and add no ASR.

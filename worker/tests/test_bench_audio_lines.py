@@ -61,3 +61,17 @@ def test_a_word_heard_below_the_probability_floor_drops_its_line() -> None:
 def test_a_cjk_character_is_a_word() -> None:
     assert al.tokens("天地玄黃 宇宙") == ["天", "地", "玄", "黃", "宇", "宙"]
     assert al.grounded(["天地玄黃宇宙"], [("天地玄", 45.3, 0.8)]) == {0: 45.3}
+
+
+def test_an_opening_sung_inside_another_line_is_dropped() -> None:
+    # "seven lanterns over" opens line 1 and is sung inside line 0: heard once, it is line 0's middle.
+    sheet = ["Copper kettle and seven lanterns over the bay", "Seven lanterns over the hill"]
+    words = _said("copper kettle and seven lanterns over the bay", 5.0)
+    assert al.grounded(sheet, words) == {0: 5.0}
+
+
+def test_kana_and_thai_lines_ground_on_four_characters() -> None:
+    assert al.tokens("あいう abc กขค") == ["あ", "い", "う", "abc", "ก", "ข", "ค"]
+    sheet = ["あいうえお", "あいうかき", "กขคงจ"]
+    words = [("あいうえお", 10.0, 0.9), ("あいうかき", 20.0, 0.9), ("กขคงจ", 30.0, 0.9)]
+    assert al.grounded(sheet, words) == {0: 10.0, 1: 20.0, 2: 30.0}
