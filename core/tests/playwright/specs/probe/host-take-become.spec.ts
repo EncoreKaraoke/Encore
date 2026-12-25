@@ -25,15 +25,21 @@ async function noHost(p: Page): Promise<void> {
 const take = (p: Page) => p.getByRole('dialog', { name: en.host.take.title });
 const become = (p: Page) => p.getByRole('dialog', { name: 'Become the host?' });
 
-/** `who` hands host to `to` from Host controls (C-23's sheet); unless `held`, `to`'s C-25 opens. */
+const PERSON = '[data-screen="C-11"]';
+/** `who` hands host to `to` with Make host on `to`'s person page (ENC-NGSET-008); unless `held`, `to`'s C-25 opens. */
 async function handOver(who: Page, to: Page, name: string, held = false): Promise<void> {
-	await who.goto('/room/host');
-	await who.getByRole('link', { name: /^Hand over host/ }).click();
-	await who
-		.locator('[data-region="hand-over"]')
-		.getByRole('button', { name: new RegExp(name) })
-		.click();
-	await expect(who.locator('[data-region="host-pending"]')).toContainText(`Waiting for ${name} to accept.`);
+	type Row = { id: string; displayName: string };
+	const { here, away } = (await (await who.request.get('/api/people')).json()) as { here: Row[]; away: Row[] };
+	const id = [...here, ...away].find((x) => x.displayName === name)!.id;
+	await who.goto(`/room/people/${id}`);
+	const make = who.locator(PERSON).getByRole('button', { name: en.room.person.makeHost, exact: true });
+	const pending = who.locator(`${PERSON} [data-pending-row]`);
+	// A tap before hydration does nothing, so it is retried until the row waits.
+	await expect(async () => {
+		await make.click();
+		await expect(pending).toBeVisible({ timeout: 2_000 });
+	}).toPass({ timeout: 15_000 });
+	await expect(pending).toContainText(en.confirm.inRow.askedHost(name));
 	if (!held) await expect(become(to)).toBeVisible();
 }
 
@@ -66,7 +72,7 @@ test.describe('previewed', () => {
 		await takeRow(sam).click();
 		await take(sam).getByRole('button', { name: en.host.take.yes }).click();
 		await expect(sam).toHaveURL(/\/room\/host$/);
-		await expect(sam.getByRole('heading', { level: 1, name: 'Host controls' })).toBeVisible();
+		await expect(sam.getByRole('heading', { level: 1, name: en.room.hub.who })).toBeVisible();
 		await sam.goBack();
 		await expect(sam).toHaveURL(/\/room$/);
 		await expect(take(sam)).toHaveCount(0);
@@ -131,12 +137,14 @@ test.describe('previewed', () => {
 
 		await become(sam).getByRole('button', { name: 'Accept' }).click();
 		await expect(sam.locator(TOAST)).toContainText(en.toast.host.youAreNow('Alex'));
+		// Alex, still on Sam's person page, hears the accept (no page says it itself now).
+		await expect(alex.locator(TOAST)).toContainText(en.notice.hostNow({ by: 'Sam' }));
 		await sam.goto('/room');
 		await expect(lockAll(sam)).toBeVisible();
 		await expect(sam.locator(HUB)).not.toContainText(en.host.locked.tag);
 		await sam.goto('/room/host');
-		const skip = sam.locator('[data-region="host-locks"]').getByRole('switch', { name: /^Skip/ });
-		await expect(skip).toHaveAttribute('aria-checked', 'true');
+		const skip = sam.locator('[data-region="host-locks"]').getByRole('group', { name: 'Skip', exact: true });
+		await expect(skip.getByRole('radio', { name: en.singer.host })).toHaveAttribute('aria-checked', 'true');
 
 		await alex.goto('/room');
 		await expect(hostRow(alex)).toContainText('Sam is the host');

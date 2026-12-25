@@ -466,6 +466,8 @@ const TABS_NGSH =
 	"#5898 (intended diff): ENC-NGSH-001's tabs Room · Search · You; the prototype's bar is Discover · Playlists · You";
 const FLAT_NGSET_007 =
 	'ENC-NGSET-007 (intended diff): C-11 is flat settings rows, no name-chip head, and Remove from the room asks in its row; the prototype heads the page with the name chip and asks in a sheet';
+const WHO_NGSET_008 =
+	'ENC-NGSET-008 (intended diff): Who can do what is seven Anyone / Host rows with Stop being host asked in its row, Hand over host is the person page’s Make host, and a locked control toasts "Alex locked this"; the prototype has ten lock switches, a Hand over sheet, a Stop alert and the C-24 locked sheet';
 const G34_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar and Save picture pinned above it sit 18 px higher than the prototype's";
 const G34_SING =
@@ -1191,6 +1193,20 @@ const PART_MARKS: { part: string; why: string; runs: [string, (keyof typeof VIEW
 			['C-11 You', ['p390']],
 			['C-11 Confirm', ['p390', 'p320', 'w1440']]
 		]
+	},
+	{
+		// #6123's Who can do what, Make host and locked toast, at the phone sizes where they fail the page. The wide
+		// runs open the panel and pass.
+		part: 'Who can do what and the locked toast (ENC-NGSET-008)',
+		why: WHO_NGSET_008,
+		runs: [
+			['C-23 Hand over sheet', ['p390', 'p320']],
+			['C-23 Stop being host', ['p390', 'p320']],
+			['C-24 Locked control → sheet', ['p390', 'p320']],
+			['C-24 Host away (quiet)', ['p390', 'p320']],
+			['H-05 C-24 sheet', ['p390', 'p320']],
+			['H-05 C-24 sheet 2', ['p390', 'p320']]
+		]
 	}
 ];
 /** Each part-marked run (`${pair} @${vp}`) and its part's reason. */
@@ -1634,13 +1650,22 @@ async function sheetIn(page: Page, proto: Page): Promise<void> {
 	await still(page);
 }
 
-/** Confirms the app asks in their row (ENC-NGSET-007), where the prototype opens a sheet: the open row is waited for,
- *  not a dialog. */
-const IN_ROW_CONFIRM = new Set(['C-11 Confirm']);
+/** Confirms the app asks in their row (ENC-NGSET-007, -008), where the prototype opens a sheet: the open row is waited
+ *  for, not a dialog. */
+const IN_ROW_CONFIRM = new Set(['C-11 Confirm', 'C-23 Stop being host']);
 async function rowAsks(page: Page): Promise<void> {
 	await page.locator('[data-confirm-row="open"]').first().waitFor({ timeout: SETTLE_MS });
 	await still(page);
 }
+/** Sheets the prototype opens that the app no longer has (ENC-NGSET-008): Hand over host is the person page's Make
+ *  host, and a locked control toasts. The page under them is compared, still, with no sheet waited for. */
+const NO_APP_SHEET = new Set([
+	'C-23 Hand over sheet',
+	'C-24 Locked control → sheet',
+	'C-24 Host away (quiet)',
+	'H-05 C-24 sheet',
+	'H-05 C-24 sheet 2'
+]);
 
 /** `page`'s fonts, settled at the front with a bound, for a held load: its document never finishes loading (S-04-AT-04
  *  @p320 hung main's CI, #5838). This page is behind the prototype's, so it may draw no frame to settle `fonts.ready`
@@ -1798,6 +1823,8 @@ const MINI_WIDE = "unmarked: the mini-player's mark is the phone's; at 1024 and 
 const TABS_WIDE = "unmarked: the tab bar's mark is the phone's; at 1024 and 1280 the pair passes on #6165's CI";
 const NO_STRIP = "skipped in the Dec 15 nightly: the prototype's moment has no Now bar strip";
 const ONE_PAGE_WIDE = "unmarked: ENC-NGSET-003's mark is the phone's; at 1024 and 1280 the pair passes on #6189's CI";
+const WHO_WIDE =
+	"unmarked: ENC-NGSET-008's mark is the phone's; from 37.5em a client pair is the canvas, which runs at phone sizes only (ENC-NGW-001)";
 const W1440 = ['@w1440'];
 const W1440_ALL = ['@w1440', '@w1440 panel'];
 const WIDE_ALL = ['@w1024 panel', '@w1280 panel', ...W1440_ALL];
@@ -1815,6 +1842,11 @@ const MATRIX_UNMARKED: [string, string, string[]][] = [
 	['C-22 No host: Take host?', PASSED, W1440],
 	['C-22 Someone else is host', ONE_PAGE_WIDE, W1440],
 	['C-22 Someone else is host 2', ONE_PAGE_WIDE, W1440],
+	['C-23 Stop being host', WHO_WIDE, W1440],
+	['C-24 Locked control → sheet', WHO_WIDE, W1440],
+	['C-24 Host away (quiet)', WHO_WIDE, W1440],
+	['H-05 C-24 sheet', WHO_WIDE, W1440_ALL],
+	['H-05 C-24 sheet 2', WHO_WIDE, W1440_ALL],
 	['H-09 Confirm, 1 song waiting', ONE_PAGE_WIDE, W1440],
 	['H-09 Confirm, 4 waiting', ONE_PAGE_WIDE, W1440],
 	['H-09 Wide', ONE_PAGE_WIDE, W1440],
@@ -2164,6 +2196,7 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 			test.skip(panel && !!panelSkip(pair), panelSkip(pair));
 			if (panel) await openPanel(page, proto);
 			if (IN_ROW_CONFIRM.has(`${pair.screen} ${pair.name}`)) await rowAsks(page);
+			else if (NO_APP_SHEET.has(`${pair.screen} ${pair.name}`)) await still(page);
 			else if (!tv) await sheetIn(page, proto);
 			if (pair.mode === 'visual') {
 				// The prototype's screenshot, taken in this run, is the expected file (QA-04).

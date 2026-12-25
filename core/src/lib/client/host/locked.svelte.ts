@@ -1,17 +1,29 @@
-// C-24's one sheet, shared by every locked control (Skip, the line, End the night, Edit crate) and by a refused op:
-// a control opens it, the (client) layout's PartyLocked shows it. An event sheet, so no history entry (AR-34).
+// ENC-NGSET-008 (AT-SET-23): a locked control's tap, or a refused op, says "Maya locked this" in a toast and opens
+// nothing. It was C-24's sheet, which the settings handoff removes (settings.md §9); the sheet's Ask {host} rides the
+// toast as its action, so a locked control's name ("Skip: locked by Maya. Ask Maya") still says what a tap offers.
+// Ask sends D-40's ask for this control; a second ask inside 2 min is a 429 cooldown, shown as the same toast.
 import type { RoomControl } from '$lib/contract';
+import { t } from '$lib/copy';
+import { party } from '$lib/party/store.svelte';
+import { api } from '$lib/party/api';
+import { toast } from '$lib/components/enc/toast/toast';
 
-// `told`: whoever opened it said the control is locked (a locked tap, or a refusal whose `me.patch` may still be on its
-// way, #4942). The sheet shows it locked until live capabilities say so too, then follows them.
-export const lockedSheet = $state<{ control: RoomControl | null; told: boolean }>({ control: null, told: false });
+const firstName = (id: string | undefined) => (id && party.people.get(id)?.firstName) || t.state.someone;
 
 export function openLocked(control: RoomControl): void {
-	lockedSheet.control = control;
-	lockedSheet.told = true;
+	const host = party.room?.host?.by.singerId;
+	const name = firstName(host);
+	if (!host) return void toast.info(t.host.locked.toast(name));
+	toast.action(t.host.locked.toast(name), { label: t.host.ask(name), onaction: () => ask(control, name) });
 }
 
-/** C-24 §7: one 15 s clock for a quiet host's minutes, so the page plate and the sheet never disagree. */
+async function ask(control: RoomControl, host: string): Promise<void> {
+	const res = await api.post('/api/room/host/ask', { control });
+	if (!res.ok && res.code !== 'cooldown') return void toast.fail(t.state.couldntSave);
+	toast.info(t.toast.host.asked(host, firstName(party.me?.singerId), t.room.hostCard.what(control)));
+}
+
+/** C-24 §7: one 15 s clock for a quiet host's minutes, so every plate reads the same number. */
 export const LOCK_TICK_MS = 15_000;
 export const lockClock = $state({ now: 0 });
 let holders = 0;

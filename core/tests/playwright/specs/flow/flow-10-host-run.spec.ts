@@ -139,25 +139,22 @@ for (const [vp, size] of Object.entries(VIEWPORTS)) {
 			await expect(page.getByRole('button', { name: 'Remove from the room' })).toBeVisible(QUICK);
 		});
 
-		test(`Flow 10 · Alex is host with Skip locked: Sam's Skip shows C-24, Ask Alex, own songs still work (${vp})`, async ({
+		test(`Flow 10 · Alex is host with Skip locked: Sam's Skip toasts "Alex locked this", Ask Alex, own songs still work (${vp})`, async ({
 			room
 		}) => {
 			const { page } = await sam(room, '/now', size);
 			await room.load('duet');
 			await page.locator(DRAWER).getByRole('button', { name: /^Skip/ }).first().click();
-			await expectScreen(page, 'C-24');
-			const locked = page.locator('[data-region="locked"]');
-			await expect(locked).toContainText('Skip is locked', QUICK);
-			await expect(locked).toHaveAttribute('aria-description', 'Locked by Alex', QUICK);
+			const locked = toastSaying(page, en.host.locked.toast('Alex'));
+			await expect(locked).toBeVisible(QUICK);
 			await expect(locked.getByRole('button', { name: 'Ask Alex' })).toBeVisible(QUICK);
-			await locked.getByRole('button', { name: 'OK' }).click();
-			await expect(locked).toBeHidden(QUICK);
+			await expect(page.getByRole('dialog', { name: /locked/ })).toHaveCount(0);
 			// Sam's own Valerie keeps its Remove; the others' rows have none.
 			const mine = page.locator('[data-region="line"] [data-line-row]', { hasText: 'Valerie' });
 			await expect(mine).toContainText('Remove', QUICK);
 		});
 
-		test(`Flow 10 · taking host: C-22, Host controls with nothing locked, Lock everything, a hand-over invite (${vp})`, async ({
+		test(`Flow 10 · taking host: C-22, Who can do what with nothing locked, Lock everything, a hand-over invite (${vp})`, async ({
 			room
 		}) => {
 			const { page } = await sam(room, '/room', size);
@@ -173,10 +170,13 @@ for (const [vp, size] of Object.entries(VIEWPORTS)) {
 			await page.goto('/room/host?at=theo&host=me');
 			await room.load('theo', undefined, { host: 'me' });
 			await expectScreen(page, 'C-23');
-			const status = page.locator('[data-region="host-status"]');
-			await expect(status).toContainText('Nothing locked', QUICK);
+			// Seven Anyone / Host rows: all Anyone, then under Lock everything all Host (AT-SET-21, 22).
+			const rows = page.locator('[data-region="host-locks"] [role="group"]');
+			await expect(rows).toHaveCount(7, QUICK);
+			const picked = (who: string) => rows.getByRole('radio', { name: who, checked: true });
+			await expect(picked('Anyone')).toHaveCount(7, QUICK);
 			await room.load('theo', 'lock-all', { host: 'me' });
-			await expect(status).toContainText('10 of 10 locked', QUICK);
+			await expect(picked('Host')).toHaveCount(7, QUICK);
 			// Alex hands host to this phone: C-25, 2 minutes to answer.
 			await page.goto('/?at=theo&host=alex&state=become-host');
 			await room.load('theo', 'become-host', { host: 'alex' });
@@ -208,13 +208,19 @@ test.describe('host ends', () => {
 		await expect(page.locator('[data-region="become-host"]')).toContainText(en.host.invite.expiredTitle, QUICK);
 	});
 
-	test('Flow 10 · Stop being host asks first, then sends the release (DELETE /api/room/host)', async ({ room }) => {
+	test('Flow 10 · Stop being host asks in its row first, then sends the release (DELETE /api/room/host)', async ({
+		room
+	}) => {
 		const { page } = await sam(room, '/room/host?host=me', VIEWPORTS.phone);
 		await room.load('theo', undefined, { host: 'me' });
 		await expectScreen(page, 'C-23');
 		const release = page.waitForRequest((r) => r.url().endsWith('/api/room/host') && r.method() === 'DELETE');
-		await page.getByRole('button', { name: new RegExp(`^${en.confirm.stopHost.yes}`) }).click();
-		await page.getByRole('alertdialog').getByRole('button', { name: en.confirm.stopHost.yes }).click();
+		const actions = page.locator('[data-region="host-actions"]');
+		await actions.getByRole('button', { name: en.confirm.stopHost.yes, exact: true }).click();
+		await actions
+			.getByRole('group', { name: en.confirm.stopHost.title })
+			.getByRole('button', { name: en.confirm.inRow.stopAct, exact: true })
+			.click();
 		await release;
 	});
 });
@@ -247,25 +253,26 @@ test.describe('a real room', () => {
 			const put = await sam.request.put('/api/room/settings', { data: { patch: { presenceGraceMinutes: 1 } } });
 			expect(put.status(), 'the grace set to its 1 minute floor').toBe(200);
 
-			// Alex takes host on Room settings (C-22), then locks Skip on Host controls (C-23).
+			// Alex takes host on Room settings (C-22), then sets Skip to Host on Who can do what (C-23).
 			await alex.goto('/room');
 			await alex.getByRole('button', { name: 'Take host' }).first().click();
 			await expectScreen(alex, 'C-22');
 			await alex.locator('[data-region="sheet-foot"]').getByRole('button', { name: 'Take host' }).click();
 			await alex.goto('/room/host');
 			await expectScreen(alex, 'C-23');
-			const skipLock = alex.locator('[data-region="host-locks"]').getByRole('switch', { name: /^Skip/ });
+			const skipLock = alex
+				.locator('[data-region="host-locks"]')
+				.getByRole('group', { name: 'Skip', exact: true })
+				.getByRole('radio', { name: 'Host' });
 			await skipLock.click();
 			await expect(skipLock).toHaveAttribute('aria-checked', 'true');
 
-			// Sam's Skip shows the lock.
+			// Sam's Skip shows the lock: a tap toasts, and opens nothing.
 			await sam.goto('/now');
 			const skip = sam.locator(DRAWER).getByRole('button', { name: /^Skip/ }).first();
-			const locked = sam.locator('[data-region="locked"]');
+			const locked = toastSaying(sam, en.host.locked.toast('Alex'));
 			await skip.click();
-			await expectScreen(sam, 'C-24');
-			await expect(locked).toContainText('Ask Alex', QUICK);
-			await locked.getByRole('button', { name: 'OK' }).click();
+			await expect(locked.getByRole('button', { name: 'Ask Alex' })).toBeVisible(QUICK);
 
 			// Alex's phone goes away; a minute later the controls open: Sam's Skip skips the turn on stage, and not before.
 			const kept = await alex.context().storageState();
@@ -279,13 +286,11 @@ test.describe('a real room', () => {
 			expect(turnId, 'a turn on stage').toBeTruthy();
 			let triedAt = 0;
 			await expect(async () => {
-				// A try that still found the lock leaves C-24 up: close it first.
-				if (await locked.isVisible()) await locked.getByRole('button', { name: 'OK' }).click();
+				// A try that still finds the lock only toasts; it opens nothing to close.
 				triedAt = Date.now();
 				await sam.locator(DRAWER).getByRole('button', { name: /^Skip/ }).first().click();
 				const confirm = sam.getByRole('alertdialog').getByRole('button', { name: /^Skip/ });
 				if (await confirm.isVisible().catch(() => false)) await confirm.click();
-				await expect(locked).toBeHidden({ timeout: 1_000 });
 				expect(await ops()).toContainEqual({ op: 'play.skip', turnId });
 			}).toPass({ timeout: 120_000, intervals: [5_000] });
 			// The grace is 1 minute and away comes within 1.5 s: a lock dropped as soon as the host left fails here.
@@ -311,13 +316,13 @@ test.describe('a real room', () => {
 			await expect.poll(async () => (await serverPlayback(world.baseURL)).state.isPlaying).toBe(false);
 			const back = await (await browser.newContext({ baseURL: world.baseURL, storageState: kept })).newPage();
 			await back.goto('/room/host');
-			await expect(back.locator('[data-region="host-status"]')).toContainText("You're the host", QUICK);
+			await expect(back.locator('[data-region="host-locks"]')).toBeVisible(QUICK);
 			const asks = sam.getByRole('alertdialog');
 			await expect(async () => {
 				if (await asks.isVisible()) await sam.keyboard.press('Escape');
 				await expect(asks).toBeHidden({ timeout: 1_000 });
 				await sam.locator(DRAWER).getByRole('button', { name: /^Skip/ }).first().click();
-				await expectScreen(sam, 'C-24');
+				await expect(locked).toBeVisible({ timeout: 1_500 });
 			}).toPass({ timeout: 30_000, intervals: [2_000] });
 			expect(await stageOf(sam), 'no song was skipped once Alex was back').toBe(onStage);
 		} finally {
