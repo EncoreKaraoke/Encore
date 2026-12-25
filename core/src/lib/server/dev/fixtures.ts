@@ -40,7 +40,14 @@ import {
 	setNames,
 	setPeople
 } from './fixture-people';
-import { applyTvState, bandActor, borrowTheosSong, CROWD, LEAD_IN_FIXTURE_SEC } from './fixture-tv-states';
+import {
+	applyTvState,
+	bandActor,
+	borrowTheosSong,
+	CROWD,
+	fixtureLyricVersion,
+	LEAD_IN_FIXTURE_SEC
+} from './fixture-tv-states';
 import songColours from './fixture-song-colours.json';
 import type { EndedPage } from '$lib/server/fixture-fault';
 import type { EndedState } from '$lib/contract/night';
@@ -604,8 +611,10 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	for (const name of req.states) applyTvState(room, STATES[name], nowMs, at, sung.at(-1));
 	// The TV's paused frames name tv.js's band actor; the phone's `paused` keeps app.js's (the host, else Alex).
 	if (tvPaused && s.now?.state === 'paused') s.now.pausedBy = bandActor(s) ?? s.now.pausedBy;
-	// G-24: the singer's phone reads the words the door serves the TV (`fixtureLyricDoc`), unless the song has none.
-	if (s.now && room.tv.lyrics !== false) s.now.lyricsUrl = tvLyricsUrl(s.now.turnId);
+	// G-24: the singer's phone reads the words the door serves the TV (`fixtureLyricDoc`), unless the song has none. A
+	// doc other than the plain one is named (#6251): the drawer reads a turn's doc again only when its URL changes.
+	const v = fixtureLyricVersion(room.lineTimed, room.breaks);
+	if (s.now && room.tv.lyrics !== false) s.now.lyricsUrl = tvLyricsUrl(s.now.turnId, v === 1 ? undefined : v);
 	// NEW-02: the song on stage has the prototype's measured range (G#3–C5, wide.md §5); the files carry none.
 	// Your song's (ENC-NGNOW-005) is Sam's Valerie, at the prototype's C#3–F#4 (yoursong-now).
 	const onStage = s.now && s.songs.find((x) => x.id === s.now!.songId);
