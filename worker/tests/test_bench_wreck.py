@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import importlib.util
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -26,7 +27,7 @@ def _load(name: str) -> ModuleType:
     return module
 
 
-def _row(outcome: str, errors: list[float | None]) -> dict[str, Any]:
+def _row(outcome: str, errors: Sequence[float | None]) -> dict[str, Any]:
     errs = list(enumerate(errors))
     return {"song": "s", "outcome": outcome, "truth_lines": len(errors), "line_errors": errs}
 
