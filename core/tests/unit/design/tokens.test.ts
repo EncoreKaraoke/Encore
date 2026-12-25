@@ -88,7 +88,8 @@ test('output 3: tokens.ts carries breakpoints in px, durations in ms, cheer and 
 	expect(durations.shimmer).toBe(1400);
 	expect(durations.spin).toBe(800);
 	expect(coalesceMs).toBe(250);
-	expect(cheer['cooldown-taps']).toBe(5);
+	// AT-CH-07 (NEW-08): the cooldown's token is retired.
+	expect('cooldown-taps' in cheer).toBe(false);
 	expect(singerSlots).toBe(10);
 });
 

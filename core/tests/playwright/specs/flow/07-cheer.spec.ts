@@ -47,7 +47,8 @@ async function zedOnStage(fay: Page) {
 	const { now, people } = await snap;
 	expect(people.find((p) => p.singerId === now?.singer.singerId)?.name).toBe('Zed');
 	const turnId = now!.turnId;
-	return (kind: string) => ({ op: 'react', turnId, kind });
+	// NEW-08: every op carries its count; a tap is one.
+	return (kind: string, n = 1) => ({ op: 'react', turnId, kind, n });
 }
 
 /** The pill's handle opens the drawer: someone not in the line lands on the song card at /now. */
@@ -135,19 +136,21 @@ test('flow 07: a song plays; the pill’s Clap sends, the TV shows my name, the 
 		expect(await fay.evaluate(() => history.length)).toBe(entries + 1);
 	});
 
-	await test.step('Sent too many in a row → the button rests and refills; no error message', async () => {
-		// Past the earlier taps' 3 s, so five fresh taps fill the window.
-		await fay.waitForTimeout(3_500);
+	await test.step('AT-CH-05: 6 quick taps send all 6, batched; no rest, no toast, no error message', async () => {
+		// Past the earlier taps' combo, so these six start their own.
+		await fay.waitForTimeout(1_600);
 		const before = reacts().length;
-		for (let i = 0; i < 5; i++) await pillClap(fay).click();
-		const nice = fay.locator(BAR).getByRole('button', { name: /^Nice!/ });
-		await expect(nice).toHaveAttribute('aria-disabled', 'true');
-		// A sixth while it rests sends nothing; force lands it now (Playwright waits on aria-disabled).
-		await nice.click({ force: true });
-		await fay.waitForTimeout(300);
-		expect(reacts().slice(before)).toEqual(Array(5).fill(r('clap')));
+		for (let i = 0; i < 6; i++) await pillClap(fay).click();
+		await expect(pillClap(fay)).toHaveAccessibleName('Clap for Zed, 6');
+		await expect(fay.locator(`${BAR} [data-combo-badge]`)).toHaveText('×6');
+		const sent = () => reacts().slice(before) as unknown as { n: number }[];
+		await expect.poll(() => sent().reduce((a, o) => a + o.n, 0)).toBe(6);
+		expect(sent().length).toBeLessThan(6);
 		await expect(fay.getByRole('alert')).toHaveCount(0);
-		await expect(pillClap(fay)).toBeEnabled(QUICK);
+		await expect(fay.locator('[data-region="toast"]')).toHaveCount(0);
+		await expect(pillClap(fay)).toBeEnabled();
+		// AT-CH-06: 1.5 s after the last cheer the badge clears.
+		await expect(fay.locator(`${BAR} [data-combo-badge]`)).toHaveCount(0, QUICK);
 	});
 
 	await test.step("Singer phone: the ripple names who cheered; no reactions on the singer's own Singing sheet", async () => {

@@ -272,7 +272,9 @@ export const cheer = {
 	moreAria: 'More reactions: Love, On fire, Star, Again!',
 	fewerAria: 'Fewer reactions',
 	sent: (reaction: string) => `Sent: ${reaction}`,
-	nice: 'Nice!',
+	// NEW-08 (cheers.md §5, §6): the combo badge, and the button's name while it runs.
+	combo: (n: number) => `×${n}`,
+	comboAria: (name: string, n: number) => `${name}, ${n}`,
 	// NEW-01: Now's row and the Cheers picker (now.md, `cheers`).
 	rowAria: 'Cheer · your recent cheers',
 	moreCheers: 'More cheers',

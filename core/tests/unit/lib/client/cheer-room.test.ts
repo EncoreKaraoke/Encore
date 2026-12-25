@@ -3,9 +3,8 @@ import { expect, test } from 'bun:test';
 import { roomReactionOf, ROOM_REACTION_MS } from '$lib/party/derive';
 import { pill, type PillInput } from '$lib/client/nowbar/pill';
 
-// ENC-NOW-127 (G-27 §4, §11; 03 D-06): the room's reaction, the page's one cooldown, and reactions switched off.
-
-const { useCheerCooldown } = await import('$lib/client/cheer/useCheerCooldown.svelte');
+// ENC-NOW-127 (G-27 §4, §11; 03 D-06): the room's reaction and reactions switched off. The page's one cheer stream
+// (NEW-08) is in cheer-stream.test.ts.
 
 const T = Date.parse('2026-12-04T21:00:30Z');
 const at = (secAgo: number) => new Date(T - secAgo * 1000).toISOString();
@@ -23,11 +22,6 @@ test('G-27-AT-10: the most frequent kind in the last 10 s; older bursts and futu
 test('G-27 §4: a tie goes to the kind heard most recently, so the pulse follows the room', () => {
 	expect(roomReactionOf([burst('clap', 6), burst('star', 5), burst('star', 4), burst('clap', 1)], T)).toBe('clap');
 	expect(roomReactionOf([burst('clap', 6), burst('star', 5), burst('clap', 4), burst('star', 1)], T)).toBe('star');
-});
-
-test('G-27 §4: the pill and the card share one cooldown per page', () => {
-	const a = useCheerCooldown();
-	expect(useCheerCooldown()).toBe(a);
 });
 
 test('G-27 §11: with the room’s reactions off the pill offers no Clap', () => {

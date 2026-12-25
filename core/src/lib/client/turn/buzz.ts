@@ -5,8 +5,10 @@
 export const PLACE_BUZZ = 20;
 /** G-24 §7.6: `turn.you-up` for a turn of yours. */
 export const UP_BUZZ = [60, 40, 120];
-/** G-27 §6: a Clap's tap, where allowed. */
+/** G-27 §6, NEW-08: each cheer's light tick, where allowed. */
 export const CLAP_BUZZ = 12;
+/** NEW-08: every 10th cheer of a combo, a medium one. */
+export const CHEER_TENTH_BUZZ = 30;
 
 export interface BuzzDeps {
 	vibrate: ((pattern: number | number[]) => boolean) | undefined;
@@ -39,9 +41,9 @@ export function createBuzz(deps: BuzzDeps) {
 			upped.add(turnId);
 			fire(UP_BUZZ);
 		},
-		/** A Clap sent from this phone: every tap. */
-		clap(): void {
-			fire(CLAP_BUZZ);
+		/** A cheer sent from this phone, the `n`th of its combo: a light tick, every 10th a medium one. */
+		cheer(n: number): void {
+			fire(n % 10 === 0 ? CHEER_TENTH_BUZZ : CLAP_BUZZ);
 		}
 	};
 }

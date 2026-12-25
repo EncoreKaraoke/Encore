@@ -10,6 +10,9 @@ export const cheerLabel = (c: SentCheer): string => (c.kind === 'emoji' ? c.emoj
 /** The seed, in the prototype's order. Again! lives in the picker. */
 const SEED: SentCheer[] = [{ kind: 'clap' }, { kind: 'love' }, { kind: 'fire' }, { kind: 'star' }];
 
+/** NEW-08: the cheer's combo key, the same on every button that sends it (`useCheerStream`). */
+export const cheerKey = (c: SentCheer): string => (c.kind === 'emoji' ? `emoji:${c.emoji}` : c.kind);
+
 export const sameCheer = (a: SentCheer, b: SentCheer) =>
 	a.kind === b.kind && (a.kind !== 'emoji' || (b.kind === 'emoji' && a.emoji === b.emoji));
 

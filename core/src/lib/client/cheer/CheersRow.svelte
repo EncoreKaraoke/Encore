@@ -1,7 +1,11 @@
 <!-- Now's cheers row (ENC-NGNOW-006, NEW-01): your last 4 different cheers, seeded with the built-ins, then ⋯ for the
-  Cheers picker. One tap sends; the pressed one shows a halo; "Sent" is the toast. Keeps the cheer cooldown (02 C10). -->
+  Cheers picker. A tap is one cheer and a press held streams them, with the combo's "×N" (NEW-08); the pressed one
+  shows a halo. No toast per cheer. -->
 <script lang="ts">
 	import type { Component } from 'svelte';
+	import ComboBadge from './ComboBadge.svelte';
+	import { comboOn } from './cheer-stream.svelte';
+	import { holdToCheer, useCheerStream } from './useCheerStream.svelte';
 	import { t } from '$lib/copy';
 	import type { SentCheer } from '$lib/party/types';
 	import Clap from '$lib/components/enc/icons/Clap.svelte';
@@ -12,8 +16,7 @@
 	import Star from '$lib/components/enc/icons/Star.svelte';
 	import { durations } from '$lib/design/tokens';
 	import type { Reaction } from './ReactionsAccordion.svelte';
-	import { cheerLabel, cheerRow, sameCheer } from './cheer-row';
-	import { useCheerCooldown } from './useCheerCooldown.svelte';
+	import { cheerKey, cheerLabel, cheerRow, sameCheer } from './cheer-row';
 
 	let {
 		recent = [],
@@ -31,7 +34,8 @@
 		name: string;
 		/** G-27 §5: shown, not pressable. */
 		offline?: boolean;
-		onsend: (c: SentCheer) => void;
+		/** Sends `n` of `c`. */
+		onsend: (c: SentCheer, n: number) => void;
 		onmore: () => void;
 	} = $props();
 
@@ -43,14 +47,13 @@
 		again: Restart
 	};
 	const row = $derived(cheerRow(recent));
-	const cooldown = useCheerCooldown();
+	const stream = useCheerStream();
 	let pressed = $state<SentCheer | null>(null);
 
-	function send(c: SentCheer) {
-		if (!cooldown.tap()) return;
+	const send = (c: SentCheer) => (n: number) => {
 		pressed = c;
-		onsend(c);
-	}
+		onsend(c, n);
+	};
 
 	// As the drawer's accordion: the room switched to a reaction, so its tile pulses once, never twice in a row.
 	let pulse = $state<Reaction | null>(null);
@@ -69,22 +72,33 @@
 <div class="cheers" role="group" aria-label={t.cheer.rowAria} data-region="cheers-row">
 	{#each row as c (c.kind === 'emoji' ? c.emoji : c.kind)}
 		{@const Icon = c.kind === 'emoji' ? null : ICON[c.kind]}
+		{@const combo = comboOn(stream, cheerKey(c))}
 		<button
 			type="button"
 			class="c"
 			disabled={offline}
-			aria-disabled={cooldown.resting || undefined}
-			aria-label={cooldown.resting ? t.cheer.nice : t.cheer.forAria(cheerLabel(c), name)}
+			aria-label={combo
+				? t.cheer.comboAria(t.cheer.forAria(cheerLabel(c), name), combo)
+				: t.cheer.forAria(cheerLabel(c), name)}
 			data-cheer={c.kind === 'emoji' ? c.emoji : c.kind}
 			data-sent={pressed && sameCheer(pressed, c) ? '' : undefined}
 			data-pulse={pulse !== null && c.kind === pulse ? '' : undefined}
-			onanimationend={() => (pressed = null)}
-			onclick={() => send(c)}
+			data-combo={combo ? (combo >= 25 ? 'max' : combo >= 10 ? 'hot' : '') : undefined}
+			onanimationend={(e) => {
+				if (e.animationName.endsWith('halo')) pressed = null;
+			}}
+			{@attach holdToCheer(
+				() => cheerKey(c),
+				() => send(c)
+			)}
 		>
-			{#if c.kind === 'emoji'}<span class="glyph" aria-hidden="true">{c.emoji}</span>{:else if Icon}<Icon
-					aria-hidden="true"
-				/>{/if}
+			{#key combo >= 10 ? combo : 0}<span class="ic" data-wiggle={combo >= 10 || undefined}
+					>{#if c.kind === 'emoji'}<span class="glyph" aria-hidden="true">{c.emoji}</span>{:else if Icon}<Icon
+							aria-hidden="true"
+						/>{/if}</span
+				>{/key}
 			<span class="l">{c.kind === 'emoji' ? '' : cheerLabel(c)}</span>
+			{#if combo}<ComboBadge n={combo} />{/if}
 		</button>
 	{/each}
 	<button
@@ -128,6 +142,14 @@
 		white-space: nowrap;
 		cursor: pointer;
 		transition: transform var(--enc-motion-duration-tap) var(--enc-motion-easing-out);
+		/* A press held streams cheers: no text selection or callout under the thumb. */
+		user-select: none;
+		-webkit-user-select: none;
+		-webkit-touch-callout: none;
+		touch-action: manipulation;
+	}
+	.ic {
+		display: inline-flex;
 	}
 	.c :global(svg) {
 		width: var(--enc-size-icon);
@@ -170,6 +192,39 @@
 	@keyframes halo {
 		50% {
 			opacity: 1;
+		}
+	}
+	/* NEW-08's combo (proto `.combo`, no box): the icon tilts and grows; from ×10 it glows, stronger from ×25, and each
+	   cheer wiggles it once. */
+	.c[data-combo] .ic {
+		transform: rotate(-10deg) scale(1.3);
+	}
+	.c[data-combo='hot'] .ic {
+		--enc-glow-color: var(--enc-color-accent-cheer);
+		filter: drop-shadow(0 0 var(--enc-glow-blur-tube) var(--enc-glow-color));
+	}
+	.c[data-combo='max'] .ic {
+		--enc-glow-color: var(--enc-color-accent-cheer);
+		filter: drop-shadow(0 0 var(--enc-glow-blur-text) var(--enc-glow-color));
+	}
+	.ic[data-wiggle] {
+		animation: wiggle var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
+	}
+	@keyframes wiggle {
+		33% {
+			rotate: 4deg;
+		}
+		66% {
+			rotate: -4deg;
+		}
+	}
+	/* Reduced motion: no wiggle or tilt; the badge and glow stay. */
+	@media (prefers-reduced-motion: reduce) {
+		.c[data-combo] .ic {
+			transform: none;
+		}
+		.ic[data-wiggle] {
+			animation: none;
 		}
 	}
 </style>

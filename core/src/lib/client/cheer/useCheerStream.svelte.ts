@@ -1,0 +1,40 @@
+// NEW-08: the page's one cheer stream, which buzzes each cheer, and the cheer buttons' press (`cheer-stream.svelte.ts`).
+import type { Attachment } from 'svelte/attachments';
+import { buzzCheer } from '$lib/client/turn/buzz.svelte';
+import { CheerStream, type CheerSend } from './cheer-stream.svelte';
+
+/** One stream per page, so the mini-player's Clap and Now's Clap count one combo (as G-27 §4's one counter was). */
+const page = new CheerStream(buzzCheer);
+
+export function useCheerStream(): CheerStream {
+	return page;
+}
+
+/** The cheer button's press: pointer down streams until up, cancel or leave; a keyboard click (Enter or Space,
+ *  `detail` 0) is one cheer; a long press is a hold, not the context menu. A disabled button gets no pointer events.
+ *  Getters, read on the press: an attachment re-runs when what its call reads changes, and a re-run mid-hold would end
+ *  the hold (Now's row rebuilds its buttons as the server's `recentCheers` arrive). */
+export function holdToCheer(key: () => string, send: () => CheerSend): Attachment<HTMLElement> {
+	return (node) => {
+		const down = (e: PointerEvent) => {
+			if (e.button === 0) page.press(key(), send());
+		};
+		const up = () => page.release();
+		const click = (e: MouseEvent) => {
+			if (e.detail === 0) page.cheer(key(), send());
+		};
+		const menu = (e: Event) => e.preventDefault();
+		const ends = ['pointerup', 'pointercancel', 'pointerleave'] as const;
+		node.addEventListener('pointerdown', down);
+		for (const t of ends) node.addEventListener(t, up);
+		node.addEventListener('click', click);
+		node.addEventListener('contextmenu', menu);
+		return () => {
+			node.removeEventListener('pointerdown', down);
+			for (const t of ends) node.removeEventListener(t, up);
+			node.removeEventListener('click', click);
+			node.removeEventListener('contextmenu', menu);
+			page.release();
+		};
+	};
+}

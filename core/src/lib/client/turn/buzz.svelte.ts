@@ -16,9 +16,9 @@ export function buzzYouUp(turnId: string): void {
 	buzz.youUp(turnId);
 }
 
-/** G-27 §6: a Clap's 12 ms tap, on the same Buzz switch. */
-export function buzzClap(): void {
-	buzz.clap();
+/** G-27 §6, NEW-08: a cheer's tick, the `n`th of its combo, on the same Buzz switch. */
+export function buzzCheer(n: number): void {
+	buzz.cheer(n);
 }
 
 /** Watches your turns' places for the shell. */
