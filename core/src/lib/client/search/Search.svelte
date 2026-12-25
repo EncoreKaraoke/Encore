@@ -20,7 +20,7 @@
 	import { songOf, type Crate, type CrateSummary, type Media, type ShelfPage, type Song } from '$lib/party/phone-view';
 	import EncHero from '$lib/components/enc/hero/EncHero.svelte';
 	import Close from '$lib/components/enc/icons/Close.svelte';
-	import { inScope, keywordsOf, scopeOf, withScope, type Scope } from './scope';
+	import { artistsOf, inScope, keywordsOf, scopeOf, withScope, type Scope } from './scope';
 	import { party } from '$lib/party/store.svelte';
 	import { connectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
 	import { request } from '$lib/party/api';
@@ -50,6 +50,7 @@
 	import Host from '$lib/components/enc/icons/Host.svelte';
 	import { QueryShame, shamePopup } from '$lib/client/shame/shame.svelte';
 	import { layout } from '$lib/client/layout.svelte';
+	import { toast } from '$lib/components/enc/toast/toast';
 	import { bandSearch } from '$lib/client/wide/band-search.svelte';
 	import { Q_MAX, SearchRun, cleanQ, groupsOf, holding, noMatch, topRow, type Shown } from './query.svelte';
 
@@ -98,8 +99,7 @@
 	onMount(() => {
 		if (!scope) void run.set(value);
 		void request<CrateSummary[]>('/api/room/crates').then((r) => r.ok && (crates = r.data));
-		// The canvas has no Keywords, but a `?tag=` scope it opened on still lists the library's songs.
-		if (!canvas || scope?.kind === 'tag') loadLib();
+		loadLib();
 		// G-06 §6: on arrival focus is in the field (the keyboard comes up on a phone).
 		field()?.focus();
 		return () => run.stop();
@@ -159,7 +159,9 @@
 		// Every settled query reaches QueryShame, an empty one included, so settling back on the banned one reopens it.
 		if (settled !== q || !shame.settle(q, top ?? undefined) || !top?.shame) return;
 		hidden = { q, id: top.id };
-		void shamePopup.show({ shame: top.shame, title: top.title, returnTo: field(), onPick: () => void pick('') });
+		// The canvas says it as the toast (r6 spot-banned); a phone keeps the popup.
+		if (canvas) toast.action(w.banned, { label: t.line.minePick, onaction: () => void pick('') });
+		else void shamePopup.show({ shame: top.shame, title: top.title, returnTo: field(), onPick: () => void pick('') });
 	});
 	const gone = (x: { id: string }) => hidden?.q === run.q && hidden.id === x.id;
 
@@ -309,6 +311,28 @@
 		return query ? s.group.found(shown) : s.scope.songs(total);
 	};
 	const keywords = $derived(lib ? keywordsOf(lib.facets.tags) : []);
+	// The canvas's Songs · Artists (r6 spot-search): Artists lists the results' artists, or with no query the library's,
+	// most songs first; one runs as the query (the ⋯ menu's Go to does the same).
+	const MODES = [
+		{ key: 'songs', label: t.playlist.page.songs },
+		{ key: 'artists', label: w.artists }
+	] as const;
+	let by = $state<(typeof MODES)[number]['key']>('songs');
+	const artists = $derived.by(() => {
+		const g = groups;
+		const list = run.q ? [...g.ready, ...g.prep, ...g.online, ...g.cant] : (lib?.library ?? []).map((m) => songOf(m));
+		return artistsOf(list.map((x) => x.artist));
+	});
+	/** The online group's head: "Online · 12" once it answered, else what it's doing. */
+	function onlineHead(status: string, prep: number, found: number): string {
+		if (prep) return s.group.online;
+		if (status === 'ok') return s.onlineCount(found);
+		return status === 'offline' ? s.group.offline : s.group.online;
+	}
+	function byArtist(name: string) {
+		by = 'songs';
+		void pick(name);
+	}
 	const card = (song: SongView) => ({
 		song,
 		added: songs.added.has(song.id),
@@ -379,8 +403,8 @@
 
 <main class="search" class:canvas={canvas} class:phone={!canvas} data-region="search" bind:this={root}>
 	{#if canvas}<h1 class="vh">{t.browse.search}</h1>
-		<!-- A scope from the URL (a shared or reloaded link) shows as its chip here too, so it can be seen and cleared. -->
-		{#if scope}{@render scopes()}{/if}
+		<!-- The scope in use as its chip, so it can be seen and cleared; else Songs · Artists and the crates (r6 spot-search). -->
+		{#if scope}{@render scopes()}{:else}{@render lead()}{/if}
 	{:else}
 		<!-- ENC-NGSH-001: Search is a tab, so its header is the tab's (the avatar to Profile), with no Back.
 		  ENC-NGSR-001 (NG-040 §2, §4): in Room's hero, the field in it, then the crates as scopes, or the one in use. -->
@@ -402,6 +426,8 @@
 	<div class="bd">
 		{#if scope}
 			{@render scoped(scope)}
+		{:else if canvas && by === 'artists'}
+			{@render artistList()}
 		{:else if !run.q}
 			<div class="suggest" data-region="search-suggest">
 				{#if run.suggest.status === 'ok'}
@@ -422,8 +448,7 @@
 						{/if}
 					{/each}
 				{/if}
-				<!-- The canvas's focused field shows the chips alone (r6 spot-focus); a phone's crates are the hero's scopes. -->
-				{#if !canvas && (keywords.length || party.me)}
+				{#if keywords.length || party.me}
 					<!-- NG-040 §3, §5: Sung before first, then the library's tags. -->
 					<section data-region="search-keywords">
 						<h2 class="grp">{s.keywords}</h2>
@@ -500,10 +525,7 @@
 						{#if g.ready.length}
 							<!-- "{n} found" heads Ready tonight and counts its songs (app.js `searchResults`; `groupsOf`). -->
 							<section data-group="ready">
-								<h2 class="grp">
-									{#if layout.canvas}{t.shelf['ready-tonight'].title}
-										<small>{s.group.found(g.found)}</small>{:else}{s.library(g.found)}{/if}
-								</h2>
+								<h2 class="grp">{s.library(g.found)}</h2>
 								{@render rows(views(g.ready))}
 							</section>
 						{/if}
@@ -513,11 +535,7 @@
 						{#if g.prep.length || (!paused && (view.online.status === 'loading' ? looking : view.online.status !== 'idle' && !(view.online.status === 'ok' && !g.online.length)))}
 							<section data-group="online">
 								<h2 class="grp">
-									{#if !layout.canvas && view.online.status === 'ok' && !g.prep.length}{s.onlineCount(
-											g.online.length
-										)}{:else}{view.online.status === 'offline' && !g.prep.length
-											? s.group.offline
-											: s.group.online}{/if}
+									{onlineHead(view.online.status, g.prep.length, g.online.length)}
 									<!-- Open for songs still being made, the head waits out the grace too (CLAIM 12). -->
 									{#if view.online.status === 'loading' && looking}
 										<Spinner aria-hidden="true" role="presentation" /><small>{s.looking}</small>
@@ -631,31 +649,72 @@
 {/snippet}
 
 {#snippet rows(list: SongView[])}
-	{#if layout.canvas}{@render cards(list)}{:else}
-		<!-- ENC-NGSR-002 (NG-059, NG-060): flat rows, swipe to add, the ⋯ song menu. Offline no row swipes. -->
-		<div class="flat">
-			{#each list as song, i (song.id)}
-				{@const c = card(song)}
-				<!-- #4599: a song that failed to make while shown has no Add, so it turns into the card that says so. -->
-				{#if song.state === 'cant'}
-					{@render cards([song])}
-				{:else}
-					<SongRow
-						song={song}
-						sub={subOf(song)}
-						words={wordsOf(song)}
-						status={banned.has(song.id) ? 'banned' : c.added || c.mine ? 'inline' : 'ready'}
-						offline={!online()}
-						peek={i === 0}
-						onopen={() => open(song.id)}
-						onadd={() => addRow(song)}
-						onmore={(opener) => (menu = { song, opener })}
-						menuOpen={menu?.song.id === song.id}
-					/>
-				{/if}
+	<!-- ENC-NGSR-002 (NG-059, NG-060): flat rows, swipe to add, the ⋯ song menu; the canvas's too (r6 spot-search). Offline
+	  no row swipes. -->
+	<div class="flat">
+		{#each list as song, i (song.id)}
+			{@const c = card(song)}
+			<!-- #4599: a song that failed to make while shown has no Add, so it turns into the card that says so. -->
+			{#if song.state === 'cant'}
+				{@render cards([song])}
+			{:else}
+				<SongRow
+					song={song}
+					sub={subOf(song)}
+					words={wordsOf(song)}
+					status={banned.has(song.id) ? 'banned' : c.added || c.mine ? 'inline' : 'ready'}
+					offline={!online()}
+					peek={i === 0}
+					onopen={() => open(song.id)}
+					onadd={() => addRow(song)}
+					onmore={(opener) => (menu = { song, opener })}
+					menuOpen={menu?.song.id === song.id}
+				/>
+			{/if}
+		{/each}
+	</div>
+{/snippet}
+
+{#snippet lead()}
+	<!-- The canvas's one chip row (r6 spot-search): Songs · Artists, then the crates as scopes, fading at the edge. -->
+	<div class="scopes scroll fade" data-region="search-crates">
+		<ul class="chips">
+			{#each MODES as m (m.key)}
+				<li>
+					<button
+						type="button"
+						class="chip"
+						class:on={by === m.key}
+						aria-pressed={by === m.key}
+						onclick={() => {
+							by = m.key;
+							field()?.focus();
+						}}>{m.label}</button
+					>
+				</li>
 			{/each}
-		</div>
-	{/if}
+			{#each crates as c (c.id)}
+				<li>
+					<button type="button" class="chip" onclick={() => setScope({ kind: 'crate', id: c.id })}>{c.name}</button>
+				</li>
+			{/each}
+		</ul>
+	</div>
+{/snippet}
+
+{#snippet artistList()}
+	<section class="results" data-region="search-artists">
+		<h2 class="grp">{w.artists}</h2>
+		<ul class="artists">
+			{#each artists as a (a.name)}
+				<li>
+					<button type="button" class="artist" onclick={() => byArtist(a.name)}
+						><b>{a.name}</b><small>{s.scope.songs(a.count)}</small></button
+					>
+				</li>
+			{/each}
+		</ul>
+	</section>
 {/snippet}
 
 {#snippet cards(list: SongView[])}
@@ -905,8 +964,50 @@
 		margin: 0;
 		font-size: var(--enc-font-size-phone-title);
 	}
-	/* The canvas's chip heads (r6 `.sh`): small caps over the chips. */
-	.canvas .suggest .grp,
+	/* The canvas's chip row (r6 `.chips.scroll.fade`): it ends in the column, so it fades out there, and only the
+	   mask's alpha counts, so any opaque colour does. */
+	.canvas .scopes.scroll {
+		margin-inline-end: 0;
+	}
+	.fade {
+		mask-image: linear-gradient(to left, transparent, var(--enc-color-text-primary) calc(3 * var(--enc-space-base)));
+	}
+	/* The canvas pads nothing, so its flat rows sit in the column as they are. */
+	.canvas .flat {
+		margin-inline: 0;
+	}
+	/* Songs · Artists: the artists in the results, each a tap that searches them. */
+	.artists {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--enc-size-phone) * 0.6)), 1fr));
+		gap: var(--enc-space-2xs) var(--enc-space-md);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.artist {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--enc-space-sm);
+		width: 100%;
+		min-height: var(--enc-size-tap);
+		padding: 0 var(--enc-space-md);
+		border: 0;
+		border-block-end: var(--enc-border-line) solid var(--enc-color-border-subtle);
+		background: none;
+		color: var(--enc-color-text-primary);
+		font: inherit;
+		text-align: start;
+		cursor: pointer;
+	}
+	.artist small {
+		flex: none;
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	/* The canvas's chip and result heads (r6 `.sh`, `.lab`): small caps. */
+	.canvas .grp,
 	.nomatch .grp {
 		font-family: var(--enc-font-family-body);
 		font-weight: var(--enc-font-weight-regular);
