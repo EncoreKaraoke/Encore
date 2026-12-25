@@ -6,7 +6,7 @@ import { nameOf } from './screens';
 import { lookName } from './tv-sound';
 
 export interface RoomRow {
-	id: 'tv' | 'screens' | 'crates' | 'people' | 'who' | 'turns';
+	id: 'tv' | 'screens' | 'crates' | 'people' | 'who' | 'turns' | 'box';
 	label: string;
 	href: string;
 	value?: string;
@@ -77,6 +77,10 @@ export function roomRowsOf(
 	];
 	return o.host ? rows : rows.filter((r) => r.id !== 'who');
 }
+
+/** AT-SET-25: the quiet This box row at the foot, the Server admin's only (`me.isAdmin`, from its admin session). */
+export const boxRowsOf = (admin: boolean): RoomRow[] =>
+	admin ? [{ id: 'box', label: t.room.box.title, href: '/room/box', control: null }] : [];
 
 /** The link a guest's phone opens to join: this box's own address, as the TV's QR (`/join/{code}`). */
 export const joinLinkOf = (origin: string, code: string): string => `${origin}/join/${encodeURIComponent(code)}`;

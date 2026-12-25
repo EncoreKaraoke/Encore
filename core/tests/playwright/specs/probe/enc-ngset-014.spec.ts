@@ -118,6 +118,18 @@ test('AT-SET-33: a host has no This box row', async ({ world }) => {
 	await expect(list(maya).getByRole('link', { name: /^This box/ })).toHaveCount(0);
 });
 
+test('AT-SET-33: the admin picks This box from the foot of the list, and it opens on the right', async ({ world }) => {
+	const ada = await world.openPhone('Ada');
+	await world.becomeHost(ada);
+	await roomSettings(ada, WIDE);
+	const box = en.room.box.title;
+	await row(ada, box).click();
+	await expect(ada).toHaveURL(/\/room\/box$/);
+	await expect(right(ada, box).locator('[data-region="this-box"]')).toBeVisible();
+	await expect(row(ada, box)).toHaveAttribute('aria-current', 'page');
+	await expect(list(ada)).toBeVisible();
+});
+
 // The PR's frames: SPLIT_SHOTS=<dir> writes them; any other run skips this.
 test('frames: the list, and Turns open, at the three wide sizes', async ({ world }) => {
 	const dir = process.env.SPLIT_SHOTS;
