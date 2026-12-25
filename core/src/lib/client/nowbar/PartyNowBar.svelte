@@ -220,9 +220,13 @@
 			(party.now?.singer.singerId === party.me?.singerId || party.me?.capabilities?.playback !== 'locked')
 	);
 
-	// NG-037's inputs. Your song in its intro counts down to its own start (D-37's `introUntil`). Your turn is never
-	// starting while another song still plays: the server starts it once that song ends, so `upAfter` stays unset.
-	// shortcut: no "You're up after this" until the server tells a turn's start before the song before it ends.
+	// NG-037's inputs. Your song in its intro counts down to its own start (D-37's `introUntil`). Your turn starting
+	// once the song playing ends is the server's `me.upAfter` (#6237): that song's time left.
+	const upAfterSec = $derived.by(() => {
+		const n = party.now;
+		if (!n || party.me?.upAfter?.afterTurnId !== n.turnId) return undefined;
+		return Math.max(0, Math.ceil(n.durationSec - playheadSec(n, nowMs)));
+	});
 	const mySong = $derived(mySongOf(me.place, party.lineOrder, party.turns, (id) => party.songView(id)?.title));
 	const yours = $derived(
 		!!party.now &&
@@ -270,6 +274,7 @@
 					mySong,
 					justSang,
 					...(startsInSec !== undefined ? { startsInSec } : {}),
+					...(upAfterSec !== undefined ? { upAfter: upAfterSec } : {}),
 					...(canPause ? { onpause: togglePause } : {}),
 					covered: !!page.state.singing,
 					party: partyName,

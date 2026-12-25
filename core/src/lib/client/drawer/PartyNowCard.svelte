@@ -41,8 +41,13 @@
 
 	/** ENC-NGNOW-001: on Now, the card is the page's unboxed block with Key and Guide (ENC-NGNOW-002). `ask`: Now in
 	 *  place on the canvas (ENC-NGW-003), where Restart asks under the transport first and `status` is your line under
-	 *  the byline. */
-	let { page: onNow = false, ask = false, status }: { page?: boolean; ask?: boolean; status?: string } = $props();
+	 *  the byline. `slim`: on Now, the song's one row over your turn's card (ENC-NGNOW-004). */
+	let {
+		page: onNow = false,
+		ask = false,
+		slim = false,
+		status
+	}: { page?: boolean; ask?: boolean; slim?: boolean; status?: string } = $props();
 
 	// One clock tick a second while visible, for the progress and the room's reaction window, on core's clock (#3586).
 	let nowMs = $state(party.serverNow());
@@ -324,6 +329,7 @@
 		onexpand={expand}
 		strip={strip}
 		page={onNow}
+		slim={slim}
 		sound={onNow ? sound : undefined}
 		recentCheers={party.me?.recentCheers}
 		oncheer={onNow ? sendCheer : undefined}
