@@ -33,10 +33,12 @@ for (const [w, h] of [
 
 		await page.locator(SOUND).getByRole('button', { name: 'More guide levels' }).click();
 		await expect(page.locator(SOUND).getByRole('slider', { name: 'Guide level' })).toBeVisible();
+		// The line's sticky Everyone and Mine: with the guide open, the pressed one's edge differs by some 20 pixels run
+		// to run (about 1 in 3). The shot is the guide's; the waiting shot has them whole.
 		await expect(page).toHaveScreenshot(`now-guide-open-${w}.png`, {
 			animations: 'disabled',
 			fullPage: true,
-			...count
+			mask: [...count.mask, page.locator('[data-region="line"] .seg')]
 		});
 
 		await open(page, w, h, 'theo&state=lock-all');
