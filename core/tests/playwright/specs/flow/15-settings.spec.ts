@@ -100,7 +100,7 @@ for (const size of SIZES)
 			await expect(sheet).toHaveCount(0);
 		}
 
-		test('flow 15: the map → You and its doors: Name and colour, Account, Your nights, Phone settings, Help and about', async ({
+		test('flow 15: the map → You and its doors: Name and colour, Account, Your nights, and Profile’s Help and about', async ({
 			world
 		}) => {
 			test.setTimeout(120_000);
@@ -113,15 +113,15 @@ for (const size of SIZES)
 					: page.locator('[data-region="nowbar"]').getByRole('link', { name: en.nav.you, exact: true }).first();
 			await you.click();
 			await expectScreen(page, 'G-29');
-			for (const [name, path, id] of [
-				['Name and colour', '/you/name', 'G-30'],
-				['Account', '/you/account', 'G-31'],
-				['Your nights', '/you/nights', 'G-33'],
-				['Phone settings', '/you/phone', 'G-35'],
-				['Help and about', '/you/help', 'G-36']
+			// ENC-NGSET-011: Phone settings' switches are Profile's own rows now, and Help and about is Profile's door.
+			for (const [from, name, path, id] of [
+				['/you', 'Name and colour', '/you/name', 'G-30'],
+				['/you', 'Account', '/you/account', 'G-31'],
+				['/you', 'Your nights', '/you/nights', 'G-33'],
+				['/profile', 'Help and about', '/you/help', 'G-36']
 			] as const)
-				await test.step(`You → ${name}`, async () => {
-					await page.goto('/you');
+				await test.step(`${from} → ${name}`, async () => {
+					await page.goto(from);
 					await door(page, name).click();
 					await expect(page).toHaveURL(new RegExp(`${path}$`));
 					await expectScreen(page, id);

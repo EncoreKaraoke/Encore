@@ -114,7 +114,6 @@ export const you = {
 	home: {
 		at: (party: string) => `At ${party}`,
 		groupAbout: 'About you',
-		groupPhone: 'This phone',
 		groupLeave: 'Leave',
 		accountKept: 'Kept',
 		accountLogin: 'Login set',
@@ -122,16 +121,12 @@ export const you = {
 		delhist: 'Delete your history',
 		noHistory: 'Nothing to delete yet'
 	},
-	// G-35 Phone settings: this phone's own, never sent to the box.
+	// ENC-NGSET-011: Profile's switches, this phone's own and never sent to the box.
 	phone: {
-		title: 'Phone settings',
 		buzzLabel: "Buzz when I'm next",
 		buzzCant: "Can't buzz here: the screen lights up",
-		groupSeeing: 'Seeing',
 		rmLabel: 'Reduce motion',
-		bigLyrLabel: 'Bigger lyrics',
-		// Its one line is party.js `lyrics[0]`, `room.tvPreview.lines[0]`.
-		preview: 'Preview'
+		bigLyrLabel: 'Bigger lyrics'
 	},
 	// G-36 Help and about. Guest text never names the app (R8); the box is "the box" (AR-38). Rich lines are
 	// [bold lead, rest] or [before, code, after].
@@ -174,6 +169,7 @@ export const you = {
 	},
 	name: {
 		title: 'Name and colour',
+		edit: 'Edit name and colour',
 		takenTitle: (name: string) => `${name}'s taken`,
 		takenBody: (name: string) => `Someone called ${name} is here tonight. Try another, like ${name} B.`,
 		slotTaken: (name: string) => `${name} too`,
