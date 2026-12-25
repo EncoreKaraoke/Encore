@@ -34,29 +34,30 @@ def _said(text: str, start: float, p: float = 0.9) -> list[tuple[str, float, flo
 
 
 def test_a_line_said_once_at_good_probability_is_grounded() -> None:
-    sheet = ["Tom's diner on the corner", "I am sitting in the morning"]
-    words = _said("I am sitting in the morning", 12.0) + _said("tom's diner on the corner", 30.0)
+    sheet = ["Rook's kettle on the stove", "We are counting seven lanterns"]
+    words = _said("we are counting seven lanterns", 12.0) + _said("rook's kettle on the stove", 30.0)
     assert al.grounded(sheet, words) == {0: 30.0, 1: 12.0}
 
 
 def test_a_line_whose_first_words_repeat_in_the_sheet_is_dropped() -> None:
-    sheet = ["Hello from the other side", "Hello from the outside", "Rolling in the deep"]
-    words = _said("hello from the other side", 5.0) + _said("rolling in the deep", 20.0)
+    sheet = ["Copper kettle on the stove", "Copper kettle on the shelf", "Marble stairs going down"]
+    words = _said("copper kettle on the stove", 5.0) + _said("marble stairs going down", 20.0)
     assert al.grounded(sheet, words) == {2: 20.0}
 
 
 def test_a_phrase_heard_twice_is_dropped() -> None:
-    sheet = ["Never gonna give you up", "Rolling in the deep"]
-    words = _said("never gonna give", 5.0) + _said("never gonna give", 40.0) + _said("rolling in the", 60.0)
+    sheet = ["Seven lanterns over the bay", "Marble stairs going down"]
+    words = _said("seven lanterns over", 5.0) + _said("seven lanterns over", 40.0)
+    words += _said("marble stairs going", 60.0)
     assert al.grounded(sheet, words) == {1: 60.0}
 
 
 def test_a_word_heard_below_the_probability_floor_drops_its_line() -> None:
-    sheet = ["Never gonna give you up", "Rolling in the deep"]
-    words = _said("never gonna", 5.0) + [("give", 5.6, al.PROB - 0.01)] + _said("rolling in the", 60.0)
+    sheet = ["Seven lanterns over the bay", "Marble stairs go down"]
+    words = _said("seven lanterns", 5.0) + [("over", 5.6, al.PROB - 0.01)] + _said("marble stairs go", 60.0)
     assert al.grounded(sheet, words) == {1: 60.0}
 
 
 def test_a_cjk_character_is_a_word() -> None:
-    assert al.tokens("即使別人 原諒") == ["即", "使", "別", "人", "原", "諒"]
-    assert al.grounded(["即使別人原諒"], [("即使別", 45.3, 0.8)]) == {0: 45.3}
+    assert al.tokens("天地玄黃 宇宙") == ["天", "地", "玄", "黃", "宇", "宙"]
+    assert al.grounded(["天地玄黃宇宙"], [("天地玄", 45.3, 0.8)]) == {0: 45.3}
