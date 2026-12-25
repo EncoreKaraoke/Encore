@@ -6,9 +6,9 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
-	import { party } from '$lib/party/store.svelte';
-	import { closeNowInPlace, openReport } from '$lib/client/shell/history.svelte';
+	import { closeNowInPlace } from '$lib/client/shell/history.svelte';
 	import PartyNowCard from '$lib/client/drawer/PartyNowCard.svelte';
+	import NowReport from '$lib/client/now/NowReport.svelte';
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import { bandStatus } from './band-status.svelte';
 
@@ -51,12 +51,7 @@
 		<Back aria-hidden="true" />
 	</button>
 	<div data-region="song-card"><PartyNowCard page ask status={bandStatus.line} /></div>
-	{#if party.now}
-		{@const song = party.now.songId}
-		<button type="button" class="report" onclick={() => openReport(song, 'now')}>
-			<span>{t.song.page.report}</span><Back aria-hidden="true" />
-		</button>
-	{/if}
+	<NowReport />
 </section>
 
 <style>
@@ -109,25 +104,5 @@
 	/* The song block's head leaves ⌄ its corner. */
 	[data-region='song-card'] :global(.head) {
 		padding-right: calc(var(--enc-size-tap) + var(--enc-space-sm));
-	}
-	.report {
-		appearance: none;
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		min-height: var(--enc-size-tap);
-		padding: 0 var(--enc-space-base);
-		border: 0;
-		background: none;
-		color: var(--enc-color-text-primary);
-		font: inherit;
-		font-weight: var(--enc-font-weight-semibold);
-		cursor: pointer;
-	}
-	.report :global(svg) {
-		width: var(--enc-size-icon-sm);
-		height: var(--enc-size-icon-sm);
-		transform: rotate(180deg);
-		color: var(--enc-color-text-secondary);
 	}
 </style>

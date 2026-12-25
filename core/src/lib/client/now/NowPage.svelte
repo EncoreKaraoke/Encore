@@ -21,6 +21,7 @@
 	import { playheadSec } from '$lib/playhead';
 	import { nowTurnCard, nowTurnOf, upAfterLeft } from './now-turn';
 	import NowTurn from './NowTurn.svelte';
+	import NowReport from './NowReport.svelte';
 	import { justSangOf } from '$lib/client/nowbar/PartyNowBar.svelte';
 
 	// ENC-NGNOW-004 (#5906): your turn's state, as the band and /turn find it, and the server's up-after (#6237).
@@ -77,6 +78,7 @@
 	<h1 class="vh" tabindex="-1">{t.drawer.nowPlayingVh}</h1>
 	<div class="lead" data-region="song-card">
 		{#if nowTurnCard(shape)}<NowTurn shape={shape} screen={screen} />{:else}<PartyNowCard page />{/if}
+		{#if shape === 'singing'}<NowReport />{/if}
 	</div>
 	<div data-part="line"><PartyLine /></div>
 	<!-- The drawer's shallow `/now`, restored over this page on a reload, brings its own Room row and sheet; one sheet. -->
