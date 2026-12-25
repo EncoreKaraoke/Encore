@@ -1009,7 +1009,13 @@ for (const [k, vps, why] of [
 	['G-12 default (3 lists: Road trip 6, Shower songs 4, Maybe one day 3; data.js:30-33)', ['p390'], NEW_ROW],
 	['G-12 late (late-night phase colours)', ['p390'], NEW_ROW],
 	['G-13 late, packed', ['p390'], NG_LIST],
-	['G-17 default', ['p390', 'p320', 'w1440'], NG_ALERT]
+	['G-17 default', ['p390', 'p320', 'w1440'], NG_ALERT],
+	// ENC-NGYOU-003: Your nights' rows are next-gen flat rows with hairlines (`.rows.flat`); the prototype's are cards.
+	[
+		'G-33 Default (3 nights, switch on)',
+		['p390'],
+		'#6225 (intended diff): flat night rows with hairlines between; the prototype draws a card per night'
+	]
 ] as const)
 	for (const vp of vps) (PHONE_KNOWN[k] ??= {})[vp] = why;
 

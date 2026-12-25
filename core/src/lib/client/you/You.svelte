@@ -36,6 +36,7 @@
 	import Heart from '$lib/components/enc/icons/Heart.svelte';
 	import Home from '$lib/components/enc/icons/Home.svelte';
 	import Info from '$lib/components/enc/icons/Info.svelte';
+	import Mic from '$lib/components/enc/icons/Mic.svelte';
 	import Moon from '$lib/components/enc/icons/Moon.svelte';
 	import Settings from '$lib/components/enc/icons/Settings.svelte';
 	import Star from '$lib/components/enc/icons/Star.svelte';
@@ -195,6 +196,7 @@
 				icon={Star}
 				control={{ kind: 'navigate', href: '/you/account', value: accountValue }}
 			/>
+			<SettingsRow label={t.search.sungBefore} icon={Mic} control={{ kind: 'navigate', href: '/you/sung' }} />
 			<SettingsRow
 				label={t.you.nights.title}
 				icon={Moon}
