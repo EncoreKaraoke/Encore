@@ -32,20 +32,17 @@ import { resolve } from '$app/paths';
 import type { RoomNotice } from '$lib/contract/socket';
 import type { PersonRef } from '$lib/contract/roles';
 import { page } from '$app/state';
-import { openSheet } from './history.svelte';
 import { layout } from '$lib/client/layout.svelte';
 import { noteBuild, opsSettled } from './build-reload';
 import { ops, setOps } from './ops-queue';
 import { returnRedial } from './redial-on-return';
-import { HAND_OVER_SHEET, inviteAnswerToast } from '$lib/client/host/invite-answer';
+import { inviteAnswerToast } from '$lib/client/host/invite-answer';
 import { askedToast, hostToast, openToast } from '$lib/client/host/lock-toasts';
 import { controlOfOp } from '$lib/client/host/lock';
 import { openLocked } from '$lib/client/host/locked.svelte';
 import { declinedToast } from '$lib/client/duet/duet-toasts.svelte';
 import { phasePromptEvent } from '$lib/client/room/phase-prompt.svelte';
 import { tapOfflineSoon } from '$lib/components/enc/disclosure/tap-offline';
-
-const HOST_CONTROLS = '/room/host';
 
 /** The coalescer's window (01 §4.4). */
 export const COALESCE_MS = 250;
@@ -138,7 +135,7 @@ export function connectParty(holdOffline = false, keepClock = false): PartyClien
 		},
 		onNotice: (n, mine) =>
 			openToast(n, party.me?.singerId, nameOf) ||
-			hostToast(n, party.me?.singerId, nameOf, page.url.pathname === resolve('/room/host')) ||
+			hostToast(n, party.me?.singerId, nameOf) ||
 			declinedToast(n, mine) ||
 			ownerToast(n, mine)
 	});
@@ -211,10 +208,10 @@ function ownerToast(n: RoomNotice, mine: ReadonlyMap<string, string>): void {
 
 const nameOf = (id: string) => party.people.get(id)?.firstName ?? t.state.someone;
 
-/** C-23 §6: the declined toast's Ask someone else opens Hand over host on Host controls, as a shallow entry. */
+/** C-23 §6: the declined toast's Ask someone else opens People, where each person's page has Make host (ENC-NGSET-008:
+ *  Hand over host's sheet is gone). */
 async function askSomeoneElse(): Promise<void> {
-	if (page.url.pathname !== HOST_CONTROLS) await goto(resolve(HOST_CONTROLS));
-	openSheet('', HAND_OVER_SHEET);
+	if (page.url.pathname !== resolve('/room/people')) await goto(resolve('/room/people'));
 }
 
 /** G-24 §1.1: your turn starts (D-37, sent only to its singer and joined partner). The phone buzzes and opens `/turn`

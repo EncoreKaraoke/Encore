@@ -1,6 +1,6 @@
-// C-23 Host controls: the ten switches in their order, what a switch sends, and the page's writes (D-02, D-40) as
-// outcomes the page acts on. The switches are optimistic (C-SET-01); hand over and stop are not. Nothing is queued
-// offline. See docs/FRONTEND.md#c-23-host-controls.
+// C-23 Who can do what (ENC-NGSET-008): the ten room controls, the seven Anyone / Host rows over them (WHO_ROWS), what
+// a row sends, and the host's writes (D-02, D-40) as outcomes the pages act on. The rows are optimistic (C-SET-01);
+// hand over (C-11's Make host) and stop are not. Nothing is queued offline. See docs/FRONTEND.md#c-23-host-controls.
 import { api, type ApiResult } from '$lib/party/api';
 import {
 	GRANTABLE_CONTROLS,

@@ -99,11 +99,7 @@ export const toast = {
 		toldNoOpen: (name: string) => `Told ${name}: no thanks.`,
 		inviteExpired: (name: string) => `${name}'s host invite expired.`,
 		// C-23
-		allOn: 'Everything is locked',
-		allOff: 'Lock everything is off',
 		inviteSent: (name: string) => `Invite sent to ${name}`,
-		inviteCancelled: (name: string) => `Invite to ${name} cancelled.`,
-		accepted: (name: string) => `${name} accepted and is the host now`,
 		declined: (name: string) => `${name} said no thanks`,
 		stopped: "You're not the host any more"
 	},

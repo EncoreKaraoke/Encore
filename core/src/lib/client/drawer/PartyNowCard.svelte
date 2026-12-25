@@ -186,7 +186,7 @@
 		});
 	}
 	// AR-08: End song's confirm loads on the tap that opens it; an event sheet, no history entry (AR-34). A locked
-	// control opens C-24's one sheet (PartyLocked).
+	// control's tap toasts who locked it (`openLocked`, AT-SET-23).
 	const endSheet = lazySheet('end-song', () => import('$lib/components/enc/sheet/Confirm.svelte'));
 
 	let endOpen = $state(false);

@@ -1,9 +1,9 @@
 // C-24 Locked by the host on a real build, previewed (DL-BLD-58), in a real room: Zed's song on stage, Ana waiting,
-// Sam a guest, Alex the host. A locked control keeps its place and opens the one locked sheet (no history entry; Esc
-// gives focus back); Ask Alex reaches the host's phone; offline beats locked; the line's locked heading opens the
-// sheet too; quality(page) on a locked page and with the sheet open (AT-02); every room control locked is refused and
-// shows its lock (AT-11). AT-05 is flow-10-host-run's real room; AT-04 is the parity pairs; the refused-op race (AT-08)
-// is the ops queue's unit test.
+// Sam a guest, Alex the host. ENC-NGSET-008 (AT-SET-23): a locked control keeps its place, and a tap toasts "Alex
+// locked this" with Ask Alex and opens nothing (no dialog, no history entry); Ask Alex reaches the host's phone;
+// offline beats locked; the line's locked heading toasts too; quality(page) on a locked page (AT-02); every room
+// control locked is refused and shows its lock (AT-11). AT-05 is flow-10-host-run's real room; the refused-op race
+// (AT-08) is the ops queue's unit test.
 import type { APIResponse, Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { withTurn } from '../../world/turns';
@@ -23,7 +23,7 @@ async function lock(alex: Page, locks: string[]): Promise<void> {
 }
 
 test.describe('previewed', () => {
-	test('C-24-AT-01, AT-03, AT-07, AT-09, AT-10: locked Skip opens the sheet; Ask Alex; offline beats locked', async ({
+	test('C-24-AT-01, AT-07, AT-10, AT-SET-23: locked Skip toasts "Alex locked this"; Ask Alex; offline beats locked', async ({
 		world
 	}) => {
 		test.setTimeout(150_000);
@@ -48,36 +48,21 @@ test.describe('previewed', () => {
 		const shots = process.env.C24_SHOTS;
 		if (shots) await sam.screenshot({ path: `${shots}/skip-locked-320.png` });
 
-		// AT-03, AT-09: the sheet is an event sheet (no entry); focus lands on its title and Esc hands it back.
+		// AT-SET-23: a tap (here Enter) toasts and opens nothing: no dialog, no history entry, and focus stays on Skip.
 		const length = await sam.evaluate(() => history.length);
+		const url = sam.url();
 		await skip.focus();
 		await sam.keyboard.press('Enter');
-		const sheet = sam.getByRole('dialog', { name: 'Skip is locked' });
-		await expect(sheet).toBeVisible();
-		await expect(sheet).toHaveAttribute('aria-description', 'Locked by Alex');
-		await expect(sheet.getByRole('heading', { name: 'Skip is locked' })).toBeFocused();
-		expect(await sam.evaluate(() => history.length)).toBe(length);
-		if (shots) {
-			await sam.waitForTimeout(400);
-			await sam.screenshot({ path: `${shots}/sheet-320.png` });
-		}
-		await sam.keyboard.press('Escape');
-		await expect(sheet).toBeHidden();
+		const toast = sam.locator(TOAST).filter({ hasText: en.host.locked.toast('Alex') });
+		await expect(toast).toBeVisible();
+		await expect(sam.getByRole('dialog')).toHaveCount(0);
 		await expect(skip).toBeFocused();
-		// AT-03: Back with the sheet open closes it and stays on the page.
-		const url = sam.url();
-		await skip.click();
-		await expect(sheet).toBeVisible();
-		await sam.evaluate(() => history.back());
-		await expect(sheet).toBeHidden();
 		await expect(sam).toHaveURL(url);
-		await expect(skip).toBeVisible();
 		expect(await sam.evaluate(() => history.length)).toBe(length);
+		if (shots) await sam.screenshot({ path: `${shots}/toast-320.png` });
 
-		// AT-07: Ask Alex, from the sheet, says so on both phones.
-		await skip.click();
-		await sheet.getByRole('button', { name: 'Ask Alex' }).click();
-		await expect(sheet).toBeHidden();
+		// AT-07: Ask Alex, the toast's action, says so on both phones.
+		await toast.getByRole('button', { name: 'Ask Alex' }).click();
 		await expect(sam.locator(TOAST)).toContainText('Asked Alex. Their phone shows: Sam asked about skip.');
 		await expect(alex.locator(TOAST)).toContainText('Sam asked about skip.');
 
@@ -91,7 +76,7 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
-	test('C-24: the line locked: its heading tag opens "The line is locked", and the sheet turns open when it lifts', async ({
+	test('C-24, AT-SET-23: the line locked: its heading tag toasts "Alex locked this", and the tag goes when it lifts', async ({
 		world
 	}) => {
 		test.setTimeout(150_000);
@@ -104,22 +89,17 @@ test.describe('previewed', () => {
 		const tag = bo.getByRole('button', { name: en.line.lockedAria('Alex') });
 		await expect(tag).toBeVisible({ timeout: 10_000 });
 		await tag.click();
-		const sheet = bo.getByRole('dialog', { name: 'The line is locked' });
-		await expect(sheet).toBeVisible();
+		await expect(bo.locator(TOAST)).toContainText(en.host.locked.toast('Alex'));
+		await expect(bo.getByRole('dialog', { name: /locked/ })).toHaveCount(0);
 		const shots = process.env.C24_SHOTS;
-		if (shots) {
-			await bo.waitForTimeout(400);
-			await bo.screenshot({ path: `${shots}/line-locked-390.png` });
-		}
-		// The host unlocks while it shows: the sheet says so, with OK only.
+		if (shots) await bo.screenshot({ path: `${shots}/line-locked-390.png` });
+		// The host unlocks: the tag goes.
 		expect((await alex.request.put('/api/room/host/locks', { data: { locks: [], all: false } })).ok()).toBe(true);
-		await expect(bo.getByRole('dialog', { name: 'The line is open' })).toBeVisible({ timeout: 10_000 });
-		if (shots) await bo.screenshot({ path: `${shots}/line-open-390.png` });
-		await expect(bo.locator('[data-region="locked"]').getByRole('button', { name: 'Ask Alex' })).toHaveCount(0);
+		await expect(tag).toHaveCount(0, { timeout: 10_000 });
 		await worker.stop();
 	});
 
-	test('#4988 S-06 §5: the night locked under an open End the night confirm closes it and opens C-24; the unlock leaves it shut', async ({
+	test('#4988 S-06 §5: the night locked under an open End the night confirm closes it and toasts; the unlock leaves it shut', async ({
 		world
 	}) => {
 		const alex = await world.openPhone('Alex');
@@ -134,9 +114,14 @@ test.describe('previewed', () => {
 		await expect(confirm).toBeVisible();
 		await lock(alex, ['night']);
 		await expect(confirm).toHaveCount(0, { timeout: 10_000 });
-		await expect(sam.getByRole('dialog', { name: 'End the night is locked' })).toBeVisible();
+		await expect(sam.locator(TOAST)).toContainText(en.host.locked.toast('Alex'));
+		await expect(sam.getByRole('dialog', { name: /locked/ })).toHaveCount(0);
 		expect((await alex.request.put('/api/room/host/locks', { data: { locks: [], all: false } })).ok()).toBe(true);
-		await expect(sam.getByRole('dialog', { name: 'End the night is open' })).toBeVisible({ timeout: 10_000 });
+		const night = sam
+			.locator('[data-room-sheet]')
+			.getByRole('button', { name: new RegExp(`^${en.host.control.night.label}`) });
+		await expect(night).toBeVisible();
+		await expect(night).not.toHaveAccessibleName(/locked/, { timeout: 10_000 });
 		await expect(confirm).toHaveCount(0);
 	});
 
