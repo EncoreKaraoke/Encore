@@ -1550,8 +1550,16 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   `pushTo`), not the drawer. ⌄ top-left goes back (home if Now was the first entry). It has no dock or bar. The song
   is `NowCard page`: no card around it, 5.5 rem art beside an `h2` title, a pink progress bar with the time left
   (elapsed only while paused), round icon transport, then Key and Guide (`NowSound`, ENC-NGNOW-002), and cheers.
-  Today's line and Room row follow until ENC-NGNOW-003 and -006. The handle and the pull-up still open the drawer
+  The whole line follows (ENC-NGNOW-003, below), then the Room row. The handle and the pull-up still open the drawer
   meanwhile; wide is unchanged. The Room sheet over Now has no drawer under it (`onNowPage`), so its ‹ is Close.
+- **The line on Now** (ENC-NGNOW-003 #5905): `PartyLine now`, the same flat rows as the canvas's Line pane. The head
+  is "Line" in caps over a full-width "Everyone · n / Mine · n". The song on stage sits under "Now singing" with the
+  pink edge. Under fair and least-recently-sung order the rows are grouped under "This round" and "Round k" headings
+  (`nowLabelsOf`, from `roundMarkersOf`). Past round 5 one "Later" heading takes the rest. Your own rows are filled
+  (`--enc-color-surface-mine`), tagged You, and say how far off they are ("next", "in 7 songs", "in ~9 songs" once a
+  round marker is passed, `awayOf`). Mine's rows read "This round · in 7 songs". With the line locked, the grips on
+  your own rows still work, but only among your own places: a drop sends `line.move-mine` (`moveOwn`), never
+  `line.move`. Every ⋯ menu and Add another song are unchanged.
 - **Key and Guide on Now** (#5904, #5674): open to anyone the room's `sound` capability lets, the singer included.
   On someone else's song a change toasts who it was for ("Key +1 for Maya") with Undo, which puts back the level
   from before the run of changes (`extendRun`). Locked, the row names the host's controls and opens Locked. ⋯ opens
