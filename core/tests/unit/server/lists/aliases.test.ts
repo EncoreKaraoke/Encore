@@ -101,6 +101,14 @@ test('full-width and lenticular brackets name takes too', () => {
 	expect(hitMatches(hit('周杰倫', '七里香（Live）', 300), track('周杰倫', '七里香', 299))).toBe(false);
 });
 
+test('a mark stays with its letter: Thai and Indic vowel signs are no space, and only Latin letters fold', () => {
+	expect(songKey('สวัสดี')).toBe('สวัสดี');
+	expect(songKey('नमस्ते दुनिया')).toBe('नमस्ते दुनिया');
+	expect(songKey('Мой')).not.toBe(songKey('Мои'));
+	expect(songKey('Café Tacvba')).toBe('cafe tacvba');
+	expect(takesOf('七里香「Live」')).toBe('live');
+});
+
 test('still refused: another artist, another take, another length, another script with no shared spelling', () => {
 	const cases: [ReturnType<typeof track>, SearchResult][] = [
 		// Another artist, even billed beside the first-billed one elsewhere.

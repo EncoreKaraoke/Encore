@@ -60,9 +60,9 @@ const LANG: Record<string, string> = Object.fromEntries(
 
 /** The takes a title names, as one comparable string: "" for the original. */
 export function takesOf(title: string): string {
-	// NFKC turns full-width （） into (); 【】 has no half-width form.
+	// NFKC turns full-width （） into (); 【】 and 「」 have no half-width form.
 	const s = title.normalize('NFKC');
-	const tags = [...s.matchAll(/[([【]([^)\]】]*)[)\]】]/g)].map((m) => m[1]!).concat(s.split(/\s+-\s+/).slice(1));
+	const tags = [...s.matchAll(/[([【「]([^)\]】」]*)[)\]】」]/g)].map((m) => m[1]!).concat(s.split(/\s+-\s+/).slice(1));
 	const found = tags.flatMap((t) =>
 		[...t.matchAll(TAKE)].flatMap((m) => {
 			const lang = m[2] && LANG[m[2].toLowerCase()];
