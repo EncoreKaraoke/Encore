@@ -1,7 +1,7 @@
 // #6103: the matcher's names for one song across catalogues. Each positive is a miss from the lists 1-7 run on
 // #6103 (the track as the list has it, YouTube Music's top hit as it came back); each negative must still refuse.
 import { test, expect } from 'bun:test';
-import { billedArtists, romanizeHangul, titleKeys } from '$lib/server/lists/aliases';
+import { billedArtists, romanizeHangul, takesOf, titleKeys } from '$lib/server/lists/aliases';
 import { hitMatches } from '$lib/server/lists/matcher';
 import type { SearchResult } from '$lib/server/media/resolver';
 
@@ -44,6 +44,9 @@ test('a credit bills its artists first-billed first, each with its bracket alias
 	// "and" and "x" are inside band names.
 	expect(billedArtists('Florence and the Machine')).toHaveLength(1);
 	expect(billedArtists('Lil Nas X')).toHaveLength(1);
+	// An unspaced "/" or "&" is inside a name.
+	for (const band of ['AC/DC', 'Simon&Garfunkel']) expect(billedArtists(band), band).toHaveLength(1);
+	expect(billedArtists('Earth, Wind & Fire feat. The Emotions')).toHaveLength(4);
 });
 
 test('the misses from lists 1-7 now match', () => {
@@ -65,6 +68,14 @@ test('the misses from lists 1-7 now match', () => {
 	for (const [t, h] of cases) expect(hitMatches(h, t), `${t.artist} - ${t.title}`).toBe(true);
 });
 
+test('a take named on both sides is one take; a bracket that names no take is the title', () => {
+	expect(takesOf('Seven (Live at the Hall) - Remix')).toBe('live,remix');
+	expect(takesOf('Seven (feat. Latto)')).toBe('');
+	expect(takesOf('Live Forever')).toBe('');
+	expect(hitMatches(hit('Jung Kook', 'Seven (Live)', 185), track('Jung Kook', 'Seven (Live)', 184))).toBe(true);
+	expect(hitMatches(hit('Jung Kook', 'Seven (Vocal)', 185), track('Jung Kook', 'Seven', 184))).toBe(true);
+});
+
 test('still refused: another artist, another take, another length, another script with no shared spelling', () => {
 	const cases: [ReturnType<typeof track>, SearchResult][] = [
 		// Another artist, even billed beside the first-billed one elsewhere.
@@ -72,9 +83,17 @@ test('still refused: another artist, another take, another length, another scrip
 		[track('Lakhwinder Wadali', 'Charkha', 340), hit('Mukhtar Sahota', 'Charka', 341)],
 		[track('Rajat Nagpal', 'Hum Toh Deewane', 181), hit('Yasser Desai', 'Hum Toh Deewane', 182)],
 		[track('Chuck Berry', 'Run Rudolph Run', 162), hit('Speed Geek', 'Run Rudolph Run', 141)],
+		// A piece of a band's own name is another artist.
+		[track('AC/DC', 'Thunderstruck', 292), hit('AC', 'Thunderstruck', 292)],
+		[track('Earth, Wind & Fire', 'September', 215), hit('Fire', 'September', 215)],
+		[track('Wind', 'September', 215), hit('Earth, Wind & Fire', 'September', 215)],
 		// Another take or version of the title.
 		[track('Jay Wheeler', 'De Lejitos', 207), hit('Jay Wheeler & Omar Courtz', 'De Lejitos - Remix', 207)],
 		[track('ATEEZ', 'Wonderland', 201), hit('ATEEZ', 'Wonderland - Japanese Ver.', 201)],
+		// In brackets too, either side: the take is named, not dropped with the brackets.
+		[track('Jung Kook', 'Seven', 184), hit('Jung Kook', 'Seven (English Ver.)', 185)],
+		[track('Jung Kook', 'Seven (Live)', 184), hit('Jung Kook', 'Seven', 185)],
+		[track('Jung Kook', 'Seven (Remix)', 184), hit('Jung Kook', 'Seven (Live)', 185)],
 		// A release tail doesn't excuse another length.
 		[
 			track('Wizzard', 'I Wish It Could Be Christmas Everyday', 278),
