@@ -64,7 +64,9 @@ async function room(world: World) {
 /** Sam: the song's card, its sheet, then Sing together in its place. */
 async function singTogether(sam: Page, title: string): Promise<void> {
 	// The art's top-left: at 320 the rail's corner ＋ (a 44 px target, ENC-NGRM-001) covers the tile's middle.
-	await card(sam, title).locator('.open').click({ position: { x: 8, y: 8 } });
+	await card(sam, title)
+		.locator('.open')
+		.click({ position: { x: 8, y: 8 } });
 	await expect(sam.locator(SONG)).toBeVisible({ timeout: 10_000 });
 	await sam.locator(`${SONG} ${FOOT}`).getByRole('button', { name: 'Sing together' }).click();
 	await expect(sam.locator(WHO)).toBeVisible({ timeout: 10_000 });
