@@ -95,6 +95,65 @@ test.describe('previewed', () => {
 		}
 	});
 
+	// AT-W-28 (NEW-06): a fresh room has no ended night, so `GET /api/me/stats` answers through a route.
+	test('AT-W-28: the avatar opens Profile, whose hero reads "N sung · M nights", at 390 and on the canvas', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Sam');
+		const stats = { songs: 23, nights: 6, cheers: 214 };
+		await page.route('**/api/me/stats', (r) =>
+			r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, data: stats }) })
+		);
+		const line = page.locator(`${PROFILE} [data-region="profile-stats"]`);
+		for (const [width, height, name] of [
+			[390, 844, 'stats-p390'],
+			[1280, 800, 'stats-w1280']
+		] as const) {
+			await page.setViewportSize({ width, height });
+			await page.goto('/');
+			await page.getByRole('link', { name: en.nav.profile, exact: true }).first().click();
+			await expect(page).toHaveURL(/\/profile$/);
+			if (width === 1280) await expect(page.locator('[data-centre-page]')).toBeVisible();
+			await expect(line).toHaveText(p.stats(23, 6));
+			await expect(line).toHaveText('23 sung · 6 nights');
+			await shot(page, name);
+		}
+	});
+
+	test('AT-W-28: "–" before any count, the last count while a read fails, and no line at 0 and 0', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Sam');
+		const line = page.locator(`${PROFILE} [data-region="profile-stats"]`);
+		const ok = (songs: number, nights: number) =>
+			JSON.stringify({ ok: true, data: { songs, nights, cheers: 0 } });
+		const held: { answer?: () => void } = {};
+		await page.route('**/api/me/stats', async (r) => {
+			await new Promise<void>((go) => (held.answer = go));
+			await r.fulfill({ contentType: 'application/json', body: ok(1, 1) });
+		});
+		await page.goto('/profile');
+		await expect(line).toHaveText('– sung · – nights');
+		await expect.poll(() => !!held.answer).toBe(true);
+		held.answer?.();
+		await expect(line).toHaveText('1 sung · 1 night');
+		// A failed read keeps the last count, in-app (the cache is the page's, not the reload's).
+		await page.unroute('**/api/me/stats');
+		await page.route('**/api/me/stats', (r) =>
+			r.fulfill({ status: 500, contentType: 'application/json', body: '{"ok":false,"code":"internal"}' })
+		);
+		await rowLink(page, en.you.account.title).click();
+		await expect(page).toHaveURL(/\/you\/account$/);
+		await page.goBack();
+		await expect(line).toHaveText('1 sung · 1 night');
+		// Nothing sung yet (a first-time guest, Keep off): no line.
+		await page.unroute('**/api/me/stats');
+		await page.route('**/api/me/stats', (r) => r.fulfill({ contentType: 'application/json', body: ok(0, 0) }));
+		await page.reload();
+		await expect(page.locator(PROFILE).getByRole('link', { name: en.you.name.edit })).toBeVisible();
+		await expect(line).toHaveCount(0);
+	});
+
 	test('the switches add no history entry; Back from Account lands on its row', async ({ world }) => {
 		const page = await world.openPhone('Sam');
 		await page.goto('/');

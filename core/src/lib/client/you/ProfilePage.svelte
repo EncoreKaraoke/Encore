@@ -1,17 +1,21 @@
 <!-- ENC-NGSET-011 Profile (settings.md `profile`, AT-SET-26): pushed from the avatar. Your hero, which opens Name and
-  colour; this phone's three switches, kept in the device store and never sent to the box (AR-43); Account and Help
+  colour, with "N sung · M nights" (AT-W-28); this phone's three switches, kept in the device store and never sent to the box (AR-43); Account and Help
   and about; Home shelves on the canvas (AT-W-30); and Leave, asked in its row (NG-069). No host tools (AT-SET-13). -->
 <script module lang="ts">
+	import type { MeStats } from '$lib/party/phone-view';
 	// vite.config.ts `define`: package.json's version, and true in dev and fixture builds only.
 	declare const __APP_VERSION__: string | undefined;
 	declare const __ENCORE_FIXTURES__: boolean | undefined;
 
 	/** The row link that last opened a sub-page, so Back lands on it (§6). The page mounts again on return. */
 	let openedFrom: string | null = null;
+	/** AT-W-28: the last stats answered, per singer, so a return or a failed read shows them, not "–". */
+	let lastStats: { singer: string; stats: MeStats } | null = null;
 </script>
 
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
+	import { request } from '$lib/party/api';
 	import { page } from '$app/state';
 	import { afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -44,6 +48,25 @@
 		party.room?.name
 			? t.confirm.inRow.leave(party.room.name)
 			: { ...t.confirm.inRow.leave(''), row: t.confirm.leave.yes, ask: t.confirm.leave.title }
+	);
+
+	// AT-W-28 (NEW-06): songs sung and nights from GET /api/me/stats, as the canvas's Yours row. The last answer for
+	// this singer while a read is out or after one fails, else "–"; all 0 (a first-time guest, Keep off) shows no line.
+	let stats = $state<MeStats | null>(null);
+	$effect(() => {
+		const singer = party.me?.singerId;
+		if (!singer) return;
+		untrack(() => {
+			stats = lastStats?.singer === singer ? lastStats.stats : null;
+			void request<MeStats>('/api/me/stats').then((r) => {
+				if (!r.ok || party.me?.singerId !== singer) return;
+				lastStats = { singer, stats: r.data };
+				stats = r.data;
+			});
+		});
+	});
+	const statsLine = $derived(
+		stats && !stats.songs && !stats.nights ? null : t.you.phone.stats(stats?.songs ?? null, stats?.nights ?? null)
 	);
 
 	// The server renders it buzzing; the phone says whether it can once it is up. A fixture build's `?state=no-buzz`
@@ -79,15 +102,19 @@
 		<ScreenBanner />
 		{#if me}
 			<EncHero tint={me.slot}>
-				<a class="hero" href={resolve('/you/name')} aria-label={t.you.name.edit} data-region="profile-hero">
-					<Avatar
-						person={me}
-						size="var(--enc-size-avatar-hero)"
-						text="var(--enc-font-size-phone-display)"
-						aria-hidden="true"
-					/>
-					<span class="name">{me.name}</span>
-				</a>
+				<div class="ident">
+					<a class="hero" href={resolve('/you/name')} aria-label={t.you.name.edit} data-region="profile-hero">
+						<Avatar
+							person={me}
+							size="var(--enc-size-avatar-hero)"
+							text="var(--enc-font-size-phone-display)"
+							aria-hidden="true"
+						/>
+						<span class="name">{me.name}</span>
+					</a>
+					<!-- Outside the link, whose label (Edit your name) would hide it from a screen reader. -->
+					{#if statsLine}<p class="stats" data-region="profile-stats">{statsLine}</p>{/if}
+				</div>
 			</EncHero>
 		{/if}
 
@@ -142,11 +169,16 @@
 		min-width: 0;
 	}
 	/* settings.md `profile`: the avatar and the name centred on your colour's glow; the whole hero is one link. */
+	.ident {
+		display: grid;
+		justify-items: center;
+		gap: var(--enc-space-2xs);
+		padding-block: var(--enc-space-sm) var(--enc-space-base);
+	}
 	.hero {
 		display: grid;
 		justify-items: center;
 		gap: var(--enc-space-sm);
-		padding-block: var(--enc-space-sm) var(--enc-space-base);
 		color: var(--enc-color-text-primary);
 		text-decoration: none;
 	}
@@ -157,6 +189,12 @@
 		font-size: var(--enc-font-size-phone-display);
 		line-height: var(--enc-font-line-height-tight);
 		overflow-wrap: anywhere;
+	}
+	.stats {
+		margin: 0;
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+		font-variant-numeric: tabular-nums;
 	}
 	.contents {
 		display: contents;

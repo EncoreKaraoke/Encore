@@ -121,8 +121,10 @@ export const you = {
 		delhist: 'Delete your history',
 		noHistory: 'Nothing to delete yet'
 	},
-	// ENC-NGSET-011: Profile's switches, this phone's own and never sent to the box.
+	// ENC-NGSET-011: Profile's hero line (AT-W-28, "–" before a count is in) and its switches, this phone's own.
 	phone: {
+		stats: (sung: number | null, nights: number | null) =>
+			`${sung ?? '–'} sung · ${nights === null ? '– nights' : plural(nights, 'night', 'nights')}`,
 		buzzLabel: "Buzz when I'm next",
 		buzzCant: "Can't buzz here: the screen lights up",
 		rmLabel: 'Reduce motion',

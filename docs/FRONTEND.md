@@ -3016,7 +3016,10 @@ and `exits.ts`. It replaces Phone settings (G-35, `/you/phone`), whose route is 
 `REMOVED`, so its generated pair no longer runs.
 
 - **The page:** a pushed page titled Profile with Back to Home. The hero (avatar and name) is one link to Name and
-  colour, "Edit name and colour". Then flat groups: Buzz when I'm next, Bigger lyrics (its preview line opens in the
+  colour, "Edit name and colour". Under it, outside the link so a screen reader reads it, "N sung · M nights"
+  (AT-W-28, NEW-06) from `GET /api/me/stats`, the canvas Yours row's read: "–" for each until the first answer, then
+  the last answer for this singer (kept for the session, so a return or a failed read shows it); 0 and 0 (a
+  first-time guest, Keep off) shows no line. Then flat groups: Buzz when I'm next, Bigger lyrics (its preview line opens in the
   row, cyan, in the sign face × 1.35, `aria-hidden`), Reduce motion; Account ("Kept on this phone" or "Tonight"),
   Help and about (the version), and on the canvas Home shelves; then Leave the room as an in-row confirm (Stay and
   Leave, no sheet), disabled offline.
@@ -3028,7 +3031,7 @@ and `exits.ts`. It replaces Phone settings (G-35, `/you/phone`), whose route is 
 - **Back** from Account, Name and colour and Help returns to Profile when it opened them; Help's fallback is
   `/profile`.
 - shortcut: the You tab (G-29) keeps its About you and Leave groups, and Account keeps its sheets, until settings.md's
-  Account slice; no identity stats line yet (AT-W-28).
+  Account slice.
 
 ### Help and about (G-36)
 
