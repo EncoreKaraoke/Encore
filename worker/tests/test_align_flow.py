@@ -409,6 +409,34 @@ async def test_a_timed_sheet_or_a_stemless_job_takes_no_transcript_for_a_floor()
     assert stemless.timed[0].heard == ()
 
 
+class FailingTranscript(Fake):
+    """A transcriber that raises `error` on every call."""
+
+    def __init__(self, error: Exception, **kw: object) -> None:
+        super().__init__(**kw)  # type: ignore[arg-type]
+        self._error = error
+
+    async def transcribe(self, job: JobRef, audio: AudioRef, *, on_vocals: bool) -> TextRef | None:
+        self.calls.append(f"transcribe:{'vocals' if on_vocals else 'mix'}")
+        raise self._error
+
+
+async def test_a_floor_whose_transcript_fails_still_publishes_the_sheet_unfloored() -> None:
+    plain = TextRef(tier=Tier.CANDIDATE, label="plain", segments=({"text": "hello"},))
+    fake = FailingTranscript(ValueError("bad segment"), provider=plain, reports=[CLEAN])
+    outcome = await run_align(JOB, fake)
+    assert outcome.published is not None and outcome.published.label == "plain"
+    assert fake.timed[0].heard == ()
+    assert ("texts", "intro-floor", None) in fake.notes
+    assert any("ValueError: bad segment" in why for why in fake.whys)
+
+
+async def test_a_machinery_fault_in_the_floors_transcript_still_fails_the_job() -> None:
+    plain = TextRef(tier=Tier.CANDIDATE, label="plain", segments=({"text": "hello"},))
+    with pytest.raises(InfraFault):
+        await run_align(JOB, FailingTranscript(InfraFault("model would not load"), provider=plain))
+
+
 # ── the cross-kind comparison: a usable word document against the sheet's own timings ────────
 
 

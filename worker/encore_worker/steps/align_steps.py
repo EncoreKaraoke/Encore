@@ -843,7 +843,7 @@ class AlignStepsImpl(TextSources, LineSyncEngine, WindowedEngine, RepairSteps, I
         clamp = partial(_clamped, repaired=repaired_all, blind=blind_decode, frame_sec=emissions.frame_sec)
         if ladder.untimed:  # order as `decide` would read it, lost lines in: the same clamp, on trial
             ladder.keep_ordered(clamp(generated, ordered=ordered)[0])
-        generated = ladder.without_untimed(generated, repairs)
+        generated = self._unheard(req, ladder.without_untimed(generated, repairs), repairs, provenance)
         generated = _without_past_end(generated, claimed, req.audio.duration_sec, repairs)
         if repaired_all:
             generated, reverted, pulled_ends = clamp(generated, ordered=ordered)
