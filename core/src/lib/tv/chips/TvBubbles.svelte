@@ -45,10 +45,6 @@
 	.bubbles > :global(.b) {
 		box-shadow: 0 0 0 var(--enc-border-tv-tube-pressed) var(--enc-color-bg);
 	}
-	/* Who's here's fit hides the last ones (`fitBubbles`), which the disc's own display would otherwise override. */
-	.bubbles > :global(.b[hidden]) {
-		display: none;
-	}
 	/* 12 % of 40 px. */
 	.bubbles > :global(.b + .b) {
 		margin-inline-start: -0.3rem;

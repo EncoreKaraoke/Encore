@@ -3837,6 +3837,14 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   lyrics take the whole width. The old cheer lane (`CheerLayer`, `CheerChip`, `cheerQueue`) and the two D-48 extras
   that drew on it, `hype-meter` and `dense-cheers`, are gone (cheers.md §2), their catalogue keys too (#6057): a
   stored switch for one reads as an unknown key and is kept as written.
+- **Cheer tiers 2-4 (NEW-08, #6056):** `tv/reacts/tiers.ts` reads the room's volume off the once-a-second
+  aggregate (8 in 3 s, 25 in 5 s, tier 3 held 8 s; one step down after 3 s below; tier 4 up to 4 s, then 30 s off).
+  Tiers measure the room: one fan counts for at most one under a threshold, so a combo alone stays "Jo x12" at tier 1.
+  `TvReactsFx` draws the margin particles (`particles.ts`, capped 24/36/48) and the edge glow as solid bands outside
+  the safe frame, painted last. It has no box: each band and particle is fixed to the screen on its own, so tier 1
+  draws nothing and nothing overlaps the running wipe (T-04 §8; a full-screen box, or one per margin, is promoted). `TvTally` is the song's total under the lyrics from tier 3,
+  painted before them. The header slot stacks the top 3 kinds from tier 2. Reduced motion: no particles, a still
+  glow, the counts. While the tiers are hidden (header cheers off, T-14) `RoomReacts` does no work and runs no timer.
 - **`glow-flicker` (D-48, ENC-TVX-102, #3073):** with the extra on (and motion allowed), the top band's lit ring (the
   singer's `TvChip`, in `[data-band-chip]`) flickers once as the band mounts, the extra's 1.2 s opacity steps
   (`tv/glow-flicker.ts`). T-04 is at its 4 layers, so it takes the flourish slot (TVS-28c) and waits while another

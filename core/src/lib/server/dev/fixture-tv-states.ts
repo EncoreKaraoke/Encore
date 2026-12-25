@@ -303,7 +303,7 @@ function crowdDuet(s: FixtureSnapshot): void {
  *  instead (`sung` absent), the one just cut short. `T-02/open` asks anyone to sing the next waiting turn with them;
  *  `T-02/held` holds the hero's song and the Then card's first row, so both On hold tags show (DL-BLD-173).
  *  `T-02/join` is the room as it is: the prototype's newcomer is the newest person already here,
- *  so nobody is added (#2852), and a cold load lights nobody (WhosHere lights a change, not the first paint). */
+ *  so nobody is added (#2852), and a cold load lights nobody. */
 function betweenSongs(room: FixtureRoom, name: string, nowMs: number, sung?: SungEntry): void {
 	const s = room.snapshot;
 	s.room.started = true;

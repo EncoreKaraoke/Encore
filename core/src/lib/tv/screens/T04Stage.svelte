@@ -14,6 +14,11 @@
 	import LyricStage from '../stage/LyricStage.svelte';
 	import TvHeader from '../header/TvHeader.svelte';
 	import TvReacts from '../reacts/TvReacts.svelte';
+	import TvReactsFx from '../reacts/TvReactsFx.svelte';
+	import TvTally from '../reacts/TvTally.svelte';
+	import { RoomReacts } from '../reacts/room-reacts.svelte';
+	import { motion } from '$lib/design/motion';
+	import { beatMsOf } from '$lib/beat';
 	import { headerOf, stateOf, type HeaderState } from '../header/header';
 	import {
 		buildLines,
@@ -79,6 +84,34 @@
 	const room = $derived(stageRoomOf(tv.room));
 	// D-06 on the TV feed: the header names the song's new bursts, from the snapshot's people.
 	const cheers = $derived({ recent: tv.cheers?.recent ?? [], names: tv.people });
+	// NEW-08 tiers 2-4 (#6056): the room's volume from the once-a-second aggregate. What the screen painted with is
+	// history, never counted; a new song counts from its own cheers.
+	const feed = () => ({
+		total: tv.cheers?.total,
+		kinds: tv.cheers?.kinds,
+		recent: tv.cheers?.recent ?? [],
+		senders: tv.cheers?.senders
+	});
+	const reacts = new RoomReacts(untrack(feed), { still: () => motion.reduced });
+	let reactsTurn = untrack(() => tv.now?.turnId ?? null);
+	let reactsOff = false;
+	$effect(() => {
+		const f = feed();
+		const turn = tv.now?.turnId ?? null;
+		const on = roomReacts;
+		untrack(() => {
+			// Hidden (header cheers off, T-14's words): no work and no timer; shown again, it counts from then.
+			if (!on) {
+				reactsOff = true;
+				reacts.destroy();
+			} else if (turn !== reactsTurn || reactsOff) {
+				reactsTurn = turn;
+				reactsOff = false;
+				reacts.clear(f);
+			} else reacts.offer(f);
+		});
+	});
+	$effect(() => () => reacts.destroy());
 	// D-48 `glow-flicker` (§12.1a, #3073): the singer's lit ring flickers once as the stage arrives.
 	const flicker = $derived(extraOn(tv.extras, 'glow-flicker'));
 	let slow = $state(false);
@@ -200,9 +233,10 @@
 	let songAt = $state(0);
 	$effect(() => {
 		if (variant === 'words') return;
-		// On the page's one clock (TV-29), not an interval of its own.
+		// On the page's one clock (TV-29), not an interval of its own. Off the room's playhead, not the player's clock:
+		// that reads 0 until the audio lands, which put Get ready up to a second after the stage painted (T-04/soon).
 		let stop = () => {};
-		const read = () => ((songAt = clock.songSec()), (stop = tvClock.hold(1000, read)));
+		const read = () => ((songAt = roomClock.songSec()), (stop = tvClock.hold(1000, read)));
 		read();
 		return () => stop();
 	});
@@ -227,6 +261,8 @@
 			stateOf(states, 'singing')
 		);
 	});
+	/** The tiers show with the next-gen header's cheers, on the stage only (not T-14's words). */
+	const roomReacts = $derived(variant !== 'words' && !!onScreen.cheers && !!header);
 
 	// Once per turn: read its LyricDoc, build its lines, start its engine. The previous turn's go with it (TVS-42).
 	// A new URL for the same turn is a lyrics fix (its `?v=` moved): the stage keeps its words until the fixed ones
@@ -365,11 +401,18 @@
 		senders={tv.cheers?.senders ?? []}
 		names={cheers.names}
 		turnId={tv.now?.turnId ?? null}
+		tier={roomReacts ? reacts.view : null}
+		emoji={reacts.emoji}
 	/>
 {/snippet}
 
 {#if stageNow}
 	<div class="t04" data-screen-part={variant === 'words' ? 'T-14' : 'T-04'}>
+		<!-- NEW-08 tiers 3-4 (#6056): the tally, bottom right under the lyrics; painted before them, so it is never
+		  painted after the running wipe (T-04 §8). -->
+		{#if roomReacts && reacts.view.tier >= 3}
+			<div class="tally-at"><TvTally n={reacts.view.total} kind={reacts.view.dominant} emoji={reacts.emoji} /></div>
+		{/if}
 		<LyricStage
 			variant={variant}
 			now={stageNow}
@@ -397,11 +440,28 @@
 			band={header ? stageHeader : undefined}
 			duetKeyMs={3000}
 		/>
+		<!-- NEW-08 tiers 2-4 (#6056): the margins and the edge glow, outside the safe frame; last, so nothing is painted
+		  after its running animations. -->
+		{#if roomReacts}
+			<TvReactsFx
+				view={reacts.view}
+				particles={reacts.particles}
+				emoji={reacts.emoji}
+				beatMs={beatMsOf(tv.now?.beat?.bpm)}
+				still={motion.reduced}
+			/>
+		{/if}
 	</div>
 {/if}
 
 <style>
 	.t04 {
+		position: relative;
 		block-size: 100%;
+	}
+	.tally-at {
+		position: absolute;
+		inset-inline-end: 0;
+		inset-block-end: 0.6rem;
 	}
 </style>
