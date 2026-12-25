@@ -3072,10 +3072,16 @@ canvas's Yours row (`wide/YoursDoors.svelte`, whose Sung before and Your nights 
 - **The page:** a pushed page (Back, "Sung before"), then each song sung in a kept night, the latest first
   (`GET /api/me/songs`, NEW-05), as SongRows: "{artist} · key {n} · guide {Off|Low|Full}", the guide part left out
   while the song follows the room's guide. A row swipes or taps + to add (the server adds it at that key and guide),
-  opens the song sheet, and its ⋯ has Add, Save and Sing with someone. A failed read shows Try again; none sung is one
-  line. On wide it is a centre page.
-- shortcut: the song's own page with Key and Guide to edit (you-song) is ENC-NGBE-004 (#5929); until then a row opens
-  the song sheet.
+  pushes the song's own page (below; a song the room can't play opens the song sheet, for its plate and
+  alternatives), and its ⋯ has Add, Save, Sing with someone and Report a problem. A failed read shows Try again; none
+  sung is one line. On wide it is a centre page.
+- **A song you sang** (you-song, ENC-NGBE-004 #5929): `you/SungSong.svelte` at `/you/sung/[mediaId]`. The title and
+  artist head it, then the art beside "3:51 · you sang it 3×, last on Fri" (`timesSung`; the weekday within the
+  week, else the date, `lastOn`). Your setting is Key (−4 to +4) and Guide (Off / Low / Full, ⋯ for the exact level),
+  the ones its next add uses. Each change shows at once and is saved with `PUT /api/me/songs/{mediaId}/prefs`; only
+  the latest answer moves the rows, and a failed save puts back the server's value with "Couldn't save". Then Add to
+  the line, which waits saying "In the line" while it is already yours there, and is absent for a song the room
+  can't play. Back re-reads Sung before, so the row reads the new key (AT-BE-05). A song you never sang says so.
 
 ### Your nights (G-33)
 

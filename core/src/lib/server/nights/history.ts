@@ -117,13 +117,16 @@ function keptHistory(app: NightsDeps, me: StoredSinger, owner: HistoryOwner) {
 
 /** `GET /api/me/songs` (NEW-05): Sung before, the latest first, each with the key and guide an add would use. */
 export function meSongs(app: NightsDeps, me: StoredSinger, owner: HistoryOwner): MeSongs {
-	const last = new Map<string, number>();
-	for (const { p } of keptHistory(app, me, owner)) last.set(p.mediaId, Math.max(last.get(p.mediaId) ?? 0, p.endedAt));
+	const last = new Map<string, { at: number; times: number }>();
+	for (const { p } of keptHistory(app, me, owner)) {
+		const was = last.get(p.mediaId);
+		last.set(p.mediaId, { at: Math.max(was?.at ?? 0, p.endedAt), times: (was?.times ?? 0) + 1 });
+	}
 	const at = rememberedFor(app, owner);
 	return {
 		songs: [...last]
-			.sort((a, b) => b[1] - a[1])
-			.map(([id, lastSungAt]) => ({ song: songFor(app, id), lastSungAt, ...at(id) }))
+			.sort((a, b) => b[1].at - a[1].at)
+			.map(([id, s]) => ({ song: songFor(app, id), lastSungAt: s.at, timesSung: s.times, ...at(id) }))
 	};
 }
 
