@@ -141,6 +141,12 @@ def repair_faults(states: Sequence[Note]) -> list[str]:
     return [why for _job, state, _attempt, verdict, why, _knob in states if verdict == "repair-faults"]
 
 
+def intro_floors(states: Sequence[Note]) -> list[str]:
+    """Every `intro-floor` note among `states`: the blind decodes a transcript's floor re-decoded or dropped
+    (docs/arch/04-alignment.md §3.3). Per row, since the published document shows only the result."""
+    return [why for _job, _state, _attempt, verdict, why, _knob in states if verdict == "intro-floor"]
+
+
 #: The `align-global` decline reasons `time_text` gives when something RAISED rather than when it JUDGED the
 #: text: a refusal row counts its lines as missing and a refused wrong text as correctly refused, so these are
 #: ERROR rows. The v2 reason is kept so an older run's states still read as the fault they were.
@@ -796,6 +802,7 @@ class TimeTextDriver:
         verdict, why = trail.last_global()
         extra.update(verdict=verdict, why=why, seconds=round(time.perf_counter() - started, 2))
         extra["repair_faults"] = repair_faults(trail.states)
+        extra["intro_floor"] = intro_floors(trail.states)
         # The lexical gate's reading (None: exempt, unmeasurable, or it raised — the `why` says which).
         extra["lift"] = lifts[-1] if lifts else None
         return lib.row_of(
@@ -1245,6 +1252,7 @@ class RunAlignDriver(TimeTextDriver):
             }
             verdict, why = global_verdict(attempt.states)
             record.update(verdict=verdict, why=why, repair_faults=repair_faults(attempt.states))
+            record["intro_floor"] = intro_floors(attempt.states)
             # The gate's own readings: the lexical lift at full precision (None: exempt, unmeasurable, or it
             # raised), and a LINE_SYNC attempt's note, which carries no `align-global` verdict.
             record["lift"] = attempt.lifts[-1] if attempt.lifts else None

@@ -2,7 +2,8 @@
 
 `run_align` is a PLAIN async function taking the step surface as an argument, so the whole state machine is
 drivable by fakes with no DBOS, no SQLite, no models and no network. Everything non-deterministic is behind
-`steps`, DBOS replaying this body on recovery. No ASR runs unless the ladder needs one.
+`steps`, DBOS replaying this body on recovery. No ASR runs unless the ladder needs one or a text with no
+line times does, for its intro floor (#6257), and then once: the ladder's ASR tier reuses it.
 See docs/arch/04-alignment.md §2 for the pipeline and §3 for the ladder.
 """
 
@@ -122,6 +123,16 @@ async def run_align(job: JobRef, steps: AlignSteps) -> AlignOutcome:
     lyrics_note: str | None = None
     #: The model the ASR tier named, for the completion's `asrModel` (`AlignOutcome.asr_model`).
     asr_model: str | None = None
+    written_by = (
+        [str(segment.get("text") or "") for text in texts for segment in text.segments],
+        (*(t.language for t in texts if t.language), job.param_str("language") or ""),
+    )
+    #: The stem's transcript, taken FIRST when a text has no line times, as the floor a spoken intro needs
+    #: (`align_floor`, docs/arch/04-alignment.md §3.3), and the ASR tier's own stem pass when it comes.
+    stem_heard: tuple[TextRef | Babble | None, str | None] | None = None
+    if pin is None and not line_only and audio.vocals_path and any(not t.has_own_timings for t in texts):
+        stem_heard = await _words_heard(job, audio, steps, written_by, on_vocals=True)
+    floor = stem_heard[0].segments if stem_heard and isinstance(stem_heard[0], TextRef) else ()
     step = search.begin()
 
     while True:
@@ -147,6 +158,7 @@ async def run_align(job: JobRef, steps: AlignSteps) -> AlignOutcome:
                             and reference.label == text.label
                             else ()
                         ),
+                        heard=floor,
                     )
                 )
                 # A step that produced nothing is judged by the same policy as a bad alignment; one a gate
@@ -173,9 +185,11 @@ async def run_align(job: JobRef, steps: AlignSteps) -> AlignOutcome:
                 # The stem first when there is one: it transcribes materially better than the mix.
                 sheets = [str(segment.get("text") or "") for text in texts for segment in text.segments]
                 languages = (*(t.language for t in texts if t.language), job.param_str("language") or "")
-                heard, named = await _words_heard(
+                # The floor's transcript is the FIRST tier pass, the pool being the same until one has run.
+                heard, named = stem_heard or await _words_heard(
                     job, audio, steps, (sheets, languages), on_vocals=audio.vocals_path is not None
                 )
+                stem_heard = None
                 if not isinstance(heard, TextRef) and audio.vocals_path is not None:
                     # A stem that yields nothing (or babble) is often over-suppressed rather than silent, so
                     # the mix gets its own turn before the song is called instrumental.

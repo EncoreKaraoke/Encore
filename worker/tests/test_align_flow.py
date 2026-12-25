@@ -377,6 +377,38 @@ async def test_an_untimed_sheet_is_never_readmitted() -> None:
     assert outcome.published is not None and outcome.published.label == "asr:vocals"
 
 
+# ── the intro floor (docs/arch/04-alignment.md §3.3) ─────────────────────────────────────────────
+
+
+async def test_an_untimed_sheet_is_decoded_with_the_stems_transcript_taken_first() -> None:
+    plain = TextRef(tier=Tier.CANDIDATE, label="plain", segments=({"text": "hello"},))
+    fake = Fake(provider=plain, transcribed=asr_text(), reports=[CLEAN])
+    outcome = await run_align(JOB, fake)
+    assert fake.calls.index("transcribe:vocals") < fake.calls.index("time_text:plain")
+    assert fake.timed[0].heard == asr_text().segments
+    assert outcome.published is not None and outcome.published.label == "plain"
+    assert outcome.asr_model is None, "a floor's transcript is not the ASR tier publishing"
+
+
+async def test_the_asr_tier_reuses_the_floors_transcript_rather_than_transcribing_twice() -> None:
+    plain = TextRef(tier=Tier.CANDIDATE, label="plain", segments=({"text": "hello"},))
+    fake = Fake(provider=plain, transcribed=asr_text(), reports=[INCOHERENT, CLEAN])
+    outcome = await run_align(JOB, fake)
+    assert fake.calls.count("transcribe:vocals") == 1
+    assert [req.text.label for req in fake.timed] == ["plain", "asr:vocals"]
+    assert outcome.published is not None and outcome.published.label == "asr:vocals"
+
+
+async def test_a_timed_sheet_or_a_stemless_job_takes_no_transcript_for_a_floor() -> None:
+    timed = Fake(provider=lrc(), reports=[CLEAN])
+    await run_align(JOB, timed)
+    plain = TextRef(tier=Tier.CANDIDATE, label="plain", segments=({"text": "hello"},))
+    stemless = Fake(provider=plain, transcribed=asr_text(), reports=[CLEAN], vocals=False)
+    await run_align(JOB, stemless)
+    assert not any(c.startswith("transcribe") for c in timed.calls + stemless.calls)
+    assert stemless.timed[0].heard == ()
+
+
 # ── the cross-kind comparison: a usable word document against the sheet's own timings ────────
 
 

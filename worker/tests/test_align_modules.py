@@ -19,6 +19,7 @@ SIBLINGS = (
     "align_claims",
     "align_core",
     "align_envelope",
+    "align_floor",
     "align_geometry",
     "align_line_sync",
     "align_lines",
