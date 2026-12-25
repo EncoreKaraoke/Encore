@@ -34,6 +34,10 @@ export interface IntroDuties {
 /** Runs T-03's duties; call it where effects may be made (a component's setup or an effect), which owns them. */
 export function introDuties(input: () => IntroIn): IntroDuties {
 	const tv = $derived(input().tv);
+	// Their own deriveds, so an effect that reads them reruns only when they change, not on every snapshot (`input()`
+	// carries the whole view): a rerun of the read-ahead would abort the lyrics read in flight and cut its retry wait.
+	const quiet = $derived(input().quiet);
+	const send = $derived(input().send);
 	// §5 Lead-in (DL-OWN-22, 04 TV-78): the server started the song with the intro, so the music is the count. T-03
 	// plays it on the page's player, on the clock T-04 takes over 2 s before the first sung line (`update` with the
 	// same `now` moves nothing then).
@@ -41,9 +45,9 @@ export function introDuties(input: () => IntroIn): IntroDuties {
 	$effect(() => {
 		const n = tv.now;
 		void (n && [n.turnId, n.state, n.positionAt, n.positionSec, n.audio.stemsUrl]);
-		const { quiet, send } = input();
+		const report = send;
 		if (quiet || !leadIn || !n) return;
-		const sink = { send: (f: TelemetryFrame) => send(f), onSlow: () => {}, onRun: () => {}, onSeek: () => {} };
+		const sink = { send: (f: TelemetryFrame) => report(f), onSlow: () => {}, onRun: () => {}, onSeek: () => {} };
 		untrack(() => void pageAudio(sink).player.update({ ...n }));
 	});
 	// #3077: the stage's audio graph is built during the intro, a task after its first frame, so T-04's arrival doesn't
@@ -70,7 +74,7 @@ export function introDuties(input: () => IntroIn): IntroDuties {
 	const aheadSrc = $derived(tv.now?.lyricsUrl ?? '');
 	$effect(() => {
 		const f = { turnId: aheadTurn, songId: aheadSong, src: aheadSrc };
-		if (input().quiet || !f.turnId || !f.src) return;
+		if (quiet || !f.turnId || !f.src) return;
 		let t: ReturnType<typeof setTimeout> | undefined;
 		let drop = () => {};
 		const off = onFrame(() => (t = setTimeout(() => (drop = readAhead(f)))), { once: true });
