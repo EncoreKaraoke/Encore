@@ -1637,6 +1637,13 @@ wide.md's r6 shots.
   draw the canvas. On it, `MomentShell`, the join columns and `CantMake` are one 32rem column centred both ways, and
   Can't make songs covers the band too. `flow/wide-solo.spec.ts` holds their baselines at both shot sizes. Log in
   stays the sheet over the join column for now.
+- **"This device"** (AT-W-29, wide.md §5): from 37.5em, copy about the device in your hand says "this device", not
+  "this phone": Phone settings is This device, Kept on this device, Log out on this device?, and your other phones
+  are your other devices. One swap (`components/enc/device-words.ts`) is read through `wide/here.ts` (`here` for a
+  string, `hereAll` for a copy block), which applies it only at the canvas's width, so the phone keeps its words and
+  no key is doubled. Profile's This device and Help group is r6's App there. "Every phone" in the room keeps its word.
+  `probe/device-words.spec.ts` covers it. shortcut: the server paints the phone's words and the canvas swaps them on
+  hydration, as other width-led parts do; the host's Room checks still say "Hidden on your phone".
 
 - **The rail** is `fixed` on the left at the page's full height, as wide as `--enc-rail-w`, which the layout sets:
   `size.rail` (224 px) from 80em with "Encore" and the party's name, and `size.rail-icon` (72 px)
