@@ -3014,7 +3014,7 @@ its 404.
 
 - **The page:** a pushed page titled Profile with Back to Home. The hero (avatar and name) is one link to Name and
   colour, "Edit name and colour". Then flat groups: Buzz when I'm next, Bigger lyrics (its preview line opens in the
-  row, cyan, in the sign face × 1.35, `aria-hidden`), Reduce motion; Account ("Kept on this phone" or "Tonight only"),
+  row, cyan, in the sign face × 1.35, `aria-hidden`), Reduce motion; Account ("Kept on this phone" or "Tonight"),
   Help and about (the version), and on the canvas Home shelves; then Leave the room as an in-row confirm (Stay and
   Leave, no sheet), disabled offline.
 - **This phone's own:** the switches write the device store (`device.svelte.ts`, `enc-device`) and nothing reaches
