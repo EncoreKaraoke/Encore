@@ -13,6 +13,8 @@ const SIZES = {
 	w1280: { width: 1280, height: 800 }
 } as const;
 // `host=me` keeps a state's locks and invite on this phone (fixtures.ts); `none` and Alex are the other two views.
+// ENC-NGSET-008: the page no longer shows a pending invite (Make host waits on the person page), so `pending` is the
+// host's view with an invite outstanding.
 const STATES: { name: string; state?: string; host: 'me' | 'none' | 'alex' }[] = [
 	{ name: 'host', host: 'me' },
 	{ name: 'lock-all', state: 'lock-all', host: 'me' },

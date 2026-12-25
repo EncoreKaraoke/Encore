@@ -55,7 +55,9 @@ test.describe('previewed', () => {
 		await sam.keyboard.press('Enter');
 		const toast = sam.locator(TOAST).filter({ hasText: en.host.locked.toast('Alex') });
 		await expect(toast).toBeVisible();
-		await expect(sam.getByRole('dialog')).toHaveCount(0);
+		// The drawer is a dialog of its own; no other opens over it.
+		await expect(sam.getByRole('dialog')).toHaveCount(1);
+		await expect(sam.getByRole('dialog', { name: /locked/ })).toHaveCount(0);
 		await expect(skip).toBeFocused();
 		await expect(sam).toHaveURL(url);
 		expect(await sam.evaluate(() => history.length)).toBe(length);

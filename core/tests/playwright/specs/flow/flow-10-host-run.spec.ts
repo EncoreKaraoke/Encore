@@ -208,13 +208,19 @@ test.describe('host ends', () => {
 		await expect(page.locator('[data-region="become-host"]')).toContainText(en.host.invite.expiredTitle, QUICK);
 	});
 
-	test('Flow 10 · Stop being host asks first, then sends the release (DELETE /api/room/host)', async ({ room }) => {
+	test('Flow 10 · Stop being host asks in its row first, then sends the release (DELETE /api/room/host)', async ({
+		room
+	}) => {
 		const { page } = await sam(room, '/room/host?host=me', VIEWPORTS.phone);
 		await room.load('theo', undefined, { host: 'me' });
 		await expectScreen(page, 'C-23');
 		const release = page.waitForRequest((r) => r.url().endsWith('/api/room/host') && r.method() === 'DELETE');
-		await page.getByRole('button', { name: new RegExp(`^${en.confirm.stopHost.yes}`) }).click();
-		await page.getByRole('alertdialog').getByRole('button', { name: en.confirm.stopHost.yes }).click();
+		const actions = page.locator('[data-region="host-actions"]');
+		await actions.getByRole('button', { name: en.confirm.stopHost.yes, exact: true }).click();
+		await actions
+			.getByRole('group', { name: en.confirm.stopHost.title })
+			.getByRole('button', { name: en.confirm.inRow.stopAct, exact: true })
+			.click();
 		await release;
 	});
 });
