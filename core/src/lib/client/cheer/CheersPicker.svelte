@@ -8,6 +8,8 @@
 	import { party } from '$lib/party/store.svelte';
 	import type { SentCheer } from '$lib/party/types';
 	import { hasAppEntryBefore } from '$lib/client/shell/back';
+	import EncPushPage from '$lib/client/shell/push/EncPushPage.svelte';
+	import { inCanvas } from '$lib/components/enc/canvas';
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Clap from '$lib/components/enc/icons/Clap.svelte';
 	import Flame from '$lib/components/enc/icons/Flame.svelte';
@@ -28,6 +30,7 @@
 		{ kind: 'again', Icon: Restart }
 	];
 
+	const canvas = inCanvas();
 	let query = $state('');
 	const found = $derived(searchEmoji(query));
 	const cooldown = useCheerCooldown();
@@ -60,11 +63,7 @@
 	});
 </script>
 
-<main class="picker" data-region="cheers-picker">
-	<header class="head">
-		<button type="button" class="ib" aria-label={t.nav.back} onclick={back}><Back aria-hidden="true" /></button>
-		<h1>{t.cheer.pickerTitle}</h1>
-	</header>
+{#snippet body()}
 	<h2>{t.cheer.builtIn}</h2>
 	<div class="built">
 		{#each BUILT_IN as { kind, Icon } (kind)}
@@ -90,7 +89,22 @@
 		{/each}
 	</div>
 	<h2>{t.cheer.stickersLater}</h2>
-</main>
+{/snippet}
+
+<!-- ENC-NGW-008 (wide.md spot-cheers): on the canvas a centre page with the centre pages' Back and title. -->
+{#if canvas}
+	<EncPushPage title={t.cheer.pickerTitle} parent={resolve('/now')}>
+		<div class="picker centre" data-region="cheers-picker">{@render body()}</div>
+	</EncPushPage>
+{:else}
+	<main class="picker" data-region="cheers-picker">
+		<header class="head">
+			<button type="button" class="ib" aria-label={t.nav.back} onclick={back}><Back aria-hidden="true" /></button>
+			<h1>{t.cheer.pickerTitle}</h1>
+		</header>
+		{@render body()}
+	</main>
+{/if}
 
 <style>
 	.picker {
@@ -99,6 +113,10 @@
 		gap: var(--enc-space-sm);
 		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
 		min-width: 0;
+	}
+	/* In the centre page the page's own column sets the edges, level with its title. */
+	.picker.centre {
+		padding: 0;
 	}
 	.head {
 		display: flex;

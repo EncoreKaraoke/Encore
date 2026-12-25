@@ -33,6 +33,7 @@
 	import { bandShapeOf, turnHead } from './band-shape';
 	import WideTurn from './WideTurn.svelte';
 	import DeckSound from './DeckSound.svelte';
+	import { bandStatus } from './band-status.svelte';
 	import { deckTurnId } from '$lib/client/turn/PartyDeck.svelte';
 	import { dismissInfo } from '$lib/components/enc/toast/toast';
 	import { untrack } from 'svelte';
@@ -96,6 +97,11 @@
 	const status = $derived(
 		shape === 'singing' ? t.wide.turn.singingLeft(formatClock(p.me.leftSec ?? 0)) : v.line2.lead + v.line2.status
 	);
+	// Now in place's line under the byline: the status alone, the byline naming the singer already.
+	$effect(() => {
+		bandStatus.line = v.line2.status;
+		return () => (bandStatus.line = '');
+	});
 	const frac = $derived(p.now && p.room.started ? progressFraction(p.elapsedSec ?? 0, p.now.durationSec) : null);
 	const two = $derived(layout.size !== 'wide');
 

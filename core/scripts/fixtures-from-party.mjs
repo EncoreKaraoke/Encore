@@ -24,7 +24,8 @@ const MOMENTS = [
 	'crowd13',
 	'crowd20'
 ];
-const ROOM_CONTROLS = ['playback', 'skip', 'line', 'people', 'screens', 'settings', 'crates', 'phases', 'night']; // 03 §1.5
+// 03 §1.5, as contract/roles.ts's (`sound` is #5674's).
+const ROOM_CONTROLS = ['playback', 'skip', 'sound', 'line', 'people', 'screens', 'settings', 'crates', 'phases', 'night'];
 const SIGN = { primary: 'pink', add: 'cyan', cheer: 'orange', late: 'lilac' };
 // A turn whose song can't be made is its singer's to swap (D-11), so it reads `picking`, never out of the line.
 const STATUS = { ready: 'queued', prep: 'preparing', cant: 'picking' };

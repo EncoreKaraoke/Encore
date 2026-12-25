@@ -14,7 +14,13 @@
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { party } from '$lib/party/store.svelte';
-	import { openDrawerCold, openRoomSheet, openRowSheetCold, openSheetCold } from '$lib/client/shell/history.svelte';
+	import {
+		openDrawerCold,
+		openNowInPlaceCold,
+		openRoomSheet,
+		openRowSheetCold,
+		openSheetCold
+	} from '$lib/client/shell/history.svelte';
 	import { layout } from '$lib/client/layout.svelte';
 	import type { DrawerPart } from './snaps';
 
@@ -45,6 +51,8 @@
 		// H-05: wide, `/now?room=1` is the Room sheet alone over the page, the panel closed (#3522); on Now, over Now.
 		if (room && (layout.canvas || onPage)) return openSheetCold('room');
 		if (onPage) return;
+		// ENC-NGW-003 (#6040): on the canvas the song card is Now in place, not the side panel.
+		if (at === 'song' && layout.canvas && !room) return openNowInPlaceCold();
 		openDrawerCold(at);
 		// H-05: `/now?room=1` is the Room sheet over the drawer.
 		if (room) openRoomSheet();

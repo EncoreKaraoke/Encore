@@ -54,8 +54,11 @@ const keepSinging = () => ({
 export const openNowInPlace = (): void => {
 	if (!page.state.nowv) pushState('', { nowv: true });
 };
+/** A cold one (`openNowInPlaceCold`) has nothing of this visit under it, so home takes its entry, as a cold drawer's. */
 export const closeNowInPlace = (): void => {
-	if (page.state.nowv) history.back();
+	if (!page.state.nowv) return;
+	if (page.state.cold) return void goto('/', { replaceState: true });
+	history.back();
 };
 
 /** AR-32: a sheet over this page; `path` is its own URL, or '' for one with none. Back closes it. */
@@ -89,6 +92,9 @@ export const openSongSheetCold = (song: string): void => writeOnLoad({ sheet: 's
 
 /** G-10: a cold load of `/song/[mediaId]/report`: Report opens on this same entry over Discover (AR-32). */
 export const openReportSheetCold = (song: string): void => writeOnLoad({ sheet: 'report', song, cold: true });
+
+/** ENC-NGW-003 (#6040): a cold load of `/now` on the canvas is Now in place on this same entry over Discover. */
+export const openNowInPlaceCold = (): void => writeOnLoad({ nowv: true, cold: true });
 
 /** G-15: a cold load of `/save/[mediaId]`: the sheet opens on this same entry over Discover (AR-32). */
 export const openSaveSheetCold = (song: string): void => writeOnLoad({ sheet: 'save', song, cold: true });

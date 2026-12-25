@@ -1,6 +1,6 @@
 <!-- ENC-NGW-003 (wide.md "Now in place", AT-W-09, AT-W-10): the band's song or ⌃ grows Now over the canvas's centre
-  column; the Line stays. Now's own block (the song, the transport with Restart asked under it, Skip, Key and Guide's
-  fine level, every cheer), then Report. ✕, Escape or Back shrinks it to the band, focus back on the band's song; Tab
+  column; the Line stays. Now's own block (the song and your status as the band says it, the transport with Restart asked under it, Skip, Key and Guide's
+  fine level, every cheer), then Report a problem. ✕, Escape or Back shrinks it to the band, focus back on the band's song; Tab
   stays inside while it is open. No route change: a shallow entry on the page's URL (`openNowInPlace`). -->
 <script lang="ts">
 	import { onMount } from 'svelte';
@@ -10,6 +10,7 @@
 	import { closeNowInPlace, openReport } from '$lib/client/shell/history.svelte';
 	import PartyNowCard from '$lib/client/drawer/PartyNowCard.svelte';
 	import Back from '$lib/components/enc/icons/Back.svelte';
+	import { bandStatus } from './band-status.svelte';
 
 	let el = $state<HTMLElement | null>(null);
 
@@ -49,11 +50,11 @@
 	<button type="button" class="close" aria-label={t.state.close} onclick={closeNowInPlace}>
 		<Back aria-hidden="true" />
 	</button>
-	<div data-region="song-card"><PartyNowCard page ask /></div>
+	<div data-region="song-card"><PartyNowCard page ask status={bandStatus.line} /></div>
 	{#if party.now}
 		{@const song = party.now.songId}
 		<button type="button" class="report" onclick={() => openReport(song, 'now')}>
-			<span>{t.song.report.open}</span><Back aria-hidden="true" />
+			<span>{t.song.page.report}</span><Back aria-hidden="true" />
 		</button>
 	{/if}
 </section>

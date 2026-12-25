@@ -1580,7 +1580,8 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   the Cheers picker (`CheersPicker`, no dock): the five built-ins, the twelve emoji with a search by word
   (`searchEmoji`; a typed emoji is offered too), and "Stickers · coming later". A send returns to Now, and so does
   the picker itself when you can't cheer online (your own song, the intro, cheers off); offline its buttons stay,
-  disabled. The drawer keeps the accordion.
+  disabled. The drawer keeps the accordion. On the canvas (ENC-NGW-008) the picker sits in `EncPushPage`, a centre
+  page with the centre pages' Back and title; Back is Now in place.
 - **The first-time hint** (`hintOf`): after your first Add, on a browsing page (home, search, crates, a shelf), once
   per phone, "Pull up for the line" while you're in it, else "Pull up for what's playing"; again once if the drawer
   is still unopened 3 songs later. It is remembered in `device.seenHints` the moment it shows (AT-17), stays up 8 s,
@@ -1628,9 +1629,11 @@ wide.md's r6 shots.
 - **Now in place** (`wide/NowInPlace.svelte`): the band's song, ⌃ or Guide pill grows Now over the centre column.
   The band goes and the Line stays. It is a shallow entry on the page's own URL (`openNowInPlace`, `page.state.nowv`),
   so Back, ✕ and Escape close it, focus goes back to the band's song, and the route never changes to `/turn`. It is
-  Now's own block (`PartyNowCard page ask`): Restart asks under the transport first, then Report lyrics. A sheet opened
-  over it keeps `nowv`, as one over Singing keeps `singing`. With the band at rest, the side panel's way in is a
-  drawer entry (a cold `/now`, or a phone drawer widened).
+  Now's own block (`PartyNowCard page ask`): your status under the byline in the band's words (`band-status.svelte.ts`,
+  from WideBand's `pill()`), Restart asks under the transport first, then Report a problem. A sheet opened over it
+  keeps `nowv`, as one over Singing keeps `singing`. A cold `/now` here is Now in place on its own entry over Discover
+  (`openNowInPlaceCold`), and closing it replaces the entry with home. With the band at rest, the side panel's way in
+  is a drawer entry (a cold `/line`, or a phone drawer widened).
 - **Room in the centre** (ENC-NGW-009, AT-W-26, `wide/RoomView.svelte`): the top band's Room is a link to
   `/room/here`, a centre page ("Room" and Back) with the code, "<room> · N here", the join QR and Share link (the
   share sheet, else the clipboard), who's here (People merges in: each row opens the person; no People rail), then
@@ -2436,14 +2439,17 @@ its primary are `SongModel` (`model.svelte.ts`), which the phone's Song page sha
   line, Sing with Jo with Add mine, Swap it in, See it in the line, Add anyway, Can't add tonight); then the rows Save
   to a playlist (G-15), Sing it with someone (G-28), Go to the artist (shown when the detail names one, the confirmed
   artist first) and Report a problem (G-10's report over the page; Done comes back to it). Adding stays on the page.
-  The canvas never pushes it: there a Search result opens the sheet, and a cold load of the URL is Search with the
-  sheet. The other ways in (Discover, See all, a crate, a playlist, Surprise me) still open the sheet.
+  On the canvas it is a centre page (ENC-NGW-008, r6 `spot-song`), the Line and the band still there, and its title
+  stands alone (Go to the artist names them). The other ways in (Discover, See all, a crate, a playlist, Surprise me)
+  still open the sheet.
 - **Artist list** (ENC-NGSR-005 #5919, search.md `list-artist`): Go to the artist pushes `ArtistList` at
   `/search/artist/{name}` (Back to the Song page). The name, "N songs · M ready" (just "N songs" when all are ready),
   Add a random one (a ready song not already yours), then `SongCard` rows, ready ones first. It fetches
   `/api/songs/artist/{name}` itself, as the Song page fetches its detail, so a browser Forward shows it again. A row's
-  body pushes its Song page (the sheet on the canvas).
-- **Opening:** a song card's body anywhere in `(client)` (Discover, Search on the canvas, See all, a crate, Surprise
+  body pushes its Song page. On the canvas it is a centre page whose count sits in the Song page's meta row, beside
+  its first song's art, with no line under the name, and Add a random one spans the column (AT-W-25, r6
+  `spot-artist`).
+- **Opening:** a song card's body anywhere in `(client)` (Discover, See all, a crate, Surprise
   me's card) calls `openSongSheet(id)`, a shallow `/song/{id}` entry with `page.state.song` (AR-32); the `(client)` layout mounts the
   sheet, loading its module the first time (AR-08). An alternative inside it, and the Surprise me card, replace the
   open sheet's entry, so one Back returns to the page beneath.

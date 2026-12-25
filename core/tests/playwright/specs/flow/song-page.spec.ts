@@ -94,19 +94,6 @@ test('ENC-NGSR-003: Save to a playlist and Sing it with someone open their sheet
 	await worker.stop();
 });
 
-test('ENC-NGSR-003: the canvas keeps the Song sheet from Search', async ({ world }) => {
-	test.setTimeout(180_000);
-	const worker = await startFakeWorker(world);
-	const sam = await world.openPhone('Sam');
-	await readySong(world, sam, 'prayer');
-	await sam.setViewportSize({ width: 1280, height: 800 });
-	await sam.goto('/search?q=prayer');
-	await sam.locator(READY).locator('li', { hasText: TITLE }).locator('button.open').click({ timeout: 15_000 });
-	await expect(sam.locator('[data-region="song-sheet"]')).toBeVisible();
-	await expect(sam.locator(PAGE)).toHaveCount(0);
-	await worker.stop();
-});
-
 // Committed baselines, checked against search.md's `song` shots (390 and 360) in the PR that adds them.
 for (const [w, h] of [
 	[390, 844],
