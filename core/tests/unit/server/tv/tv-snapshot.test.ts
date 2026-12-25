@@ -8,7 +8,6 @@ import type { Media } from '$lib/contract';
 import { ROOM_CONTROLS, type RoomControl } from '$lib/contract/roles';
 import {
 	buildTvSnapshot,
-	lyricsVersionOf,
 	stageMediaOf,
 	TV_IDEAS,
 	TV_LINE,
@@ -16,6 +15,7 @@ import {
 	tvTickerOf,
 	type TvFacts
 } from '$lib/server/tv/tv-snapshot';
+import { lyricsVersionOf } from '$lib/server/realtime/room-turns';
 import { songOf } from '$lib/server/songs/song-of';
 import { diffTv } from '$lib/server/tv/tv-diff';
 import { typedOrigin } from '$lib/server/public-origin';

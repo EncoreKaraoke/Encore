@@ -228,11 +228,11 @@
 	let spans = $state.raw<Span[]>([]);
 	const lyricsUrl = $derived(sings ? null : (party.now?.lyricsUrl ?? null));
 	$effect(() => {
-		const id = party.now?.turnId;
+		const url = lyricsUrl;
 		spans = [];
-		if (!id || !lyricsUrl) return;
+		if (!url) return;
 		const ctl = new AbortController();
-		void turnLyrics(id, ctl.signal).then((got) => {
+		void turnLyrics(url, ctl.signal).then((got) => {
 			if (!ctl.signal.aborted) spans = spansOfLines(got);
 		});
 		return () => ctl.abort();

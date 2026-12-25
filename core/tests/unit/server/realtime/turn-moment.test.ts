@@ -7,6 +7,7 @@ import { runLineCmd, type LineOp } from '$lib/server/realtime/line-cmd';
 import { createLineUndo } from '$lib/server/realtime/line-undo';
 import { handlePlayerCommand } from '$lib/server/realtime/player';
 import { buildRoomSnapshot, type Sync } from '$lib/server/realtime/room-snapshot';
+import { lyricsVersionOf, tvLyricsUrl } from '$lib/server/realtime/room-turns';
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
 import { nextPlayable } from '$lib/server/rotation';
 import { createSigner } from '$lib/server/signed-token';
@@ -212,6 +213,35 @@ test('the step-out Undo steps you back in, once, and only for you', () => {
 	expect(undo.undo(token, 'u3', r.as('theo'))).toEqual({ ok: false, code: 'undo_expired' });
 });
 
-test('Now.lyricsUrl is the alignment document the TV reads', () => {
-	expect(room().snap().now?.lyricsUrl).toBe('/media/derived/lyrics/m1.json');
+test('Now.lyricsUrl is the lyrics URL the TV reads, versioned', () => {
+	const r = room();
+	const now = r.snap().now!;
+	expect(now.lyricsUrl).toBe(tvLyricsUrl(now.turnId, lyricsVersionOf(r.mediaById.get('m1')!)));
+	expect(now.lyricsUrl).toMatch(/^\/api\/tv\/turns\/maya\/lyrics\?v=\d+$/);
+});
+
+test('#6258: a re-time of the same lyrics file is a new Now.lyricsUrl, so an open phone reads it again', () => {
+	const r = room();
+	const m1 = r.mediaById.get('m1')!;
+	const shown = (createdAt: number) => [{ ref: m1.lyricsRef!, textSource: 'asr' as const, createdAt }];
+	r.mediaById.set('m1', { ...m1, lyricsCandidates: shown(1_000) } as Media);
+	const was = r.snap().now!.lyricsUrl;
+	// The admin saves the source already showing: the same `lyricsRef`, a new edit, so the URL moves at once.
+	r.mediaById.set('m1', { ...r.mediaById.get('m1')!, lyricsEditRev: (m1.lyricsEditRev ?? 0) + 1 });
+	const asked = r.snap().now!.lyricsUrl;
+	expect(asked).not.toBe(was);
+	// The worker writes the new timing over the same file later: only the shown file's stamp moves, and the URL with it.
+	r.mediaById.set('m1', { ...r.mediaById.get('m1')!, lyricsCandidates: shown(2_000) } as Media);
+	const retimed = r.snap().now!.lyricsUrl;
+	expect(r.mediaById.get('m1')!.lyricsRef).toBe(m1.lyricsRef);
+	expect(retimed).not.toBe(asked);
+	// A stamp on some other candidate is not the shown file's.
+	const other = { ref: 'derived/lyrics/m1-other.json', textSource: 'lrclib' as const, createdAt: 9_000 };
+	r.mediaById.set('m1', { ...r.mediaById.get('m1')!, lyricsCandidates: [...shown(2_000), other] } as Media);
+	expect(r.snap().now!.lyricsUrl).toBe(retimed);
+	// A nudge moves it too, and no lyrics is still null.
+	r.mediaById.set('m1', { ...r.mediaById.get('m1')!, lyricsOffsetMs: 120 });
+	expect(r.snap().now!.lyricsUrl).not.toBe(retimed);
+	r.mediaById.set('m1', { ...m1, lyricsRef: undefined });
+	expect(r.snap().now!.lyricsUrl).toBeNull();
 });

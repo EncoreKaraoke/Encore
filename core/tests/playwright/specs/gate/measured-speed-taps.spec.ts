@@ -240,7 +240,8 @@ test('CLAIM 11 an Add (+) in an empty room shifts nothing on its way to your tur
 		// The lyrics are held until the Singing screen is up and measured, so their arrival is always in the record.
 		let release = () => {};
 		const held = new Promise<void>((r) => (release = r));
-		await ben.route('**/api/tv/turns/*/lyrics', async (route) => {
+		// The phone's `now.lyricsUrl` carries its version (`?v=`, #6258), which a glob ending in `/lyrics` misses.
+		await ben.route(/\/api\/tv\/turns\/[^/?]+\/lyrics(\?|$)/, async (route) => {
 			await held;
 			await route.continue();
 		});

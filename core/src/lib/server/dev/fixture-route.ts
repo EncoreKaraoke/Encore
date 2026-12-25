@@ -8,7 +8,7 @@ import { getApp } from '$lib/server/app';
 import { buildFixture, fixtureMeHasTurn, parseFixtureRequest, type FixtureRoom } from './fixtures';
 import { reactionBursts } from './fixture-people';
 import { fixtureLyricDoc } from './fixture-tv-states';
-import { tvLyricsUrl } from '$lib/server/tv/tv-snapshot';
+import { tvLyricsUrl } from '$lib/server/realtime';
 import { markFixtureTurn } from '$lib/server/fixture-turn';
 import { markFixtureSongs } from '$lib/server/fixture-songs';
 import { markFixturePeople } from '$lib/server/fixture-people';

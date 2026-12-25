@@ -4,16 +4,15 @@
 import type { LyricDoc, LyricLine } from '$lib/contract/state';
 import { request } from '$lib/party/api';
 
-/** The turn's lyrics, as the TV reads them: each line with its duet part for this turn (D-47). */
-export const turnLyricsUrl = (turnId: string): string => `/api/tv/turns/${encodeURIComponent(turnId)}/lyrics`;
-
-/** The turn's lines through the typed client; any failure is none ("No lyrics"), and it never throws (#4006). */
+/** The turn's lines from `now.lyricsUrl`, the TV's own versioned URL (D-47: each line with its duet part for this
+ *  turn), through the typed client; any failure is none ("No lyrics"), and it never throws (#4006). A lyrics fix is a
+ *  new URL, so a reader keyed on it reads the words again (#6258). */
 export async function turnLyrics(
-	turnId: string,
+	lyricsUrl: string,
 	signal: AbortSignal,
 	fetchFn: typeof fetch = fetch
 ): Promise<LyricLine[]> {
-	const res = await request<LyricDoc>(turnLyricsUrl(turnId), { method: 'GET', signal }, fetchFn);
+	const res = await request<LyricDoc>(lyricsUrl, { method: 'GET', signal }, fetchFn);
 	return res.ok ? (res.data?.lines ?? []) : [];
 }
 

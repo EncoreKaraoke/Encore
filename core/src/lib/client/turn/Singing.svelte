@@ -41,7 +41,6 @@
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 
 	interface Props {
-		turnId: string;
 		now: Pick<Now, 'state' | 'positionSec' | 'positionAt' | 'durationSec' | 'lyricsUrl'>;
 		singer: PersonView;
 		partner: PersonView | null;
@@ -71,7 +70,6 @@
 		onskipgap: (gap: GapView) => void;
 	}
 	let {
-		turnId,
 		now,
 		singer,
 		partner,
@@ -126,12 +124,12 @@
 	});
 	const sec = $derived(playheadSec(now, clock));
 	$effect(() => {
-		const has = !!now.lyricsUrl;
-		const id = turnId;
-		lines = has ? null : [];
-		if (!has) return;
+		// Keyed on the URL itself, not on whether there is one: a lyrics fix is a new URL (#6258).
+		const url = now.lyricsUrl;
+		lines = url ? null : [];
+		if (!url) return;
 		const ctl = new AbortController();
-		void turnLyrics(id, ctl.signal).then((got) => {
+		void turnLyrics(url, ctl.signal).then((got) => {
 			if (!ctl.signal.aborted) lines = got;
 		});
 		return () => ctl.abort();

@@ -27,7 +27,8 @@ import {
 	type Overrides
 } from './fixture-registry';
 import type { FixtureTvFacts } from '$lib/server/fixture-tv';
-import { TV_TIMINGS, tvLyricsUrl } from '$lib/server/tv/tv-snapshot';
+import { TV_TIMINGS } from '$lib/server/tv/tv-snapshot';
+import { tvLyricsUrl } from '$lib/server/realtime';
 import type { Phase } from '$lib/contract';
 import {
 	addWarning,
