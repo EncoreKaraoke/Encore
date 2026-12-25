@@ -26,6 +26,8 @@
 	import { onceCap } from '$lib/reload-cap';
 	import T01Attract from './screens/T01Attract.svelte';
 	import { introView, splashes } from './screens/intro';
+	import type { IntroDuties } from './screens/intro-duties.svelte';
+	import { beatMsOf } from '$lib/beat';
 	import T02Between from './screens/T02Between.svelte';
 	import { liveStates } from './header/live';
 	import { stateOf } from './header/header';
@@ -42,6 +44,7 @@
 	import { screenSays, shownNotice, statusLine } from './notices/said.svelte';
 	import {
 		bandAt,
+		bandShown,
 		catchInFade,
 		heldThroughFade,
 		holdFailed,
@@ -75,7 +78,8 @@
 	// the snapshot they draw, so one powering down keeps its own next up and people (#4149).
 	const views = store.views;
 	// #5266: what the screens draw holds a notice that arrives during the phase crossfade until it ends.
-	provideTvViews(new TvViews(() => (view ? heldThroughFade(view, fade) : view)));
+	const shownViews = new TvViews(() => (view ? heldThroughFade(view, fade) : view));
+	provideTvViews(shownViews);
 	let shell = $state<TvShell | undefined>(undefined);
 
 	// D-48 `phase-crossfade` (TV-52): the 8 s two-layer form in place of the 320 ms veil, imported only while it is on
@@ -291,10 +295,10 @@
 	let entering = $state(false);
 	// T-06's space under a band follows the band, except while a scene powers down: then it lands or goes with the
 	// new scene, so the one going never moves.
-	// ENC-NGTV-004: Singing wears the one header, which says the band's Couldn't play, Paused or Skipped in its left
-	// slot (`liveStates`); there only Back online is still a plate. Every other screen keeps T-06's band.
-	// Between wears it too (#6052).
-	const shownBand = $derived(band && (screen === 'T-04' || screen === 'T-02') && band.kind !== 'back' ? null : band);
+	// ENC-NGTV-004: Singing and Between (#6052) wear the one header, which says the band's Couldn't play, Paused or
+	// Skipped in its left slot (`liveStates`); there only Back online is still a plate. Every other screen keeps T-06's
+	// band (`bandShown`).
+	const shownBand = $derived(bandShown(band, screen));
 	let tick = $state(Date.now());
 	$effect(() => {
 		if (offlineMs <= 0) return;
@@ -422,6 +426,23 @@
 		const f = frame as { status?: string; entryId?: string };
 		if (f.status === 'ended' || f.status === 'failed') unsent = f;
 	};
+	// #6057: T-03 is no screen of its own. A singer's turn is the You're up splash (hero A, ENC-NGTV-003); a room song
+	// and the night's last song keep T-03's column (`IntroColumn`). Both draw the snapshot on show, as every screen does.
+	const intro = $derived(display === 'T-03' && view ? introView(view) : null);
+	const introSinger = $derived(intro && view ? shownViews.person(view.now?.singer.singerId) : null);
+	const introPartner = $derived(
+		intro?.kind === 'duet' && view ? (shownViews.person(view.now?.partner?.singerId) ?? undefined) : undefined
+	);
+	// Its duties are neither's (`intro-duties.svelte.ts`): run here while T-03 is up, under this effect, which ends them
+	// as it goes. Before the template's own effects, so the first frame has the count.
+	let duties = $state.raw<IntroDuties | null>(null);
+	const introUp = $derived(!!intro && !!screens.in);
+	$effect.pre(() => {
+		const run = screens.in?.introDuties;
+		if (!introUp || !run) return;
+		duties = untrack(() => run(() => ({ tv: view!, quiet: !main, send, nextUp: shownViews.nextUp })));
+		return () => (duties = null);
+	});
 	$effect(() => {
 		const on = tv?.now?.turnId;
 		if (unsent && unsent.entryId !== on) unsent = null;
@@ -578,7 +599,21 @@
 			{:else if display === 'T-15'}
 				{#if screens.in}<screens.in.T15ShutOut tv={view!} />{/if}
 			{:else if display === 'T-03'}
-				{#if screens.in}<screens.in.T03Intro tv={view!} quiet={!main} send={send} />{/if}
+				{#if screens.in && intro}
+					{#if splashes(intro) && introSinger && intro.song}
+						<div class="flooded" data-tv-ng="splash">
+							<screens.in.TvSplash
+								who={introSinger}
+								partner={introPartner}
+								song={intro.song}
+								left={duties?.leadIn ? 0 : (duties?.left ?? 0)}
+								beatMs={beatMsOf(view!.now?.beat?.bpm) ?? undefined}
+							/>
+						</div>
+					{:else}
+						<screens.in.IntroColumn tv={view!} left={duties?.left ?? 0} leadIn={duties?.leadIn ?? false} />
+					{/if}
+				{/if}
 			{:else if display === 'T-05'}
 				{#if screens.in}<screens.in.T05Making tv={view!} />{/if}
 			{:else if display === 'T-08'}
@@ -622,6 +657,12 @@
 {/if}
 
 <style>
+	/* T-03's You're up splash fills the whole screen, past the safe frame (tv.md §4 You're up); its type stays inside
+	   the frame. */
+	.flooded {
+		position: absolute;
+		inset: calc(-1 * var(--enc-size-tv-safe-y)) calc(-1 * var(--enc-size-tv-safe-x));
+	}
 	.vh {
 		position: absolute;
 		inline-size: 1px;

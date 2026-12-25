@@ -27,7 +27,10 @@ plugin({
 });
 
 type Mod = { default: Component<Record<string, unknown>> };
-const T03Intro = ((await import('$lib/tv/screens/T03Intro.svelte')) as Mod).default;
+const TvSplash = ((await import('$lib/tv/splash/TvSplash.svelte')) as Mod).default;
+const IntroColumn = ((await import('$lib/tv/screens/IntroColumn.svelte')) as Mod).default;
+const { introView, splashes } = await import('$lib/tv/screens/intro');
+const { TvViews } = await import('$lib/tv/tv-store.svelte');
 const T02Between = ((await import('$lib/tv/screens/T02Between.svelte')) as Mod).default;
 
 const facts: TvFacts = {
@@ -58,11 +61,18 @@ test('byArtist is nothing for a song with no artist, " - {artist}" otherwise', (
 
 test('T-03: the song line is the title alone', () => {
 	const tv = tvOf('theo');
-	const { body } = render(T03Intro, { props: { tv } });
-	// Theo's turn is the You're up splash (#6053): the title, and no separator or artist after it.
+	const view = introView(tv);
+	const who = new TvViews(() => tv).person(tv.now?.singer.singerId);
+	// Theo's turn is the You're up splash (#6053), which TvApp draws (#6057): the title, and no separator or artist.
+	expect(splashes(view) && !!who && !!view.song).toBe(true);
+	const { body } = render(TvSplash, { props: { who, song: view.song, left: 5 } });
 	expect(body).toMatch(/<bdi class="ti[^"]*">Mr Brightside<\/bdi>(<!--[^>]*-->)*<\/span>/);
 	expect(body).not.toContain('class="sep');
 	expect(dangles(body)).toBe(false);
+	// T-03's column (a room song, the night's last song) says the song as `byArtist` does: no " -" either.
+	const col = render(IntroColumn, { props: { tv, left: 5 } }).body;
+	expect(col).toContain('Mr Brightside');
+	expect(dangles(col)).toBe(false);
 });
 
 test("T-02: Between's up next is the title alone, with no separator (#6052)", () => {

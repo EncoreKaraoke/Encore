@@ -1,13 +1,16 @@
-<!-- T-03 Singer intro (screens/tv/T-03): "Now singing: Jo", the room's big moment while the singer's phone shows You're
-  up. One centred column: the singer's dot (two for a duet, none for a room song), the kicker, the sign, the song, the
-  count to "Here we go", and the Then row, whose place a live room notice takes (TVS-17). The count steps on core's
-  clock (`serverClock`, #2771's `tv:ping` offset) to the server's `introEndsAt`, by deadlines and never frames, so a
-  socket stall doesn't freeze it. Nothing is focusable (TVS-33).
+<!-- T-03's column (screens/tv/T-03), for the two intros the You're up splash doesn't draw (#6057): a room song, which
+  has no singer to flood the screen with, and the night's last song, whose Last song plate the splash has no place for
+  (tv.md section 4 names none). Self-ruled: it stays until the design says what those two look like in the next
+  generation. A singer's turn is `TvSplash`, which `TvApp` draws itself.
+  One centred column: the singer's dot (two for a duet, none for a room song), the kicker, the sign, the song, the
+  count to "Here we go", and the Then row, whose place a live room notice takes (TVS-17). The count is `left`, from
+  `intro-duties.svelte.ts`, which also plays the lead-in (`leadIn`: no count then) and reads T-04's lyrics ahead.
+  Nothing is focusable (TVS-33).
   With the box's `glow-flicker` extra on (D-48), the singer's dot ring (both for a duet, as one) flickers once as the
   screen arrives (`tv/glow-flicker.ts`).
   Behind it all, the singer's light on the wall: the glow atlas's spill cell for their slot, static (TV-54); a room
-  song has none, so the phase's room glow shows. It also reads T-04's lyrics ahead (`readAhead`), which T-04 takes for
-  the same turn and song. shortcut: `glow-flicker`'s spill flicker (T-03 §Extras, "the scene spill") isn't built yet. -->
+  song has none, so the phase's room glow shows.
+  shortcut: `glow-flicker`'s spill flicker (T-03 §Extras, "the scene spill") isn't built yet. -->
 <script lang="ts">
 	import type { TvSnapshot } from '$lib/party/tv-view';
 	import { t } from '$lib/copy/en-tv';
@@ -22,76 +25,17 @@
 	import { besideHostChip } from '../notices/queue';
 	import { tvViews } from '../views';
 	import { afterReads, fitCol, fitCorner, fitRow, watchFit } from '../fit';
-	import { tvClock } from '../rotation-clock';
-	import { serverClock } from '../server-clock.svelte';
 	import { extraOn } from '../extras-guard.svelte';
 	import { glowFlicker } from '../glow-flicker';
-	import { countText, introLeft, introView, nextStep, splashes } from './intro';
-	import { onFrame } from '../frame';
-	import { pageAudio, prepareStageAudio } from '../stage/page-audio';
-	import type { TelemetryFrame } from '../telemetry';
-	import { readAhead } from '../stage/lyrics-fetch';
-	import { warmStage } from './t04-warm';
-	import { untrack } from 'svelte';
-	import TvSplash from '../splash/TvSplash.svelte';
-	import { beatMsOf } from '$lib/beat';
+	import { countText, introView } from './intro';
 
-	/** `quiet`: a copy, which never builds the graph (only the room's TV plays). `send`: the player's reports, on the
-	 *  lead-in path. */
-	let {
-		tv,
-		quiet = false,
-		send = () => {}
-	}: { tv: TvSnapshot; quiet?: boolean; send?: (f: TelemetryFrame) => void } = $props();
+	/** `left`: whole seconds to the song; `leadIn`: the music is the count, so none shows (`intro-duties.svelte.ts`). */
+	let { tv, left = 0, leadIn = false }: { tv: TvSnapshot; left?: number; leadIn?: boolean } = $props();
 	const views = tvViews(() => tv);
-	// §5 Lead-in (DL-OWN-22, 04 TV-78): the server started the song with the intro, so the music is the count. This
-	// screen plays it on the page's player, on the clock T-04 takes over 2 s before the first sung line (`update` with
-	// the same `now` moves nothing then).
-	const leadIn = $derived(tv.now?.state === 'playing');
-	$effect(() => {
-		const n = tv.now;
-		void (n && [n.turnId, n.state, n.positionAt, n.positionSec, n.audio.stemsUrl]);
-		if (quiet || !leadIn || !n) return;
-		const sink = { send: (f: TelemetryFrame) => send(f), onSlow: () => {}, onRun: () => {}, onSeek: () => {} };
-		untrack(() => void pageAudio(sink).player.update({ ...n }));
-	});
 	// D-48 `glow-flicker`: the singer's dot ring flickers once as the screen arrives.
 	const flicker = $derived(extraOn(tv.extras, 'glow-flicker'));
 	// On the ring's own layer (`::before`), not the dot inside it (T-03 §Extras); a duet's two start together.
 	const ringFlicker = $derived(glowFlicker(flicker, { pseudo: '::before' }));
-	// #3077: the stage's audio graph is built during the intro, a task after its first frame, so T-04's arrival doesn't
-	// build it. Nothing plays until T-04's `update`; with the intro off, T-04 builds it as before. #4067: a task after
-	// that, the stage's templates are warmed (`warmStage`), on a copy too.
-	$effect(() => {
-		let t: ReturnType<typeof setTimeout> | undefined;
-		let stop = () => {};
-		const off = onFrame(
-			() => {
-				if (!quiet) t = setTimeout(prepareStageAudio);
-				stop = untrack(() => warmStage(tv, views.nextUp));
-			},
-			{ once: true }
-		);
-		return () => (off(), clearTimeout(t), stop());
-	});
-	// T-04's lyrics read starts a task after the intro's first frame (`readAhead`), so the song's arrival doesn't make the
-	// call and the doc is usually in by then. A turn change drops it at once; leaving drops it a task later unless T-04,
-	// arriving in that task, took it (a skip to any other screen). Not on a copy.
-	const aheadTurn = $derived(tv.now?.turnId ?? '');
-	const aheadSong = $derived(tv.now?.songId ?? '');
-	const aheadSrc = $derived(tv.now?.lyricsUrl ?? '');
-	$effect(() => {
-		const f = { turnId: aheadTurn, songId: aheadSong, src: aheadSrc };
-		if (quiet || !f.turnId || !f.src) return;
-		let t: ReturnType<typeof setTimeout> | undefined;
-		let drop = () => {};
-		const off = onFrame(() => (t = setTimeout(() => (drop = readAhead(f)))), { once: true });
-		return () => {
-			off();
-			clearTimeout(t);
-			setTimeout(drop);
-		};
-	});
 
 	const view = $derived(introView(tv));
 	const singer = $derived(views.person(tv.now?.singer.singerId));
@@ -101,28 +45,6 @@
 	const notices = $derived(besideHostChip(views.notices, host, tv.here.host?.locks ?? []));
 	const glow = $derived(view.kind === 'room' ? 'phase' : (singer?.slot ?? 'phase'));
 	const spill = $derived(view.kind === 'room' ? undefined : singer?.slot);
-
-	// §7: the count from the server's end time on core's clock, stepped at each whole second by one deadline (the
-	// TV's clock holds deadlines in its own time, so the step is taken back by the same offset).
-	// Shown from T-07's press before the server's scene says so, it counts to the song's own `introUntil` (#5352).
-	const endsAt = $derived(
-		tv.scenePayload.scene === 'intro'
-			? Date.parse(tv.scenePayload.introEndsAt)
-			: tv.now?.introUntil
-				? Date.parse(tv.now.introUntil)
-				: 0
-	);
-	let now = $state(Date.now());
-	// Read again whenever the offset moves (the first pong, a better sample).
-	$effect.pre(() => {
-		void serverClock.offsetMs;
-		now = serverClock.now();
-	});
-	const left = $derived(introLeft(endsAt, now));
-	$effect(() => {
-		if (left <= 0) return;
-		return tvClock.holdUntil(Date.now() + nextStep(endsAt, now) - now, () => (now = serverClock.now()));
-	});
 
 	// §3: the Then row shows the chips that fit, then "+ n more"; the host chip is last and never hidden.
 	let row = $state<HTMLElement>();
@@ -243,103 +165,79 @@
 	>
 {/snippet}
 
-<!-- ENC-NGTV-003: a singer's turn is the You're up splash (hero A). A room song, which has no singer to flood the
-  screen with, keeps T-03's column, as does the night's last song, whose Last song plate the splash has no place for
-  (tv.md section 4 names none). -->
-{#if splashes(view) && singer && view.song}
-	<div class="flooded" data-tv-ng="splash">
-		<TvSplash
-			who={singer}
-			partner={view.kind === 'duet' ? (partner ?? undefined) : undefined}
-			song={view.song}
-			left={leadIn ? 0 : left}
-			beatMs={beatMsOf(tv.now?.beat?.bpm) ?? undefined}
-		/>
+<div
+	class="intro"
+	data-kind={view.kind}
+	data-spill={spill}
+	style:--enc-tv-spill-pos={spill ? `var(--enc-tv-glow-spill-${spill}-pos)` : undefined}
+	style:--enc-tv-spill-size={spill ? `var(--enc-tv-glow-spill-${spill}-size)` : undefined}
+>
+	<TvCorner room={tv.room} />
+	{#if view.last}<div class="last"><SignPlate word="last-song" lit /></div>{/if}
+	<div class="col" bind:this={col}>
+		{#if view.kind !== 'room' && singer}
+			<div class="dots" data-region="dots" bind:this={dots}>
+				{@render dot(singer)}
+				{#if view.kind === 'duet' && partner}{@render dot(partner)}{/if}
+			</div>
+		{/if}
+		<p class="kicker" bind:this={kicker}>{view.kicker}</p>
+		<h1 class="sign" data-region="sign" bind:this={sign}>
+			<!-- TVS-12: each name isolated as a <bdi> is (`name`); a room song's sign is our words, not a name. -->
+			{#if view.b}
+				<span class="line"><NeonWord text={t.tv.t03.whoFirst(view.a)} name size="sign" glow={glow} /></span>
+				<span class="line"><NeonWord text={view.b} name size="sign" glow={glow} /></span>
+			{:else}
+				<span class="line"><NeonWord text={view.a} name={view.kind !== 'room'} size="sign" glow={glow} /></span>
+			{/if}
+		</h1>
+		{#if view.song}
+			<p class="song" dir="auto" data-song-meta bind:this={songEl}>
+				{view.song.title}<span class="artist">{t.tv.t03.byArtist(view.song.artist)}</span>
+			</p>
+		{/if}
+		{#if !leadIn}
+			<p class="count" data-region="count" bind:this={count}><span class="pill">{countText(left)}</span></p>
+		{/if}
+		{#if view.kind === 'room'}
+			<div class="chips" data-region="room-chips" bind:this={roomRow}>
+				{#each view.room as ref (ref.singerId)}
+					{@const p = views.person(ref.singerId)}
+					{#if p}<span class="slot" data-room-chip><TvChip person={p} size="md" /></span>{/if}
+				{/each}
+				<span class="more" bind:this={roomMore} hidden></span>
+			</div>
+		{:else if !view.last}
+			<!-- The Then row; with nobody after this turn, a notice or the host chip still has its row. -->
+			<div class="then" bind:this={thenEl}>
+				<RoomNotice notices={notices}>
+					{#if view.then.length || host}
+						<div class="row" data-region="then">
+							{#if view.then.length}<span class="label">{t.tv.t03.then}</span>{/if}
+							<!-- The chips that fit and "+ n more"; the label and the host chip beside it are never shrunk. -->
+							<span class="fit" bind:this={row}>
+								{#each view.then as turn (turn.id)}
+									{@const p = views.person(turn.singer.singerId)}
+									{#if p}
+										<span class="slot" data-then-chip
+											><TvChip person={p} partner={views.person(turn.partner?.singerId) ?? undefined} size="md" /></span
+										>
+									{/if}
+								{/each}
+								<span class="more" bind:this={more} hidden></span>
+							</span>
+							{#if host}
+								<span class="host"><HostChip host={host} locks={tv.here.host?.locks ?? []} /></span>
+							{/if}
+						</div>
+					{/if}
+				</RoomNotice>
+			</div>
+		{/if}
 	</div>
-{:else}
-	<div
-		class="intro"
-		data-kind={view.kind}
-		data-spill={spill}
-		style:--enc-tv-spill-pos={spill ? `var(--enc-tv-glow-spill-${spill}-pos)` : undefined}
-		style:--enc-tv-spill-size={spill ? `var(--enc-tv-glow-spill-${spill}-size)` : undefined}
-	>
-		<TvCorner room={tv.room} />
-		{#if view.last}<div class="last"><SignPlate word="last-song" lit /></div>{/if}
-		<div class="col" bind:this={col}>
-			{#if view.kind !== 'room' && singer}
-				<div class="dots" data-region="dots" bind:this={dots}>
-					{@render dot(singer)}
-					{#if view.kind === 'duet' && partner}{@render dot(partner)}{/if}
-				</div>
-			{/if}
-			<p class="kicker" bind:this={kicker}>{view.kicker}</p>
-			<h1 class="sign" data-region="sign" bind:this={sign}>
-				<!-- TVS-12: each name isolated as a <bdi> is (`name`); a room song's sign is our words, not a name. -->
-				{#if view.b}
-					<span class="line"><NeonWord text={t.tv.t03.whoFirst(view.a)} name size="sign" glow={glow} /></span>
-					<span class="line"><NeonWord text={view.b} name size="sign" glow={glow} /></span>
-				{:else}
-					<span class="line"><NeonWord text={view.a} name={view.kind !== 'room'} size="sign" glow={glow} /></span>
-				{/if}
-			</h1>
-			{#if view.song}
-				<p class="song" dir="auto" data-song-meta bind:this={songEl}>
-					{view.song.title}<span class="artist">{t.tv.t03.byArtist(view.song.artist)}</span>
-				</p>
-			{/if}
-			{#if !leadIn}
-				<p class="count" data-region="count" bind:this={count}><span class="pill">{countText(left)}</span></p>
-			{/if}
-			{#if view.kind === 'room'}
-				<div class="chips" data-region="room-chips" bind:this={roomRow}>
-					{#each view.room as ref (ref.singerId)}
-						{@const p = views.person(ref.singerId)}
-						{#if p}<span class="slot" data-room-chip><TvChip person={p} size="md" /></span>{/if}
-					{/each}
-					<span class="more" bind:this={roomMore} hidden></span>
-				</div>
-			{:else if !view.last}
-				<!-- The Then row; with nobody after this turn, a notice or the host chip still has its row. -->
-				<div class="then" bind:this={thenEl}>
-					<RoomNotice notices={notices}>
-						{#if view.then.length || host}
-							<div class="row" data-region="then">
-								{#if view.then.length}<span class="label">{t.tv.t03.then}</span>{/if}
-								<!-- The chips that fit and "+ n more"; the label and the host chip beside it are never shrunk. -->
-								<span class="fit" bind:this={row}>
-									{#each view.then as turn (turn.id)}
-										{@const p = views.person(turn.singer.singerId)}
-										{#if p}
-											<span class="slot" data-then-chip
-												><TvChip
-													person={p}
-													partner={views.person(turn.partner?.singerId) ?? undefined}
-													size="md"
-												/></span
-											>
-										{/if}
-									{/each}
-									<span class="more" bind:this={more} hidden></span>
-								</span>
-								{#if host}
-									<span class="host"><HostChip host={host} locks={tv.here.host?.locks ?? []} /></span>
-								{/if}
-							</div>
-						{/if}
-					</RoomNotice>
-				</div>
-			{/if}
-		</div>
-	</div>
-{/if}
+</div>
 
 <style>
-	/* The flood fills the whole screen, past the safe frame (tv.md §4 You're up); its type stays inside the frame. */
-	.flooded {
-		position: absolute;
-		inset: calc(-1 * var(--enc-size-tv-safe-y)) calc(-1 * var(--enc-size-tv-safe-x));
-	}
 	/* The last-song plate's row (empty without it), then the column in what is left, so fitCol sees that height. */
 	.intro {
 		position: relative;
