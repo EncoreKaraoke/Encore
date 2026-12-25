@@ -101,7 +101,8 @@
 		aria-busy={busy || undefined}
 		data-confirm-row
 		onclick={tap}
-		><span class="l">{label}</span>{#if toggle}<span class="end"><SettingsSwitch on={toggle.on} off={false} /></span>{/if}</button
+		><span class="l">{label}</span>{#if toggle}<span class="end"><SettingsSwitch on={toggle.on} off={false} /></span
+			>{/if}</button
 	>
 {/if}
 

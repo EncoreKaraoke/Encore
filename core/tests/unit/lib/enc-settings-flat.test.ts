@@ -89,10 +89,22 @@ describe('ENC-NGSET-002 in-row parts (#6116)', () => {
 	test('a confirm row starts as one button in error ink, with no dialog', () => {
 		const out = draw(Confirm, { ...w.end, label: w.end.row, question: w.end.ask, onconfirm: async () => {} });
 		expect(buttons(out)).toHaveLength(1);
-		expect(out).toContain(`>${w.end.row}</button>`);
+		expect(out).toContain(`>${w.end.row}</span></button>`);
 		expect(out).toContain('data-confirm-row');
 		expect(out).not.toContain('role="dialog"');
 		expect(out).not.toContain(w.end.ask);
+		expect(out).not.toContain('role="switch"');
+	});
+
+	test('a switch confirm row (ENC-NGSET-011, Keep me on this phone) is one switch in body ink, its state read', () => {
+		const props = { ...w.end, label: w.end.row, question: w.end.ask, onconfirm: async () => {} };
+		const on = draw(Confirm, { ...props, toggle: { on: true, onon: async () => {} } });
+		expect(buttons(on)).toHaveLength(1);
+		expect(on).toMatch(/role="switch"[^>]*aria-checked="true"/);
+		expect(on).toMatch(/class="row[^"]*\bplain\b/);
+		expect(on).toContain('class="tgl');
+		const off = draw(Confirm, { ...props, toggle: { on: false, onon: async () => {} } });
+		expect(off).toMatch(/aria-checked="false"/);
 	});
 
 	test('an edit row shows its value as a pill named by the label and value; a create row is the ＋ tile', () => {
