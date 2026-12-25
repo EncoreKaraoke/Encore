@@ -10404,3 +10404,31 @@ The worst live case in #6113 was De Música Ligera (MTV Unplugged). The lexical 
 - **core-28.** All 28 documents are byte-identical to main. None of the 28 songs has a lexical refusal, so the rule cannot fire there.
 - **lat2 with language detection.** The lat2 rows above ran with the detector off, so every song was tagged `en`. Re-run with the shipped detector, as the product runs, the outcomes and the line and word starts are identical. Only the language tag and the display syllables change. Romanised Hindi (tumhiho) is detected as `tl`.
 
+### Seven #6113 truth files re-clocked from the audio (2026-12-25)
+
+Several "wrecks" in the #6113 set and the live songs were constant offsets, where the truth sheet sits on another master's clock. Each shift below is measured from the audio alone, never from Encore's output, so the truth cannot drift toward the engine. Each one has two checks:
+- **Transcript.** Whisper (base) word times on the vocal stem. For every truth line, each place the transcript says the line's first two words votes for a shift (0.5 s bins), and at least 3 lines must agree.
+- **Audio.** An independent check that agrees within 1.5 s: the stem's first voicing, or the best lag of the stem envelope against the truth lines.
+
+The original files are kept beside the new ones.
+
+| song | shift | transcript lines | second check |
+| --- | --- | --- | --- |
+| De Música Ligera (live) | +23.67 s | 5 (+23.0 to +23.9) | envelope best lag +23.6 |
+| Hai Kuo Tian Kong | -18.14 s | 3 (-17.9 to -18.6) | voice onset -17.4; envelope -17.0 |
+| Worldwide Choppers | +2.08 s | 32 | envelope +1.8 |
+| Hotel California (live) | +88.56 s | 20 (+88.1 to +89.1) | envelope r 0.57 at the shift, against 0.12 at 0 |
+| Sleep (live) | +4.82 s | 22 (+3.9 to +5.2) | envelope +6.2 |
+| Hallelujah (a cappella) | +2.12 s | 24 (+1.6 to +2.5) | envelope +2.4 |
+| Geojitmal | -2.37 s | 6 (-1.9 to -2.7) | 4 lines checked by eye against Whisper's segments, -2.1 to -2.5 (onset and envelope uninformative) |
+
+Geojitmal's two checks are not independent: both come from Whisper, its word times and its segments. Its shift is small (2.4 s) and kept, but it carries the weaker evidence of the seven.
+
+Two songs were left as they are, because their checks disagree. Jue Jiang's transcript gives -12.9 s on 7 lines, but its envelope best lag is +11.2 s and its onset -21.4 s. Bam Pyeonji's transcript gives +5.5 s on 3 lines, against an envelope lag of +11.6 s.
+
+The live sheets also drift by 1-2 s within the song, because a live take is phrased differently from the studio sheet. A constant shift removes the clock error, not the phrasing. In claim mode the truth is also the claim, so these songs now send an audio-clock sheet. The other-clock case stays covered by the offset and jitter modes.
+
+**Wrecked songs, #6113 set (66 songs, claim mode, CPU, Whisper fallback on):** 22 before the re-clock, 20 after, on both main and #6245. #6245 changes none of them; its one change, De Música Ligera, is in the live set. With the 6 live songs (72): 24 on main and 23 with #6245. Of the 20 in the #6113 set:
+- 7 show no timing (honest refusal, or the ASR transcript);
+- 3 are line-sync documents with lines over 2 s;
+- 10 publish timing that is wrong.
