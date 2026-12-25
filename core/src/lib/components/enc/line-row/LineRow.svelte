@@ -75,6 +75,10 @@
 		flat?: boolean;
 		/** Host mode on the wide Line (AT-W-17): the grip shows without a hover. */
 		gripShown?: boolean;
+		/** The phone's Now (ENC-NGNOW-003): flat rows to the page's edges, yours filled, tagged You, with a › to Your song. */
+		now?: boolean;
+		/** Now, your own row in Everyone: how far off it is ("in 2 songs"), in place of your name. */
+		away?: string;
 	}
 	let {
 		turn,
@@ -103,7 +107,9 @@
 		me,
 		onsay,
 		flat = false,
-		gripShown = false
+		gripShown = false,
+		now = false,
+		away
 	}: Props = $props();
 
 	const PEEK_KEY = 'enc-line-peek';
@@ -256,6 +262,8 @@
 		class:shown={gripShown}
 		role="group"
 		class:mine={mine && !songOnly && context !== 'mine'}
+		class:now={now}
+		class:yours={now && mine && !songOnly}
 		class:plr={context === 'playlist'}
 		class:crate={context === 'crate'}
 		data-mine={mine && !songOnly ? '' : undefined}
@@ -331,7 +339,9 @@
 				{:else if tv}
 					<!-- #4141: each singer's bubble and name are one unit, so a duet wraps after its "+" (the prototype's
 					  `.lrow .who`), never between a bubble and its name. Flat, the names alone. -->
-					{#if flat}<span class="who" class:duet={tv.partner}
+					{#if away && !picking && !held}<span class="line2">{away}</span>{:else if flat}<span
+							class="who"
+							class:duet={tv.partner}
 							><span class="n">{rowName(tv.singer, me, w.you)}</span>{#if tv.partner}<span aria-hidden="true">+</span
 								><span class="n">{rowName(tv.partner, me, w.you)}</span>{/if}</span
 						>{:else}<span class="who" class:duet={tv.partner}>
@@ -355,6 +365,8 @@
 						>{:else if held}<span class="line2">{w.heldLine}</span>{/if}
 				{/if}
 			</svelte:element>
+			<!-- Now: your row in Everyone says You in a tag, since its second line is how far off it is. -->
+			{#if away}<span class="you" aria-hidden="true">{w.you}</span>{/if}
 		{/if}
 		{#if hasMenu || gripOn || gripSlot}
 			<div class="ctl">
@@ -388,6 +400,7 @@
 				{/if}
 			</div>
 		{/if}
+		{#if now && link}<span class="chev" aria-hidden="true"></span>{/if}
 		{#if fixOn}
 			<div class="fix" data-region="row-fix">
 				<!-- The other word sits hidden in the same cell (`data-alt`, drawn by ::after), so the button keeps its width
@@ -489,6 +502,45 @@
 	}
 	.flat .ctl {
 		flex-direction: row-reverse;
+	}
+	/* Now (ENC-NGNOW-003, the prototype's `.row` and `.row.me`): to the page's edges, square, yours in the mine fill
+	   with a quiet left edge; the You tag in small caps; your rows end in a › to Your song. */
+	.row.now {
+		min-height: var(--enc-size-row);
+		padding-inline: var(--enc-space-base) var(--enc-space-xs);
+		border-radius: 0;
+	}
+	.row.now.yours {
+		background: var(--enc-color-surface-mine);
+		box-shadow: inset var(--enc-border-tube-pressed) 0 0 var(--enc-color-border-strong);
+	}
+	.row.now .pl {
+		width: auto;
+		min-width: var(--enc-space-lg);
+		font-weight: var(--enc-font-weight-regular);
+		color: var(--enc-color-text-dim);
+	}
+	.you {
+		flex: none;
+		padding: 0.05em 0.5em;
+		border: var(--enc-border-line) solid var(--enc-color-accent-primary);
+		border-radius: var(--enc-radius-pill);
+		font-family: var(--enc-font-family-sign);
+		font-size: var(--enc-font-size-phone-caps);
+		letter-spacing: var(--enc-font-tracking-caps);
+		text-transform: uppercase;
+		color: var(--enc-color-accent-primary-tube);
+		--enc-glow-color: var(--enc-color-accent-primary);
+		box-shadow: var(--enc-glow-sm);
+	}
+	.chev {
+		flex: none;
+		width: var(--enc-space-xs);
+		height: var(--enc-space-xs);
+		margin-inline: var(--enc-space-2xs) var(--enc-space-xs);
+		border-top: var(--enc-border-tube) solid var(--enc-color-text-dim);
+		border-right: var(--enc-border-tube) solid var(--enc-color-text-dim);
+		transform: rotate(45deg);
 	}
 	.row.drag {
 		z-index: 3;

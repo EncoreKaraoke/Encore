@@ -45,14 +45,14 @@ const ops = (cmds: Cmd[], op: string) => cmds.filter((c) => c.op.op === op);
 const items = (page: Page) => page.locator('[role="menu"] [role="menuitem"]');
 
 /** From Discover, the pill opens The line on a phone (Now's); the canvas shows it as its Line pane. Then Mine
- *  ("Mine (2)" on the phone, "Mine 2" in the wide form). */
+ *  ("Mine · 2" on Now, "Mine (2)" in the drawer, "Mine 2" in the wide form). */
 async function openMine(page: Page) {
 	await page.goto('/');
 	if ((page.viewportSize()?.width ?? 0) < 600) await page.locator('[data-region="nowbar"] .open').click();
 	await expect(page.locator(LINE)).toBeVisible();
 	await page
 		.locator(LINE)
-		.getByRole('button', { name: /^Mine \(?2\)?$/ })
+		.getByRole('button', { name: /^Mine(?: · | \(?)2\)?$/ })
 		.click();
 	await expect(rows(page)).toHaveCount(2);
 }

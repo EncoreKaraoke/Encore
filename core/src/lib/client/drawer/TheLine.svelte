@@ -2,7 +2,8 @@
   notes under it, then the rows the caller draws (PartyLine for the room, the gallery's own). The view is layout state,
   not a prop (C-DRW-06): switching it adds no history entry, and on `/line` it is written to `?view` in place.
   `wide` (ENC-NGW-005, AT-W-16): the Line pane's head, the heading for screen readers only, the host's switches over a
-  full-width "Everyone N | Mine M" that never wraps; the locked note is the Line's round label there. -->
+  full-width "Everyone N | Mine M" that never wraps; the locked note is the Line's round label there. `now` (the phone's
+  Now, ENC-NGNOW-003): "Line" in small caps over the same full-width switch, read "Everyone · N | Mine · M". -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { layout } from '$lib/client/layout.svelte';
@@ -15,6 +16,7 @@
 		mineCount,
 		everyoneCount = 0,
 		wide = false,
+		now = false,
 		tools,
 		lead,
 		lockedBy = null,
@@ -25,6 +27,8 @@
 		mineCount: number;
 		everyoneCount?: number;
 		wide?: boolean;
+		/** Now (ENC-NGNOW-003): "Line" in small caps over a full-width "Everyone · N | Mine · M". */
+		now?: boolean;
 		/** Wide: the host's switches, a row over the switch. */
 		tools?: Snippet;
 		/** Wide: what heads the Line, over its head (the duet invite, AT-W-19). */
@@ -66,8 +70,8 @@
 	bind:this={section}
 >
 	{#if lead}<div class="lead">{@render lead()}</div>{/if}
-	<div class="head" class:wide={wide} bind:this={head} bind:offsetHeight={headHeight}>
-		<h3 id={headingId} tabindex="-1" class:vh={wide}>{t.host.control.line.label}</h3>
+	<div class="head" class:wide={wide || now} class:now={now} bind:this={head} bind:offsetHeight={headHeight}>
+		<h3 id={headingId} tabindex="-1" class:vh={wide}>{now ? t.wide.line : t.host.control.line.label}</h3>
 		{#if lockedBy && !wide}
 			<button type="button" class="lk" aria-label={t.line.lockedAria(lockedBy)} onclick={() => onlocked?.()}
 				><Lock aria-hidden="true" />{t.line.locked(lockedBy)}</button
@@ -76,10 +80,13 @@
 		{@render tools?.()}
 		<div class="seg" role="group" aria-label={t.chips.filter.label}>
 			<button type="button" aria-pressed={layout.lineView === 'everyone'} onclick={() => showLineView('everyone')}
-				>{t.line.everyone}{#if wide}<b>{` ${everyoneCount}`}</b>{/if}</button
+				>{#if now}{t.line.everyoneN(everyoneCount)}{:else}{t.line.everyone}{#if wide}<b>{` ${everyoneCount}`}</b
+						>{/if}{/if}</button
 			>
 			<button type="button" aria-pressed={layout.lineView === 'mine'} onclick={() => showLineView('mine')}
-				>{#if wide}{t.wide.mine}<b>{` ${mineCount}`}</b>{:else}{t.line.mine(mineCount)}{/if}</button
+				>{#if now}{t.line.mineN(mineCount)}{:else if wide}{t.wide.mine}<b>{` ${mineCount}`}</b>{:else}{t.line.mine(
+						mineCount
+					)}{/if}</button
 			>
 		</div>
 	</div>
@@ -173,7 +180,7 @@
 	}
 	/* The pane's fold chevron sits at the top right: the first row clears it, and the rows under it take the width. */
 	.lead,
-	.head.wide:first-child > :global(:nth-child(2)) {
+	.head.wide:not(.now):first-child > :global(:nth-child(2)) {
 		margin-right: var(--enc-size-tap);
 	}
 	/* The pane's rows scroll with their head, on the pane's own gradient (r6 has no plate). */
@@ -209,6 +216,19 @@
 	}
 	.wide .seg [aria-pressed='true'] b {
 		color: var(--enc-color-text-secondary);
+	}
+	/* Now (the prototype's `h2` and `.seg`): "Line" in the sign face's small caps; the switch's words in the sign face. */
+	.now h3 {
+		margin: 0;
+		font-family: var(--enc-font-family-sign);
+		font-size: var(--enc-font-size-phone-min);
+		font-weight: var(--enc-font-weight-regular);
+		letter-spacing: var(--enc-font-tracking-caps);
+		text-transform: uppercase;
+		color: var(--enc-color-text-secondary);
+	}
+	.now .seg button {
+		font-family: var(--enc-font-family-sign);
 	}
 	.note {
 		display: flex;
