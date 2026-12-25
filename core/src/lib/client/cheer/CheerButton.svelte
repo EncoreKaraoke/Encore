@@ -1,37 +1,48 @@
 <script lang="ts">
-	// The pill Clap (02 C10): the Now bar's cheer and the accordion's first button. Rests on "Nice!" while cooling down.
+	// The pill Clap (02 C10): the Now bar's cheer, the wide band's and the accordion's first button. A tap is one
+	// cheer, a press held streams them, and the combo shows as "×N" (NEW-08, `useCheerStream`).
 	import { t } from '$lib/copy';
 	import Clap from '$lib/components/enc/icons/Clap.svelte';
+	import { comboOn, type CheerSend } from './cheer-stream.svelte';
+	import { holdToCheer, useCheerStream } from './useCheerStream.svelte';
+	import ComboBadge from './ComboBadge.svelte';
 
 	interface CheerButtonProps {
 		/** The singer's first name, for the button's name. */
 		name: string;
-		resting: boolean;
 		sent?: boolean;
 		pulse?: boolean;
-		/** Offline (G-27 §5): shown, not pressable. Resting is `aria-disabled` instead, so keyboard focus stays. */
+		/** Offline (G-27 §5): shown, not pressable. */
 		disabled?: boolean;
-		onclick: () => void;
+		/** Sends `n` claps. */
+		onsend: CheerSend;
 	}
 
-	let { name, resting, sent = false, pulse = false, disabled = false, onclick }: CheerButtonProps = $props();
+	let { name, sent = false, pulse = false, disabled = false, onsend }: CheerButtonProps = $props();
+	const stream = useCheerStream();
+	const combo = $derived(comboOn(stream, 'clap'));
 </script>
 
 <button
 	type="button"
 	disabled={disabled}
-	aria-disabled={resting || undefined}
 	class="rx clap"
 	data-rx="clap"
 	data-sent={sent || undefined}
 	data-pulse={pulse || undefined}
-	aria-label={resting ? t.cheer.nice : t.cheer.clapFor(name)}
-	onclick={() => {
-		if (!resting) onclick();
-	}}
+	data-combo={combo ? (combo >= 25 ? 'max' : combo >= 10 ? 'hot' : '') : undefined}
+	aria-label={combo ? t.cheer.comboAria(t.cheer.clapFor(name), combo) : t.cheer.clapFor(name)}
+	{@attach holdToCheer(
+		() => 'clap',
+		() => onsend
+	)}
 >
-	<Clap aria-hidden="true" />
-	<span>{resting ? t.cheer.nice : t.cheer.clap}</span>
+	<!-- From ×10 each cheer wiggles the icon once: keyed, so the animation restarts. -->
+	{#key combo >= 10 ? combo : 0}<span class="ic" data-wiggle={combo >= 10 || undefined}
+			><Clap aria-hidden="true" /></span
+		>{/key}
+	<span>{t.cheer.clap}</span>
+	{#if combo}<ComboBadge n={combo} />{/if}
 </button>
 
 <style>
@@ -53,6 +64,11 @@
 		font-size: var(--enc-font-size-phone-small);
 		font-weight: var(--enc-font-weight-bold);
 		cursor: pointer;
+		/* A press held streams cheers: no text selection or callout under the thumb. */
+		user-select: none;
+		-webkit-user-select: none;
+		-webkit-touch-callout: none;
+		touch-action: manipulation;
 	}
 	.rx :global(svg) {
 		width: var(--enc-size-icon-sm);
@@ -60,14 +76,16 @@
 		flex: none;
 		color: var(--enc-color-accent-cheer);
 	}
-	/* Resting or offline: the border goes dashed (G-27 §5). */
-	.rx:disabled,
-	.rx[aria-disabled='true'] {
+	/* Offline: the border goes dashed (G-27 §5). */
+	.rx:disabled {
 		border-style: dashed;
 		cursor: default;
 	}
 	.rx span {
 		white-space: nowrap;
+	}
+	.ic {
+		display: inline-flex;
 	}
 	/* Sent and the room pulse animate only a pseudo-element's opacity (DS-24), never box-shadow. */
 	.rx::before,
@@ -93,6 +111,37 @@
 	@keyframes rx-flash {
 		50% {
 			opacity: 1;
+		}
+	}
+	/* NEW-08's combo (proto `.combo`): the icon tilts and grows; from ×10 the button glows, stronger from ×25. */
+	.rx[data-combo] :global(svg) {
+		transform: rotate(-10deg) scale(1.3);
+	}
+	.rx[data-combo='hot']::after {
+		opacity: var(--enc-glow-opacity-rest);
+	}
+	.rx[data-combo='max']::after {
+		box-shadow: var(--enc-glow-md);
+		opacity: var(--enc-glow-opacity-full);
+	}
+	.ic[data-wiggle] {
+		animation: wiggle var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
+	}
+	@keyframes wiggle {
+		33% {
+			rotate: 4deg;
+		}
+		66% {
+			rotate: -4deg;
+		}
+	}
+	/* Reduced motion: no wiggle or tilt; the badge and glow stay. */
+	@media (prefers-reduced-motion: reduce) {
+		.rx[data-combo] :global(svg) {
+			transform: none;
+		}
+		.ic[data-wiggle] {
+			animation: none;
 		}
 	}
 </style>

@@ -26,9 +26,7 @@
 	import { staleNotice } from '$lib/phrasing/stale-phrasing';
 	import { capOf, cardCompact, skipActionOf } from './controls';
 	import NowCard from './NowCard.svelte';
-	import { cheerRefusal } from '$lib/client/cheer/useCheerCooldown.svelte';
 	import { sendCheer } from '$lib/client/cheer/send';
-	import { buzzClap } from '$lib/client/turn/buzz.svelte';
 	import Skip from '$lib/components/enc/icons/Skip.svelte';
 	import type { Span } from '$lib/lyric-gaps';
 	import { turnLyrics } from '$lib/client/turn/singing';
@@ -153,13 +151,8 @@
 	// Without the host's row yet, the locked name reads "locked by the host" (DL-BLD-49).
 	const lock = $derived(lockViewOf(party.room?.host ?? null, (id) => party.personView(id), nowMs));
 
-	function react(kind: Reaction) {
-		// D-06: one op per tap; the count is the server's, never bumped here.
-		// A refusal is silent (G-27 §5, #4972); the server's cooldown rests the button too.
-		if (!party.now) return;
-		if (kind === 'clap') buzzClap();
-		ops()?.run({ op: 'react', turnId: party.now.turnId, kind }, { refusalCopy: cheerRefusal });
-	}
+	// D-06, NEW-08: one op carries `n` cheers; the count is the server's, never bumped here. Silent on a refusal.
+	const react = (kind: Reaction, n: number) => void sendCheer({ kind }, n);
 
 	/** §6: a playback op whose toast lands on the ack, with the TV's line and its Undo while the song is unchanged. */
 	function play(op: RoomOp, message: string | (() => string), tv: string, inverse?: RoomOp) {

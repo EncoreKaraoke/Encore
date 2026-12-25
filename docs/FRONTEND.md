@@ -1680,11 +1680,15 @@ Clap is G-18's (ENC-NOW-127).
 - **Who:** everyone but the singers gets Clap and +4 (Love, On fire, Star, Again!); the singer and a duet partner get
   the ripple instead ("1 person cheered · Jo just now", the server's count and its two newest names; just the count
   when the names haven't arrived), and nothing at all before the first cheer.
-- **A tap** is one `react` op through the ops queue (D-06); the count is never bumped on the phone. One cooldown per
-  page (`useCheerCooldown` returns the page's counter), so the pill and the card count together: the fifth tap in 3 s
-  rests every reaction button on "Nice!" for 2 s. A resting button is `aria-disabled` and ignores taps, so keyboard
-  focus stays on it; offline ones are plain `disabled`. A Clap that sends, from the pill or the card, buzzes 12 ms
-  (§6, `buzz.clap`, #4980), under the same device Buzz setting as the turn's buzzes (DL-D-56).
+- **Cheers are unlimited** (NEW-08, ENC-NGBE-012, cheers.md §4). A tap is one cheer; a press held streams 8 a second
+  (`CheerStream`, `cheer/cheer-stream.svelte.ts`). The phone sends at most one `react` op every 300 ms, each carrying
+  `n` (1-8 cheers of one kind), so a held stream never starves the sender's other ops; the count is the server's
+  (D-06). One stream per page (`useCheerStream`), so the pill, the band, the card and Now's row count one combo. The
+  combo badge "×N" (`ComboBadge`, from ×2) sits on the button and is in its name ("Clap for Jo, 12"); the icon tilts,
+  from ×10 it glows and wiggles once per cheer, stronger from ×25; reduced motion drops the tilt and wiggle. The
+  combo ends 1.5 s after its last cheer. No toast per cheer and no "Nice!" rest; only the Cheers picker's one-tap send
+  toasts "Sent". Each cheer buzzes 12 ms, every 10th 30 ms (`buzz.cheer`, #4980), under the device Buzz setting
+  (DL-D-56). A keyboard press (Enter or Space) is one cheer; offline buttons are plain `disabled`.
 - **The room's reaction** (`roomReactionOf`, `derive.ts`): the most frequent kind in the last 10 s of bursts, a tie
   to the newest; the accordion pulses it only when it changes, and never while the drawer was opened at The line.
 - **Off and offline:** when the room turns reactions off (`settings.tvOnScreen.cheers`), or while the song waits in

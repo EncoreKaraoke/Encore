@@ -21,7 +21,6 @@
 	import CheersRow from '$lib/client/cheer/CheersRow.svelte';
 	import type { SentCheer } from '$lib/party/types';
 	import ReactionsAccordion, { type Reaction } from '$lib/client/cheer/ReactionsAccordion.svelte';
-	import { useCheerCooldown } from '$lib/client/cheer/useCheerCooldown.svelte';
 	import PlaybackRow from './PlaybackRow.svelte';
 
 	type Playback = Omit<ComponentProps<typeof PlaybackRow>, 'paused' | 'mySong'>;
@@ -52,7 +51,8 @@
 		reactions?: 'on' | 'off' | 'offline';
 		roomReaction?: Reaction | null;
 		playback: Playback;
-		onreact: (r: Reaction) => void;
+		/** Sends `n` of `r` (NEW-08: a press held streams them). */
+		onreact: (r: Reaction, n: number) => void;
 		onfind: () => void;
 		onsetup?: () => void;
 		/** #2980: nothing plays but a ready turn waits (behind a between-songs card); Play starts it. */
@@ -68,7 +68,7 @@
 		sound?: Snippet;
 		/** ENC-NGNOW-006, NEW-01: on Now, the cheers row in place of the accordion; `me.recentCheers` seeds it. */
 		recentCheers?: readonly SentCheer[];
-		oncheer?: (c: SentCheer) => void;
+		oncheer?: (c: SentCheer, n: number) => void;
 		/** The row's ⋯: the Cheers picker. */
 		onmorecheers?: () => void;
 	}
@@ -108,13 +108,11 @@
 	// A song with no artist (an untagged file) is just the names, never "Zed ·".
 	const byline = $derived(now?.song.artist ? d.byline(names, now.song.artist) : names);
 
-	// The compact card's Clap keeps the accordion's cooldown rule.
-	const cooldown = useCheerCooldown();
+	// The compact card's Clap streams as the accordion's does (NEW-08).
 	let said = $state('');
-	function clap() {
-		if (!cooldown.tap()) return;
-		onreact('clap');
-		said = cooldown.resting ? t.cheer.nice : t.cheer.sent(t.cheer.clap);
+	function clap(n: number) {
+		onreact('clap', n);
+		said = t.cheer.sent(t.cheer.clap);
 	}
 </script>
 
@@ -232,14 +230,7 @@
 			</div>
 			{#if compact}
 				{#if !mine && reactions !== 'off'}
-					<span class="cmp-clap"
-						><CheerButton
-							name={singer}
-							resting={cooldown.resting}
-							disabled={reactions === 'offline'}
-							onclick={clap}
-						/></span
-					>
+					<span class="cmp-clap"><CheerButton name={singer} disabled={reactions === 'offline'} onsend={clap} /></span>
 					<p class="vh" role="status">{said}</p>
 				{/if}
 				<button type="button" class="more" aria-label={d.cardMoreAria} onclick={onexpand}>

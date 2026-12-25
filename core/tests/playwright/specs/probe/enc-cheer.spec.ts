@@ -37,7 +37,8 @@ test('QA-08: every C10 state at 390 and 1280, three phases, motion on and off', 
 				await expect(state(page, 'open').locator('button'), at).toHaveCount(6);
 				await expect(state(page, 'closed').locator('button'), at).toHaveCount(2);
 				await expect(state(page, 'off').locator('button'), at).toHaveCount(0);
-				await expect(state(page, 'resting').getByRole('button'), at).toHaveText('Nice!');
+				// NEW-08: no "Nice!" rest any more.
+				await expect(page.locator(`${C10} [data-state="resting"]`), at).toHaveCount(0);
 				const width = await page.evaluate(() => document.documentElement.clientWidth);
 				const buttons = await page.locator(`${C10} button`).evaluateAll((els) =>
 					els.map((el) => {
@@ -127,7 +128,7 @@ test('QA-08: contrast of every label is at least 4.5:1 on its button', async ({ 
 	for (const r of ratios) expect(r).toBeGreaterThanOrEqual(4.5);
 });
 
-test('QA-08: keyboard path: Clap, +4 opens the other four, each sends once, and the fifth fast tap rests on Nice!', async ({
+test('QA-08, AT-CH-05: keyboard path: Clap, +4 opens the other four, each sends once, and fast taps all send', async ({
 	page
 }) => {
 	await openC10(page, { frame: 'phone', phase: 'peak', reduceMotion: false, section: 'C10' });
@@ -146,9 +147,12 @@ test('QA-08: keyboard path: Clap, +4 opens the other four, each sends once, and 
 
 	const clap = closed.locator('[data-rx="clap"]');
 	await clap.focus();
-	for (let i = 0; i < 4; i++) await page.keyboard.press('Enter');
-	await expect(clap).toHaveText('Nice!');
-	await page.keyboard.press('Enter');
-	await expect(page.locator(`${C10} output`)).toHaveAttribute('data-sent', 'love clap clap clap clap');
-	await expect(clap).toHaveText('Clap', { timeout: 3_000 });
+	// NEW-08: five fast taps all send (batched, each op carrying `n`), and the combo names the count.
+	for (let i = 0; i < 5; i++) await page.keyboard.press('Enter');
+	await expect(page.locator(`${C10} output`)).toHaveAttribute('data-sent', 'love clap clap clap clap clap');
+	await expect(clap.locator('[data-combo-badge]')).toHaveText('×5');
+	await expect(clap).toHaveAccessibleName('Clap for Theo, 5');
+	// AT-CH-06: 1.5 s on, the combo ends.
+	await expect(clap.locator('[data-combo-badge]')).toHaveCount(0, { timeout: 3_000 });
+	await expect(clap).toHaveAccessibleName('Clap for Theo');
 });

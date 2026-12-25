@@ -26,7 +26,6 @@
 	import { openDrawer, openSinging } from '$lib/client/shell/history.svelte';
 	import { layout } from '$lib/client/layout.svelte';
 	import { deckTurnId } from '$lib/client/turn/PartyDeck.svelte';
-	import { ops } from '$lib/client/shell/session';
 	import { togglePause } from '$lib/client/shell/pause';
 	import type { TabBarProps } from '$lib/client/nav/TabBar.svelte';
 	import NowBar from './NowBar.svelte';
@@ -47,8 +46,7 @@
 	} from './from-party';
 	import { playheadSec } from '$lib/playhead';
 	import { pill as pillOf } from './pill';
-	import { cheerRefusal } from '$lib/client/cheer/useCheerCooldown.svelte';
-	import { buzzClap } from '$lib/client/turn/buzz.svelte';
+	import { sendCheer } from '$lib/client/cheer/send';
 	import { nowPull, onPullOpen } from './now-pull.svelte';
 	import { pushTo } from '$lib/client/shell/push/push';
 
@@ -254,12 +252,8 @@
 					onopen: openFromPill,
 					// The canvas's side panel; /turn (outside the canvas) has its own at 64em and up.
 					expanded: (onTurn ? layout.size === 'wide' : layout.canvas) ? layout.panelOpen : !!page.state.drawer,
-					// D-06: one Clap op; the cooldown and "Nice!" are the button's, the count the server's.
-					oncheer: () => {
-						if (!party.now) return;
-						buzzClap();
-						ops()?.run({ op: 'react', turnId: party.now.turnId, kind: 'clap' }, { refusalCopy: cheerRefusal });
-					},
+					// D-06, NEW-08: one op carries `n` claps; the stream is the button's, the count the server's.
+					oncheer: (n: number) => void sendCheer({ kind: 'clap' }, n),
 					// G-23 (DL-BLD-205): Get ready opens the drawer on its On deck subpage.
 					...(onTurn ? {} : { onready: () => openDrawer('deck') }),
 					mySong,
