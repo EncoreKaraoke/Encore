@@ -3,15 +3,27 @@
 // a TV that says it shows the intro (D-37, as tv-intro-live.spec.ts).
 import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
-import { openTurnFromBanner, queueReady, readySong, transportTap, UP_BANNER } from '../../world/actors';
+import {
+	NOW_SINGING,
+	NOW_TURN,
+	openNowFromBanner,
+	queueReady,
+	readySong,
+	startFromNow,
+	transportTap,
+	UP_BANNER
+} from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { TV_VIEWPORT } from '../../world/tv';
 import { soundOn } from '../../world/tv-room';
 import { gateSocket } from '../../world/socket-gate';
 import { en } from '$lib/copy/en';
 
-const UP = '[data-turn-screen="up"]';
-const SINGING = '[data-turn-screen="singing"]';
+// Zed starts on /turn, opened by hand; Sam's phones on Now, where the banner's tap takes them (#5906).
+const TURN_UP = '[data-turn-screen="up"]';
+const TURN_SINGING = '[data-turn-screen="singing"]';
+const UP = `${NOW_TURN} [data-now-turn="up"]`;
+const SINGING = NOW_SINGING;
 
 async function tvOn(world: World, browser: import('@playwright/test').Browser) {
 	const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT });
@@ -31,7 +43,7 @@ async function follow(page: Page, href: string): Promise<void> {
 }
 
 test.describe('previewed', () => {
-	test('G-24-AT-04, AT-SH-05: you-up on Discover shows the banner there with no move; its tap opens /turn; after the song, Find a song is Discover and Back is never /turn', async ({
+	test('G-24-AT-04, AT-SH-05: you-up on Discover shows the banner there with no move; its tap opens Now; after the song, Find a song is Search and Back is never /turn', async ({
 		world,
 		browser
 	}) => {
@@ -46,8 +58,8 @@ test.describe('previewed', () => {
 			for (const q of ['caroline', 'prayer']) await readySong(world, sam, q);
 			await queueReady(zed, 'caroline');
 			await zed.goto('/turn');
-			await zed.locator(UP).getByRole('button', { name: en.turn.up.start, exact: true }).click();
-			await expect(zed.locator(SINGING)).toBeVisible({ timeout: 15_000 });
+			await zed.locator(TURN_UP).getByRole('button', { name: en.turn.up.start, exact: true }).click();
+			await expect(zed.locator(TURN_SINGING)).toBeVisible({ timeout: 15_000 });
 			// Sam adds from /search, then goes home: history [/search, /].
 			await queueReady(sam, 'prayer');
 			await follow(sam, '/');
@@ -57,23 +69,23 @@ test.describe('previewed', () => {
 			await expect(sam.locator(UP_BANNER)).toBeVisible({ timeout: 20_000 });
 			expect(new URL(sam.url()).pathname).toBe('/');
 			expect(await sam.evaluate(() => history.length), 'you-up kept Discover').toBe(length);
-			await openTurnFromBanner(sam);
-			const up = sam.locator(UP);
-			await expect(up).toBeVisible();
-			await up.getByRole('button', { name: en.turn.up.start, exact: true }).click();
-			const singing = sam.locator(SINGING);
+			// Its tap opens Now on the turn (#5906), where Start now is.
+			await openNowFromBanner(sam);
+			await expect(sam.locator(UP)).toBeVisible();
+			await startFromNow(sam);
+			const singing = sam.locator(NOW_SINGING);
 			await expect(singing).toBeVisible({ timeout: 15_000 });
 			await singing.getByRole('button', { name: 'End song', exact: true }).click();
 			await sam.getByRole('alertdialog').getByRole('button', { name: 'End my song' }).click();
-			const after = sam.locator('[data-turn-screen="after"]');
+			// Nothing plays after it: Now's card is the empty room's, with Find a song.
+			const after = sam.locator('[data-region="now-page"] [data-now-card="nothing"]');
 			await expect(after).toBeVisible({ timeout: 15_000 });
-			// The spec's "Find another song" is Find a song in the copy.
 			await after.getByRole('button', { name: en.line.findSong }).click();
-			await sam.waitForURL((u) => u.pathname === '/');
-			// Back is the Discover the banner showed over (the tap pushed `/turn`, Find a song took its place), never /turn.
+			await sam.waitForURL((u) => u.pathname === '/search');
+			// Back is the Now the banner pushed over Discover, never /turn.
 			await sam.goBack();
 			await sam.waitForLoadState();
-			expect(new URL(sam.url()).pathname).toBe('/');
+			expect(new URL(sam.url()).pathname).toBe('/now');
 		} finally {
 			await tv.close();
 			await worker.stop();
@@ -106,13 +118,13 @@ test.describe('previewed', () => {
 			await one.goto('/search');
 			await queueReady(one, 'caroline');
 			// Each phone is told by the banner where it is (ENC-NGSH-003: one on /search, two sent home by /turn with no turn
-			// yet); its tap opens You're up.
-			await Promise.all([one, two].map((p) => openTurnFromBanner(p, { timeout: 20_000 })));
+			// yet); its tap opens Now on You're up (#5906).
+			await Promise.all([one, two].map((p) => openNowFromBanner(p, { timeout: 20_000 })));
 			for (const p of [one, two]) await expect(p.locator(UP)).toBeVisible({ timeout: 20_000 });
 			gate.hold();
-			await one.locator(UP).getByRole('button', { name: en.turn.up.start, exact: true }).click();
+			await startFromNow(one);
 			await expect(one.locator(SINGING)).toBeVisible({ timeout: 15_000 });
-			await two.locator(UP).getByRole('button', { name: en.turn.up.start, exact: true }).click();
+			await startFromNow(two);
 			// Its answer is in before the room's update reaches it (`stale`, or ack if the server took it as the same Start).
 			await expect.poll(() => gate.held.some((m) => /"t":"(ack|reject)"/.test(m)), { timeout: 15_000 }).toBe(true);
 			gate.open();

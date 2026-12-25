@@ -5,7 +5,7 @@
   made). The head opens Now in place, as the band's song does. ENC-NGNOW-004 (#5906): on Now (`on="now"`) the same
   head is the page's turn heading and the actions sit under it, the first one full width; Now's rows below have Let
   others go first, so Not yet is the band's alone. `upafter` (#6237) is "You're up after this" and the song's time
-  left, with no actions. -->
+  left, with no actions. After your song on Now (now-b-after): Find a song, then Save to a playlist for it. -->
 <script lang="ts">
 	import { untrack, type Snippet } from 'svelte';
 	import { formatClock } from '$lib/clock';
@@ -16,7 +16,9 @@
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { Button } from '$lib/components/ui/button';
 	import { ops } from '$lib/client/shell/session';
-	import { openNowInPlace } from '$lib/client/shell/history.svelte';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { openNowInPlace, openSaveSheet } from '$lib/client/shell/history.svelte';
 	import { connectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
 	import { deckTurnId } from '$lib/client/turn/PartyDeck.svelte';
 	import { letOthersFirst } from '$lib/client/drawer/line';
@@ -238,7 +240,14 @@
 	</button>
 	{@render children?.()}
 {/if}
-<div class="bact" class:now={onNow} role="group" aria-label={label} hidden={shape === 'upafter'}>
+<div
+	class="bact"
+	class:now={onNow}
+	class:solo={shape === 'after'}
+	role="group"
+	aria-label={label}
+	hidden={shape === 'upafter'}
+>
 	{#if asking}
 		<Button variant="secondary" size="tap" onclick={onkeep}>{w.keepSinging}</Button>
 		<Button variant="danger" size="tap" offline={offline} onclick={endMine}>{w.endIt}</Button>
@@ -276,6 +285,13 @@
 			>
 		{/if}
 		<Button variant="secondary" size="tap" onclick={pick}>{t.line.minePick}</Button>
+	{:else if shape === 'after' && onNow}
+		<Button variant="primary" size="tap" onclick={() => void goto(resolve('/search'))}>{t.line.findSong}</Button>
+		{#if last}
+			<Button variant="secondary" size="tap" offline={offline} onclick={() => openSaveSheet(last.songId)}
+				>{t.turn.yours.save}</Button
+			>
+		{/if}
 	{/if}
 </div>
 {#if onNow}{@render children?.()}{/if}
@@ -350,7 +366,8 @@
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
-	.bact.now > :global(:first-child) {
+	.bact.now > :global(:first-child),
+	.bact.now.solo > :global(*) {
 		grid-column: 1 / -1;
 	}
 </style>

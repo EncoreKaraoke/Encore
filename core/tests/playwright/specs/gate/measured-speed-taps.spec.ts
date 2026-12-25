@@ -5,7 +5,7 @@ import { test, expect, type World } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker } from '../../world/workers';
-import { openTurnFromBanner, queueReady, readySong, UP_BANNER } from '../../world/actors';
+import { NOW_SINGING, openLyrics, openNowFromBanner, queueReady, readySong, UP_BANNER } from '../../world/actors';
 import { BUDGETS_ON } from '../../world/budgets';
 import { en } from '$lib/copy/en';
 import {
@@ -252,10 +252,11 @@ test('CLAIM 11 an Add (+) in an empty room shifts nothing on its way to your tur
 		await ben.waitForTimeout(600);
 		const up = await readState(ben);
 		expect(up.cls, `CLAIM 11 layout shifts from the Add to the banner: ${JSON.stringify(up.shifts)}`).toBe(0);
-		// The banner's tap opens the turn; the song starts by itself, and its lyrics load into a box that already holds
-		// their lines. (The move and You're up's countdown are not measured: neither is this Add's.)
-		await openTurnFromBanner(ben);
-		await expect(ben.locator('[data-turn-screen="singing"]')).toBeVisible({ timeout: 15_000 });
+		// The banner's tap opens Now on the turn; the song starts by itself, and the Singing sheet's lyrics load into a
+		// box that already holds their lines. (The moves and You're up's countdown are not measured: neither is this Add's.)
+		await openNowFromBanner(ben);
+		await expect(ben.locator(NOW_SINGING)).toBeVisible({ timeout: 15_000 });
+		await openLyrics(ben);
 		await ben.waitForTimeout(300);
 		await reset();
 		release();

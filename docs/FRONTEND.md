@@ -1573,7 +1573,7 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   On the canvas (ENC-NGW-008, AT-W-24) the Line pane's own row pushes it as a centre page, with Leave the line ("Your
   songs are kept.") over Remove; both ask in place (`ConfirmPair`), and the ask closes once the server answers.
   The page's body is `now/YourSong.svelte`, which Now's turn card shares.
-- **Your turn on Now** (ENC-NGNOW-004 #5906, part 1): `now/now-turn.ts` takes the band's shape (`bandShapeOf`, from
+- **Your turn on Now** (ENC-NGNOW-004 #5906): `now/now-turn.ts` takes the band's shape (`bandShapeOf`, from
   `/turn`'s `resolveTurnScreen`) and the server's `me.upAfter` (#6237). Next, getting ready, up after this, You're up
   and Couldn't play lead Now with `NowTurn`: another song on stage as one row (`NowCard page slim`), then
   `WideTurn on="now"` (the turn's line as the page's `h2` in the sign's pink, then its action, the first full
@@ -1582,7 +1582,10 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   Now's rows have Let others go first. The server tells the next turn for the whole song before it, and NG-037 splits
   "you're next" from "your turn is starting after it", so up after this is that song's last `UP_AFTER_SEC` (30 s),
   on Now and on the mini-player ("0:12 left · You're up after this"). The fixture state `up-after` puts it there.
-  Singing, after your song, a partner not ready and leaving the line stay as they were until part 2.
+  After your song (now-b-after) is the band's "Nice one" with Find a song and Save to a playlist, then the song that
+  plays now, whole; the song after your own is `justSangOf`, which Now and the mini-player share. While you sing,
+  Now is your song's own card: it has no lyrics yet, so the mini-player's row and the banner keep the Singing sheet
+  then (#6264). Every other tap on either opens Now (NG-037 rule 6).
 - **Cheers on Now** (ENC-NGNOW-006 #5908, ENC-NGBE-009 #5934, NEW-01): on someone else's song, `CheersRow` in place
   of the accordion. It shows your last 4 different cheers, newest first (the server's `me.recentCheers`, `cheerRow`),
   seeded with Clap, Love, On fire and Star, then ⋯. One tap sends (`sendCheer`), a halo flashes on the pressed one,
@@ -3415,9 +3418,10 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
   `onYouUp` buzzes once and, on a phone, shows the You're up banner (ENC-NGSH-003, `UpBanner.svelte` in the (client)
   layout, its timer in `up-banner.ts`) over whatever tab you're on, with no move: a `role="status"` bar under the
   status bar, "You're up" in the sign face and the song with its intro count, above the sheets and the dock. It goes
-  after 5 s (`UP_BANNER_MS`), or at once on a tap, which opens `/turn`'s You're up (its name says so: "Open your
-  turn"), or when `/turn` opens any other way. That tap, and the mini-player's
-  row in your intro or failed state, open `/turn` until Now has the turn states (#5906). On the wide canvas the band
+  after 5 s (`UP_BANNER_MS`), or at once on a tap, which opens Now on your turn (its name says so: "Open Now"), or
+  when Now or `/turn` opens any other way; it doesn't show over either. Your song already playing, the tap opens the
+  Singing sheet instead, as the mini-player's row does, until Now has lyrics (#6264). A turn told up after the song
+  playing (#6237) gets its banner in that song's last 30 s, once (NG-037 rule 3). On the wide canvas the band
   is the turn, so there's no banner (ENC-NGW-004). AR-31's guard keeps `/turn` only for a phone with a turn queued or
   on stage. The banner shows once per start: a phone that redials during its intro is told again as a `turn.you-up`
   event (#4628); the tab acts on each turn's first telling only, kept in `sessionStorage` (`you-up-told.ts`), so a

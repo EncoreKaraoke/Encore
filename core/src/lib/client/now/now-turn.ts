@@ -30,4 +30,4 @@ export function nowTurnOf(shape: BandShape, upAfterSec: number | null): NowTurn 
 
 /** The states Now leads with your turn's card; the others keep the song on stage first. */
 export const nowTurnCard = (s: NowTurn): boolean =>
-	s === 'next' || s === 'prep' || s === 'upafter' || s === 'up' || s === 'failed';
+	s === 'next' || s === 'prep' || s === 'upafter' || s === 'up' || s === 'failed' || s === 'after';
