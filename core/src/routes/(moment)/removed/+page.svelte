@@ -8,6 +8,7 @@
 	import { t } from '$lib/copy';
 	import { toast } from '$lib/ui/toast';
 	import MomentShell from '$lib/client/moment/MomentShell.svelte';
+	import { here } from '$lib/client/wide/here';
 	import { forgetRemoved, removedWaiting, restoreCheck } from '$lib/client/moment/restored';
 	import { Button } from '$lib/components/ui/button';
 
@@ -52,7 +53,7 @@
 </script>
 
 <!-- ENC-NGSH-004 (removed): the title and line alone, no disc; the main way out is "Join another room". -->
-<MomentShell screen="S-08" title={t.state.removed.title} text={t.state.removed.body(removed?.name)}>
+<MomentShell screen="S-08" title={t.state.removed.title} text={here(t.state.removed.body(removed?.name))}>
 	{#snippet actions()}
 		<Button variant="primary" size="action" block href={resolve('/join')} data-sveltekit-replacestate
 			>{t.state.removed.joinAnother}</Button

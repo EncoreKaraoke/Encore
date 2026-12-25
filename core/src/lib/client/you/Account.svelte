@@ -29,10 +29,12 @@
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 	import { closeSheetTo, openPasswordSheet, openSheetCold } from '$lib/client/shell/history.svelte';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
+	import { hereAll } from '$lib/client/wide/here';
 
 	/** `cold`: this is a cold load of `/you/account/password` (AR-32). */
 	let { cold = false }: { cold?: boolean } = $props();
-	const a = t.you.account;
+	// AT-W-29: "this device" on the canvas.
+	const a = $derived(hereAll(t.you.account));
 	const ACCOUNT = '/you/account';
 	const YOU = '/you';
 
@@ -40,10 +42,10 @@
 	const hasLogin = $derived(!!party.me?.hasLogin);
 	const online = $derived(party.connection === 'online');
 
-	// Back (§6): the entry before when it is /you, else /you in this one's place.
+	// Back (§6): the entry before when it is /you or Profile (ENC-NGSET-011), else /you in this one's place.
 	let fromYou = false;
 	afterNavigate((nav) => {
-		fromYou = nav.type !== 'enter' && nav.from?.url.pathname === YOU;
+		fromYou = nav.type !== 'enter' && [YOU, '/profile'].includes(nav.from?.url.pathname ?? '');
 	});
 	function back(): void {
 		if (fromYou && hasAppEntryBefore()) history.back();

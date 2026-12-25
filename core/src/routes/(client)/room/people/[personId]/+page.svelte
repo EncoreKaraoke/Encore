@@ -1,36 +1,39 @@
-<!-- C-11 Person (/room/people/{id}): one person in the room tonight, from D-20's people. The chip, About (Tonight,
-  Songs tonight), then for anyone else Actions (the host's Make host, everyone's Remove from the room, D-24, with
-  Undo), or for yourself C-01's Host row. In RoomShell with the `people` control: locked or offline, Remove is
-  disabled. Someone not in the room is S-03 on arrival (the server load); removed elsewhere meanwhile, the page goes
-  to C-10. See docs/FRONTEND.md#c-11-person. -->
+<!-- C-11 Person (/room/people/{id}, ENC-NGSET-007 settings-person, -asked, -remove; AT-SET-20): one person in the room
+  tonight, from D-20's people. In the line (their songs, with each one's place), then for anyone else the host's
+  "Sam can" switches, Make host (asked in its row, with Undo) and Remove from the room (asked in its row, D-24, its
+  toast's Undo brings them back). For yourself, C-01's Host row instead (kept, RoT §3.1.6). In RoomShell with the
+  `people` control: locked or offline, the rows are off. Someone not in the room is S-03 on arrival (the server load);
+  removed elsewhere meanwhile, the page goes to C-10. No sheet or alert (NG-069). See docs/FRONTEND.md#c-11-person. -->
 <script lang="ts">
 	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { t } from '$lib/copy';
+	import { ord, t } from '$lib/copy';
+	import { SEP } from '$lib/copy/sep';
 	import { party } from '$lib/party/store.svelte';
 	import { api } from '$lib/party/api';
-	import type { PersonView } from '$lib/party/types';
+	import type { PersonView, TurnView } from '$lib/party/types';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { openSheet } from '$lib/client/shell/history.svelte';
 	import { pressOnLoad } from '$lib/client/shell/press-on-load.svelte';
 	import { openLocked } from '$lib/client/host/locked.svelte';
-	import { handOver } from '$lib/client/host/host-controls';
-	import { sinceTime } from '$lib/client/host/take-host';
+	import { cancelInvite, handOver } from '$lib/client/host/host-controls';
 	import RoomShell from '$lib/client/room/RoomShell.svelte';
 	import { hostStateOf } from '$lib/client/drawer/controls';
 	import { hostRowOf, locksOf } from '$lib/client/room/hub';
 	import { liveHost } from '$lib/client/room/host-now.svelte';
 	import { hasAppEntryBefore } from '$lib/client/shell/back';
-	import { takeOutTurnsOf, tonightOf } from '$lib/client/room/people';
+	import { takeOutTurnsOf } from '$lib/client/room/people';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
-	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
-	import Close from '$lib/components/enc/icons/Close.svelte';
+	import SettingsConfirmRow from '$lib/components/enc/settings/SettingsConfirmRow.svelte';
+	import SettingsPendingRow from '$lib/components/enc/settings/SettingsPendingRow.svelte';
+	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
 	import Host from '$lib/components/enc/icons/Host.svelte';
 	import Lock from '$lib/components/enc/icons/Lock.svelte';
 
 	const k = t.room.person;
+	const ask = t.confirm.inRow;
 	const PEOPLE = '/room/people';
 	const id = $derived(page.params.personId ?? '');
 	const meId = $derived(party.me?.singerId);
@@ -39,15 +42,16 @@
 	let held = $state<PersonView | null>(null);
 	const person = $derived(live ?? held);
 	const me = $derived(id === meId);
-	const online = $derived(party.connection === 'online');
 	const host = $derived(party.room?.host ?? null);
 	const iAmHost = $derived(!!meId && host?.by.singerId === meId);
 
-	let now = $state(Date.now());
-	$effect(() => {
-		const tick = setInterval(() => (now = Date.now()), 60_000);
-		return () => clearInterval(tick);
-	});
+	// In the line: their turns, as the singer or the partner, in the line's order; a row's place is where it stands in it.
+	const turns = $derived(
+		party.lineOrder
+			.map((tid) => party.turnView(tid))
+			.filter((v): v is TurnView => !!v && (v.singer.id === id || v.partner?.id === id))
+	);
+
 	const hostName = $derived((host && party.people.get(host.by.singerId)?.firstName) || t.singer.host);
 	// The row reads the host as it stands now: a quiet host's locks lift at `opensAt` (#5018).
 	const hostLive = liveHost();
@@ -60,8 +64,8 @@
 		openSheet('', 'take-host');
 	}
 	const myName = $derived((meId && party.people.get(meId)?.firstName) || t.state.someone);
-	// C-11's parity pair (`?state=confirm-rmguest`): Remove from the room's confirm, the actions' one confirm row.
-	pressOnLoad('confirm-rmguest', '[data-region="person-actions"] button[data-ask]', () => live);
+	// C-11's parity pair (`?state=confirm-rmguest`): Remove from the room asked in its row.
+	pressOnLoad('confirm-rmguest', '[data-region="person-actions"] [data-confirm-row]', () => live);
 
 	// §6: leaving after a removal goes back to C-10 when that is the page before, else replaces this entry with it.
 	let cameFrom: string | null = null;
@@ -86,8 +90,8 @@
 		}
 	});
 
-	/** D-24: they and their turns leave at once; the toast's Undo brings both back. A refusal puts them back and is
-	 *  the confirm's to answer (C-24 for `locked`, Couldn't save), except one already gone, which goes to C-10. */
+	/** D-24: they and their turns leave at once; the toast's Undo brings both back. A refusal puts them back: `locked`
+	 *  is C-24's, any other Couldn't save; one already gone goes to C-10. */
 	async function remove(): Promise<void> {
 		const who = live;
 		if (!who) return;
@@ -104,7 +108,9 @@
 			if (res.code === 'not_found' || res.code === 'stale') return gone();
 			putBack();
 			if (was && !party.people.has(who.id)) party.people.set(who.id, was);
-			throw { code: res.code };
+			if (res.code === 'locked') openLocked('people');
+			else toast.fail(t.state.couldntSave);
+			return;
 		}
 		toast.undo(
 			k.toastRemoved(who.firstName),
@@ -114,44 +120,47 @@
 		leave();
 	}
 
-	// D-02: the invite first, then C-23, where it waits and can be cancelled.
-	let inviting = false;
-	async function makeHost(e: MouseEvent): Promise<void> {
-		e.preventDefault();
+	// D-02 Make host, asked in its row: "Asked Sam to host" with Undo, which takes the invite back. The server keeps one
+	// invite, so asking Sam replaces one waiting for someone else.
+	const invite = $derived(host?.invite?.to.singerId === id ? host.invite : null);
+	let inviting = $state(false);
+	async function makeHost(): Promise<void> {
 		const who = live;
 		if (inviting || !who) return;
 		inviting = true;
 		const sent = await handOver(who.id);
 		inviting = false;
 		if (sent === 'gone') return gone();
-		if (!sent) return void toast.fail(t.state.couldntSave);
-		toast.info(t.toast.host.inviteSent(who.firstName));
-		await goto(resolve('/room/host'));
+		if (!sent) toast.fail(t.state.couldntSave);
+	}
+	async function undoInvite(): Promise<void> {
+		if (invite && !(await cancelInvite(invite.id))) toast.fail(t.state.couldntSave);
 	}
 </script>
 
 <RoomShell title={person?.name ?? ''} back={PEOPLE} control="people" screen="C-11">
 	{#if person}
 		<div class="person">
-			<div class="chip" data-region="person-head">
-				<!-- Not marked away: About's Tonight row already says "Away 12 min", so the chip would repeat it. -->
-				<SingerChip
-					person={{ ...person, away: false, ...(me ? { name: t.room.people.you(person.name) } : {}) }}
-					size="lg"
-					showHost
-				/>
-			</div>
-			<SettingsGroup title={k.about}>
-				<SettingsRow
-					label={t.room.sheet.tonight}
-					control={{ kind: 'info', value: tonightOf(person, me, now, sinceTime) }}
-				/>
-				<SettingsRow label={k.songs} control={{ kind: 'info', value: String(person.sungTonight) }} />
-			</SettingsGroup>
+			{#if turns.length}
+				<div data-region="person-line">
+					<SettingsGroup title={t.search.row.inLine}>
+						{#each turns as turn (turn.id)}
+							{@const place = party.lineOrder.indexOf(turn.id) + 1}
+							{@const sub = [turn.song.artist, place ? ord(place) : ''].filter(Boolean).join(SEP)}
+							<div class="turn" data-turn={turn.id}>
+								<SongArt song={turn.song} />
+								<span class="tx">
+									<span class="t1">{turn.song.title}</span>
+									{#if sub}<span class="t2">{sub}</span>{/if}
+								</span>
+							</div>
+						{/each}
+					</SettingsGroup>
+				</div>
+			{/if}
 			{#if me}
-				<!-- C-01 §4's Host row, as the hub's (the prototype's hostRow): one row. The lean row's Take host has no hint,
-					 and no HOST badge: the name chip above already carries it. -->
-				<SettingsGroup title={t.singer.you}>
+				<!-- C-01 §4's Host row, as the hub's (the prototype's hostRow): one row. -->
+				<SettingsGroup flat>
 					<SettingsRow
 						label={hostRow.label}
 						helper={hostRow.helper}
@@ -161,32 +170,22 @@
 				</SettingsGroup>
 			{:else}
 				<div data-region="person-actions">
-					<SettingsGroup title={k.actions}>
-						{#if iAmHost}
-							<SettingsRow
-								label={k.makeHost}
-								icon={Host}
-								control={{ kind: 'navigate', href: resolve('/room/host'), onnavigate: (e) => void makeHost(e) }}
-								disabledReason={host?.invite ? t.host.ctl.handWaiting : online ? undefined : t.state.conn.chip}
+					<SettingsGroup flat>
+						{#if iAmHost && invite}
+							<SettingsPendingRow
+								label={ask.askedHost(person.firstName)}
+								action={t.toast.undo}
+								onaction={() => void undoInvite()}
 							/>
+						{:else if iAmHost}
+							<SettingsRow label={k.makeHost} control={{ kind: 'action', onselect: makeHost }} />
 						{/if}
-						<SettingsRow
+						<SettingsConfirmRow
 							label={k.remove}
-							icon={Close}
-							control={{
-								kind: 'destructive',
-								confirm: {
-									title: k.confirmTitle(person.firstName),
-									body: k.confirmBody(person.firstName),
-									confirmLabel: t.line.menuRemove,
-									icon: Close,
-									danger: true,
-									offline: !online,
-									locked: party.me?.capabilities.people === 'locked',
-									onlocked: () => openLocked('people'),
-									onconfirm: remove
-								}
-							}}
+							question={ask.remove(person.firstName).ask}
+							keep={t.state.cancel}
+							act={ask.remove(person.firstName).act}
+							onconfirm={remove}
 						/>
 					</SettingsGroup>
 				</div>
@@ -196,28 +195,31 @@
 </RoomShell>
 
 <style>
-	/* One column no wider than the page: an auto column would grow to the rows' min-content (C-11's Take host). */
+	/* One column no wider than the page: an auto column would grow to the rows' min-content. */
 	.person {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: var(--enc-space-lg);
 		min-width: 0;
 	}
-	/* The action rows keep their icon beside the text, which wraps (§3: nothing moves under at 320). */
-	.person :global(:is(button, a).setr) {
-		flex-wrap: nowrap;
+	.turn {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-md);
+		min-height: var(--enc-size-tap);
+		padding: var(--enc-space-xs) var(--enc-space-base);
 	}
-	.chip {
+	.tx {
+		display: grid;
+		min-width: 0;
 		overflow-wrap: anywhere;
 	}
-	/* The chip sits up under Back and the title (§3), as the prototype's `.mehead`. */
-	.chip {
-		margin-top: calc(var(--enc-space-md) * -1);
+	.t1 {
+		font-size: var(--enc-font-size-phone-body);
+		color: var(--enc-color-text-primary);
 	}
-	/* R2-31, lit means live: on a big screen the identity chip doesn't glow, as You's (G-29). */
-	@media (width >= 64em) {
-		.chip :global(.chip.lg) {
-			box-shadow: none;
-		}
+	.t2 {
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
 	}
 </style>

@@ -1,6 +1,6 @@
-<!-- G-29 You (/you): your chip and party, then three groups of C13 rows (Room settings' door is the Room tab's ⚙ alone,
-  AT-SET-13): About you (name, account, nights, playlists), This phone (phone settings,
-  help) and Leave (G-37's three confirms). Renders from the party store; the one fetch is the nights count (D-35), "–"
+<!-- G-29 You (/you): your chip and party, then two groups of C13 rows (Room settings' door is the Room tab's ⚙ alone,
+  AT-SET-13): About you (name, account, nights, playlists) and Leave (G-37's three confirms). This phone's switches and
+  Help are Profile's (ENC-NGSET-011). Renders from the party store; the one fetch is the nights count (D-35), "–"
   until it answers; nothing else here writes.
   See docs/FRONTEND.md#g-29-you and #leave-log-out-delete-history-g-37. -->
 <script module lang="ts">
@@ -11,20 +11,19 @@
 <script lang="ts">
 	import { untrack, type Component } from 'svelte';
 	import { page } from '$app/state';
-	import { afterNavigate, goto } from '$app/navigation';
-	import { resolve } from '$app/paths';
+	import { afterNavigate } from '$app/navigation';
 	import { t } from '$lib/copy';
 	import { api } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';
 	import { playlists } from '$lib/client/playlists/playlists.svelte';
 	import { forgetThisPhone, ownerOf } from '$lib/client/playlists/cache';
-	import { finishMoment } from '$lib/client/shell/history.svelte';
 	import { focusPageHeading } from '$lib/components/enc/page-heading';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 	import TabHeader from '$lib/client/nav/TabHeader.svelte';
 	import DiscoverBack from '$lib/client/wide/DiscoverBack.svelte';
+	import { here, hereAll } from '$lib/client/wide/here';
 	import { loadNights, nightsCount, nightsDeleted } from './nights';
-	import { leaveOutcome } from './leave';
+	import { leaveRoom, toJoin } from './exits';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { sheetsClosed } from '$lib/components/enc/sheet/back-hold';
 	import Check from '$lib/components/enc/icons/Check.svelte';
@@ -33,17 +32,12 @@
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import Close from '$lib/components/enc/icons/Close.svelte';
 	import Heart from '$lib/components/enc/icons/Heart.svelte';
-	import Info from '$lib/components/enc/icons/Info.svelte';
 	import Mic from '$lib/components/enc/icons/Mic.svelte';
 	import Moon from '$lib/components/enc/icons/Moon.svelte';
-	import Settings from '$lib/components/enc/icons/Settings.svelte';
 	import Star from '$lib/components/enc/icons/Star.svelte';
 	import User from '$lib/components/enc/icons/User.svelte';
-	import { announceSession } from '$lib/session-channel';
 
-	/** ENC-NGSH-001: Profile, pushed from the avatar, shows these rows until ENC-NGSET-011 builds its own page. */
-	let { profile = false }: { profile?: boolean } = $props();
-	const h = t.you.home;
+	const h = $derived(hereAll(t.you.home));
 	const me = $derived(party.me ? party.personView(party.me.singerId) : null);
 	const online = $derived(party.connection === 'online');
 
@@ -67,9 +61,9 @@
 
 	/** A G-37 confirm's copy as Confirm's props; one open when the phone goes offline waits, saying why (S-06). */
 	const confirmOf = (c: { title: string; body: string; yes: string }, icon: Component = Close) => ({
-		title: c.title,
-		body: c.body,
-		confirmLabel: c.yes,
+		title: here(c.title),
+		body: here(c.body),
+		confirmLabel: here(c.yes),
 		// The prototype's icon on the danger button: `close`, or `user` for Log out (02 C9).
 		icon,
 		// §3: danger rows, a red icon and label and no chevron (C-SET-06).
@@ -77,16 +71,6 @@
 		offline: !online
 	});
 
-	/** Off the room: this phone forgets them and goes to /join (AR-30: Back never reaches /you with it again). */
-	async function toJoin(code: string | undefined): Promise<void> {
-		// Their playlist copies go with them, before the next guest on this phone can read them (#2645 review).
-		forgetThisPhone();
-		// G-02's Back goes to the room's G-01.
-		await goto(resolve('/join'), { replaceState: true, ...(code ? { state: { left: code } } : {}) });
-		// #996: this phone's other tabs hear it at once (`session.ts` asks the guard again). After the move, so this
-		// tab's own ask can't race it.
-		announceSession();
-	}
 	// G-37's three, through the server, never queued offline (AR-23). False when the phone was no longer in the room:
 	// it goes to /join as Leave does, not to a Couldn't save that can never succeed (#5369).
 	async function post(run: () => ReturnType<typeof api.post>): Promise<boolean> {
@@ -106,26 +90,12 @@
 			fn();
 			if (document.activeElement === document.body) focusPageHeading();
 		});
-	async function leave(): Promise<void> {
-		// Read before the request: the leave can clear the room from `party` before it returns.
-		const code = party.room?.code;
-		if (leaveOutcome(await api.post('/api/room/leave')) === 'ended') {
-			// The night ended while this phone slept: S-07, not a dead-end Couldn't save (#4976). The confirm closes as
-			// the page goes.
-			await finishMoment('/ended');
-			announceSession();
-			return;
-		}
-		await toJoin(code);
-		// After the move, so /join's toaster shows it at the top (C-TST-01).
-		toast.info(t.toast.you.left, { icon: Check });
-	}
 	async function logOut(): Promise<void> {
 		if (!(await post(() => api.delete('/api/me/session', {})))) return;
 		// This phone forgets you: your playlists' copies go, no Log out row, and Account reads Tonight (§5).
 		forgetThisPhone();
 		party.applyDelta({ type: 'me.patch', patch: { kept: false, hasLogin: false } });
-		afterConfirm(() => toast.info(t.toast.you.loggedOut, { icon: Check }));
+		afterConfirm(() => toast.info(here(t.toast.you.loggedOut), { icon: Check }));
 	}
 	async function deleteHistory(): Promise<void> {
 		if (!(await post(() => api.delete('/api/me/history', {})))) return;
@@ -160,20 +130,12 @@
 	}
 </script>
 
-<!-- Inside Profile's push frame (`profile`) it is that page's body, so a `div`, under the frame's own title. -->
-<svelte:element
-	this={profile ? 'div' : 'main'}
-	data-screen="G-29"
-	class={['g29', { pushed: profile }]}
-	onclickcapture={noteOpener}
->
+<main data-screen="G-29" class="g29" onclickcapture={noteOpener}>
 	<!-- S-01-AT-06: the banner above the head, so Try again comes before the avatar in focus order (as on Singing). -->
 	<ScreenBanner />
-	{#if !profile}
-		<TabHeader title={t.nav.you}>
-			{#snippet lead()}<DiscoverBack />{/snippet}
-		</TabHeader>
-	{/if}
+	<TabHeader title={t.nav.you}>
+		{#snippet lead()}<DiscoverBack />{/snippet}
+	</TabHeader>
 
 	{#if me}
 		<div class="me" data-region="me">
@@ -208,13 +170,6 @@
 		</SettingsGroup>
 	</div>
 
-	<div data-region="group-phone">
-		<SettingsGroup title={h.groupPhone} level={2}>
-			<SettingsRow label={t.you.phone.title} icon={Settings} control={{ kind: 'navigate', href: '/you/phone' }} />
-			<SettingsRow label={t.you.help.title} icon={Info} control={{ kind: 'navigate', href: '/you/help' }} />
-		</SettingsGroup>
-	</div>
-
 	<div data-region="group-leave">
 		<SettingsGroup title={h.groupLeave} level={2}>
 			<div data-row="leave">
@@ -224,7 +179,7 @@
 					offline={!online}
 					control={{
 						kind: 'destructive',
-						confirm: { ...confirmOf(t.confirm.leave), onconfirm: leave }
+						confirm: { ...confirmOf(t.confirm.leave), onconfirm: leaveRoom }
 					}}
 				/>
 			</div>
@@ -252,7 +207,7 @@
 			{/if}
 		</SettingsGroup>
 	</div>
-</svelte:element>
+</main>
 
 <style>
 	.g29 {
@@ -261,10 +216,6 @@
 		gap: var(--enc-space-lg);
 		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
 		min-width: 0;
-	}
-	/* In Profile's frame, which gives the page its inset. */
-	.g29.pushed {
-		padding: 0;
 	}
 	/* §3: the chip pulled up under the title, the party's line under it. */
 	.me {
@@ -282,11 +233,8 @@
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}
-	/* 320: the title and the chip's name step down. */
+	/* 320: the chip's name steps down. */
 	@media (width <= 22.5em) {
-		h1 {
-			font-size: var(--enc-font-size-phone-title);
-		}
 		.mechip :global(.chip.lg) {
 			font-size: var(--enc-font-size-phone-label);
 		}

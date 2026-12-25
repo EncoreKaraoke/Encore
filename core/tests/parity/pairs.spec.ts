@@ -36,7 +36,7 @@ import {
 	type Run
 } from './harness';
 import { settledWords, UI_WORDS, WORDS_ANNOTATION, WORDS_TAG } from './words';
-import { PAIRS } from './pairs';
+import { PAIRS as GENERATED } from './pairs';
 import { isOverrideKey } from '../../src/lib/server/dev/fixture-registry';
 import { seedPrototypeLibrary, seedPrototypeReports } from './admin-library';
 import { attachSemantic, attachShots, labelPair } from './report/attach';
@@ -54,6 +54,12 @@ import {
 } from './tv-semantic';
 import { readScreen, settledScreen, TV_SCREEN_MAPS } from './tv-semantic-screens';
 import { soundOn } from '../playwright/world/tv-room';
+
+/** Screens the app removed on purpose (intended diff), whose generated pairs no longer run. */
+const REMOVED = new Map([
+	['G-35', "ENC-NGSET-011: Phone settings (/you/phone) is gone; its switches are Profile's rows (AT-SET-26)"]
+]);
+const PAIRS = GENERATED.filter((p) => !REMOVED.has(p.screen));
 
 const PROTO = `http://127.0.0.1:${process.env.ENCORE_PARITY_PORT}`;
 
@@ -247,8 +253,6 @@ const BAR_BAND = new Set([
 	'G-18',
 	'G-19',
 	'G-29',
-	// Phone settings reaches under the bar at 320 with the lean copy.
-	'G-35',
 	'G-36',
 	'C-01',
 	'C-03',
@@ -460,6 +464,8 @@ const MINI_037 =
 	"#5899 (intended diff): the mini-player's NG-037 rule, line 1 the song and line 2 its singer then your status, 62 px tall; the prototype's bar is the older one-line pill (singer · title), 49 px";
 const TABS_NGSH =
 	"#5898 (intended diff): ENC-NGSH-001's tabs Room · Search · You; the prototype's bar is Discover · Playlists · You";
+const FLAT_NGSET_007 =
+	'ENC-NGSET-007 (intended diff): C-11 is flat settings rows, no name-chip head, and Remove from the room asks in its row; the prototype heads the page with the name chip and asks in a sheet';
 const G34_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar and Save picture pinned above it sit 18 px higher than the prototype's";
 const G34_SING =
@@ -1001,11 +1007,6 @@ for (const [k, vps] of [
 	["G-06 Can't make tonight group", ['w1440']]
 ] as const)
 	for (const vp of vps) PHONE_KNOWN[k]![vp] = PHONE_KNOWN[k]!.w1280;
-// #5848 (intended diff): one text size (owner ruling Dec 18). Phone settings (G-35) has no Bigger text row and the
-// prototype still draws it, so the rows below it sit higher. At 1280 it still matches (CI on #5850), and You (G-29)
-// matches wherever it did before (its 320 mark, G29_ROWS, is older).
-const ONE_SIZE = '#5848 one text size (owner ruling Dec 18): Bigger text row removed; the prototype still draws it';
-PHONE_KNOWN['G-35 Default (can buzz)'] = { p390: ONE_SIZE, p320: ONE_SIZE, t768: ONE_SIZE, w1024: ONE_SIZE };
 // ENC-NGSET-003 (intended diff): Room settings is one flat page, Tonight on top, where the prototypes draw C-01's hub
 // (host card, checklist, area list) and the H-03/H-04 checklist, H-09's row and H-10's sheet over it. You (G-29) has no
 // Room settings row, and Discover's pin (G-05) carries the gear to it. The prototypes are pinned, so the pairs differ.
@@ -1218,6 +1219,16 @@ const PART_MARKS: { part: string; why: string; runs: [string, (keyof typeof VIEW
 			['S-04 Playlist rows (3)', ['p390', 'p320']],
 			['S-04 Tiles grid (crates)', ['p390', 'p320']],
 			['S-04 Shelves of tiles (Discover)', ['p390', 'p320']]
+		]
+	},
+	{
+		// #6226's flat C-11, at the phone sizes where it fails the page (#6226 CI). Its other runs pass; You @p320
+		// keeps its own mark above.
+		part: 'the flat person page (ENC-NGSET-007)',
+		why: FLAT_NGSET_007,
+		runs: [
+			['C-11 You', ['p390']],
+			['C-11 Confirm', ['p390', 'p320', 'w1440']]
 		]
 	}
 ];
@@ -1516,9 +1527,6 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	...Object.fromEntries(
 		MATRIX_AXES.flatMap(([k, panel, why = PREP_CLOCK]) => panel.map((vp) => [`${k} panel @${vp}`, { why }]))
 	),
-	// #5848 (intended diff): beside the open panel G-35's page at 1024 is narrower than at 1280 (PHONE_KNOWN's ONE_SIZE);
-	// at 1280 and 1440 the panel runs pass (#5881).
-	'G-35 Default (can buzz) panel @w1024': { why: ONE_SIZE },
 	'G-29 late phase panel': IDLE_PANEL,
 	'G-30 packed (long names) panel': { why: G30_FIRST },
 	'G-34 Tonight, last call panel': IDLE_PANEL,
@@ -1662,6 +1670,14 @@ const still = (p: Page) => p.waitForFunction(stillNow, undefined, { timeout: SET
 async function sheetIn(page: Page, proto: Page): Promise<void> {
 	if (!(await proto.locator('.sheet[role="dialog"]').count())) return;
 	await page.getByRole('dialog').or(page.getByRole('alertdialog')).first().waitFor({ timeout: SETTLE_MS });
+	await still(page);
+}
+
+/** Confirms the app asks in their row (ENC-NGSET-007), where the prototype opens a sheet: the open row is waited for,
+ *  not a dialog. */
+const IN_ROW_CONFIRM = new Set(['C-11 Confirm']);
+async function rowAsks(page: Page): Promise<void> {
+	await page.locator('[data-confirm-row="open"]').first().waitFor({ timeout: SETTLE_MS });
 	await still(page);
 }
 
@@ -1890,11 +1906,6 @@ const MATRIX_UNMARKED: [string, string, string[]][] = [
 	['G-29 someone-else-host (Alex, 1 locked)', PASSED, WIDE_ALL],
 	['G-29 late phase', PASSED, ['@w1440']],
 	['G-29 packed (long names)', PASSED, WIDE_ALL],
-	[
-		'G-35 Default (can buzz)',
-		'passes at 1280 without its Bigger text row (#5850 CI); 1440 is wider, and so are both beside the panel (#5881)',
-		['@w1440', '@w1280 panel', '@w1440 panel']
-	],
 	['G-30 default', PASSED, WIDE_ALL],
 	['G-31 not kept', PASSED, WIDE_ALL],
 	['G-34 Past night (with a duet)', PASSED, WIDE_ALL],
@@ -1966,6 +1977,10 @@ const MATRIX_UNMARKED: [string, string, string[]][] = [
 	['S-04 Playlist rows (3)', TABS_WIDE, PANEL_ALL],
 	['S-04 Tiles grid (crates)', TABS_WIDE, PANEL_ALL]
 ];
+
+test('each removed screen still has generated pairs, so its REMOVED row is not stale', () => {
+	expect([...REMOVED.keys()].filter((s) => !GENERATED.some((p) => p.screen === s))).toEqual([]);
+});
 
 // #5753: a screen PR that marks a pair at 100 % meets the runs only the nightly's matrix makes of it here, on the PR.
 test('every run only the matrix makes of a pair marked at 100 % has a mark or a MATRIX_UNMARKED reason', () => {
@@ -2196,7 +2211,8 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 			}
 			test.skip(panel && !!panelSkip(pair), panelSkip(pair));
 			if (panel) await openPanel(page, proto);
-			if (!tv) await sheetIn(page, proto);
+			if (IN_ROW_CONFIRM.has(`${pair.screen} ${pair.name}`)) await rowAsks(page);
+			else if (!tv) await sheetIn(page, proto);
 			if (pair.mode === 'visual') {
 				// The prototype's screenshot, taken in this run, is the expected file (QA-04).
 				const base = `${pair.screen}-${pair.name.replace(/\W+/g, '-')}-${vp}${axis.replace(/ /g, '-')}`;

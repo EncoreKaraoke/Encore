@@ -320,7 +320,12 @@
 					aria-label={t.room.addScreen.title}
 					data-region="screen-add"
 					transition:slide={{ duration: motion.ms('tap') }}
-					onintroend={(e) => e.currentTarget.scrollIntoView({ block: 'nearest' })}
+					onintroend={(e) => {
+						// After the handler: Svelte drops the slide's held height only once introend returns, and an invite that
+						// landed mid-slide has made the plate taller than that (#6241).
+						const el = e.currentTarget;
+						void tick().then(() => el.scrollIntoView({ block: 'nearest' }));
+					}}
 				>
 					<AddScreenBody
 						invite={inv.invite}

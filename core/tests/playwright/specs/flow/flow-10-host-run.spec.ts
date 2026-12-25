@@ -133,7 +133,7 @@ for (const [vp, size] of Object.entries(VIEWPORTS)) {
 			for (const row of await rows.all()) await expect(row).toContainText('Remove', QUICK);
 			await page.goto('/room/people?at=theo');
 			await expectScreen(page, 'C-10');
-			await expect(page.locator('[data-screen="C-10"]')).toContainText('Here (7)', QUICK);
+			await expect(page.locator('[data-screen="C-10"] [data-person="priya"]')).toBeVisible(QUICK);
 			await page.goto('/room/people/priya?at=theo');
 			await expectScreen(page, 'C-11');
 			await expect(page.getByRole('button', { name: 'Remove from the room' })).toBeVisible(QUICK);

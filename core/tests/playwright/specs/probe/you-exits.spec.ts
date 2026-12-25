@@ -8,6 +8,7 @@ import { queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { toast } from '../../world/toast';
 import { en } from '$lib/copy/en';
+import { deviceWords } from '$lib/components/enc/device-words';
 import { quality, watchQuality } from '../../../parity/quality';
 
 const YOU = '[data-screen="G-29"]';
@@ -56,7 +57,8 @@ test.describe('previewed', () => {
 				if (width >= 600) {
 					// The canvas asks in the row, focus on Cancel (ENC-NGW-002, AT-W-05).
 					const pair = page.locator('[data-region="confirm-pair"]');
-					await expect(pair).toContainText(EXITS[exit].title);
+					// AT-W-29: in the canvas's words ("Log out on this device?").
+					await expect(pair).toContainText(deviceWords(EXITS[exit].title));
 					await expect(pair.locator('[data-cancel]')).toBeFocused();
 					if (width === 1280) await shot(page, `${exit}-w1280`);
 					const opts = width >= 1024 ? { encoreAllowed: ['Encore'] } : {};

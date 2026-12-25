@@ -244,7 +244,7 @@ export const STATES = {
 	'new-list': 'new-list',
 	'add-all': 'add-all',
 	'admin-door': 'admin-door',
-	/** G-35 §5's Can't buzz: `/you/phone` drawn as a phone with no `navigator.vibrate` would (the page reads the state);
+	/** G-35 §5's Can't buzz: `/profile` drawn as a phone with no `navigator.vibrate` would (the page reads the state);
 	 *  the room is unchanged. */
 	'no-buzz': 'no-buzz',
 	/** G-17: `/playlists/<id>` with Delete playlist's confirm open (the page opens it on load); nothing is deleted. */

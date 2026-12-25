@@ -110,6 +110,27 @@ test.describe('previewed', () => {
 		expect(sent).toEqual([]);
 	});
 
+	test('C-13 (the #6220 review): a refused rename keeps the row open with what was typed and says so in it', async ({
+		world
+	}) => {
+		const { alex, id } = await belters(world, { empty: true });
+		await alex.route(`**/api/room/crates/${id}`, (r) =>
+			r.request().method() === 'PATCH'
+				? r.fulfill({ status: 400, json: { ok: false, code: 'bad_request', retryable: false } })
+				: r.continue()
+		);
+		await namePill(alex).click();
+		await nameField(alex).fill('Big ones');
+		await nameField(alex).press('Enter');
+		await expect(nameRow(alex).getByRole('alert')).toHaveText(en.state.couldntSaveShort);
+		await expect(nameField(alex)).toHaveValue('Big ones');
+		expect((await crateOf(alex, id)).name).toBe('Belters');
+		// Esc puts the row back on the saved name, and the line goes with it.
+		await nameField(alex).press('Escape');
+		await expect(namePill(alex)).toHaveText('Belters');
+		await expect(nameRow(alex).getByRole('alert')).toHaveCount(0);
+	});
+
 	test('C-13 (the #2790 review): another phone’s edit while the name is open leaves what’s typed alone', async ({
 		world
 	}) => {
