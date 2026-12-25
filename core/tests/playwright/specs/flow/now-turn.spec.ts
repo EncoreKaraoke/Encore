@@ -82,6 +82,13 @@ for (const w of [390, 360] as const)
 		world
 	}) => {
 		const page = await world.openPhone('Sam');
+		// The line's one-time round hint shows on whichever page meets a round marker first: seen already, so the
+		// shots don't hang on which one that is.
+		await page.addInitScript(() => {
+			const r = JSON.parse(localStorage.getItem('enc-device') ?? '{}') as { seenHints?: string[] };
+			r.seenHints = [...new Set([...(r.seenHints ?? []), 'round-hint'])];
+			localStorage.setItem('enc-device', JSON.stringify(r));
+		});
 		// Up after this counts the song's time left down; the other lines hold still.
 		const shot = (name: string) =>
 			expect(page).toHaveScreenshot(`now-turn-${name}-${w}.png`, {
