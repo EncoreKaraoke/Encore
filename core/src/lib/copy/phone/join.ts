@@ -126,6 +126,8 @@ export const nowbar = {
 	pillAria: (line1: string, status: string, open: string) => `${line1}.${said(status)} ${open}`,
 	/** NG-037: the bar opens Now, whatever plays. */
 	openNow: 'Open Now',
+	/** ENC-NGSH-003: the You're up banner opens your turn's screen until Now has its states (#5906). */
+	openTurn: 'Open your turn',
 	/** The pill name's sentence join, read but not shown. */
 	join: '.',
 	duet: (a: string, b: string) => `${a} + ${b}`,

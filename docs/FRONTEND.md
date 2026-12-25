@@ -3397,7 +3397,8 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
   `onYouUp` buzzes once and, on a phone, shows the You're up banner (ENC-NGSH-003, `UpBanner.svelte` in the (client)
   layout, its timer in `up-banner.ts`) over whatever tab you're on, with no move: a `role="status"` bar under the
   status bar, "You're up" in the sign face and the song with its intro count, above the sheets and the dock. It goes
-  after 5 s (`UP_BANNER_MS`), or at once on a tap, which opens `/turn`'s You're up. That tap, and the mini-player's
+  after 5 s (`UP_BANNER_MS`), or at once on a tap, which opens `/turn`'s You're up (its name says so: "Open your
+  turn"), or when `/turn` opens any other way. That tap, and the mini-player's
   row in your intro or failed state, open `/turn` until Now has the turn states (#5906). On the wide canvas the band
   is the turn, so there's no banner (ENC-NGW-004). AR-31's guard keeps `/turn` only for a phone with a turn queued or
   on stage. The banner shows once per start: a phone that redials during its intro is told again as a `turn.you-up`

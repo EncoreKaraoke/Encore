@@ -35,7 +35,7 @@ test('AT-SH-05: the banner shows over Search with no move, and is gone within 5 
 		const banner = sam.locator(UP_BANNER);
 		await expect(sam).toHaveURL((u) => u.pathname === '/search');
 		await expect(sam.locator('[role="status"]').filter({ has: banner })).toHaveCount(1);
-		await expect(banner).toHaveAccessibleName(`${en.turn.up.label}. ${en.nowbar.openNow}`);
+		await expect(banner).toHaveAccessibleName(`${en.turn.up.label}. ${en.nowbar.openTurn}`);
 		await expect(banner.locator('b')).toHaveText(en.turn.up.label);
 		await expect(banner.locator('.line')).toContainText(/believin/i);
 		await expect(banner).toBeHidden({ timeout: 6_000 });
@@ -53,6 +53,19 @@ test("the banner's tap opens /turn's You're up", async ({ world }) => {
 		await sam.locator(UP_BANNER).click();
 		await expect(sam).toHaveURL(/\/turn$/);
 		await expect(sam.locator('[data-region="turn"]')).toBeVisible();
+		await expect(sam.locator(UP_BANNER)).toHaveCount(0);
+	} finally {
+		await worker.stop();
+	}
+});
+
+test('the banner goes once /turn is open by another way (the pill)', async ({ world }) => {
+	test.setTimeout(120_000);
+	const worker = await startFakeWorker(world, { seconds: 120 });
+	try {
+		const sam = await samUp(world, 390);
+		await sam.locator('[data-region="nowbar"] .open').click();
+		await expect(sam).toHaveURL(/\/turn$/);
 		await expect(sam.locator(UP_BANNER)).toHaveCount(0);
 	} finally {
 		await worker.stop();

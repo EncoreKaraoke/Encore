@@ -4,11 +4,16 @@
   `/turn`'s You're up, where Start and a duet's asks are today. -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { hideUpBanner, upBanner } from './up-banner.svelte';
 
 	const turnId = $derived(upBanner.turnId);
+	// Its own screen open (a tap, the pill, a link) is where the banner points: it goes.
+	$effect(() => {
+		if (turnId && page.url.pathname === '/turn') hideUpBanner();
+	});
 	const onStage = $derived(!!turnId && party.now?.turnId === turnId ? party.now : null);
 	const songId = $derived(onStage?.songId ?? (turnId ? party.turns.get(turnId)?.songId : undefined));
 	const title = $derived((songId && party.songView(songId)?.title) || '');
@@ -30,7 +35,7 @@
 		<a
 			class="upbanner"
 			href={resolve('/turn')}
-			aria-label={`${t.turn.up.label}. ${t.nowbar.openNow}`}
+			aria-label={`${t.turn.up.label}. ${t.nowbar.openTurn}`}
 			data-region="up-banner"
 			onclick={hideUpBanner}
 		>

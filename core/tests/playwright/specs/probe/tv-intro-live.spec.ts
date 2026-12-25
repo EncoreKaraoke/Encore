@@ -1,8 +1,8 @@
 // D-37 in a real room (#3157): the singer's phone and the new TV say in their hellos that they show Start and the
-// intro, so the song waits in it: the TV shows T-03 "Now singing" and the phone You're up, until Start plays it (T-04).
+// intro, so the song waits in it: the TV shows T-03 "Now singing" and the phone its You're up banner, whose tap opens Start, until Start plays it (T-04).
 import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
-import { queueReady, readySong } from '../../world/actors';
+import { openTurnFromBanner, queueReady, readySong } from '../../world/actors';
 import { TV_VIEWPORT } from '../../world/tv';
 import { soundOn } from '../../world/tv-room';
 
@@ -26,7 +26,8 @@ test("a live room's song waits in its intro on T-03 until the singer's phone tap
 		await readySong(world, theo, 'caroline');
 		await queueReady(theo, 'caroline');
 		await expect(tv.locator(`${TV}[data-screen="T-03"]`)).toBeVisible({ timeout: 60_000 });
-		// `turn.you-up` takes the phone to /turn, where Start is.
+		// `turn.you-up` shows the You're up banner (#5900); its tap opens /turn, where Start is.
+		await openTurnFromBanner(theo, { timeout: 15_000 });
 		const up = theo.locator('[data-turn-screen="up"]');
 		await expect(up).toBeVisible({ timeout: 15_000 });
 		await expect(tv.locator(`${TV}[data-screen="T-03"]`)).toBeVisible();

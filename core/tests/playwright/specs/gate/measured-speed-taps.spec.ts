@@ -5,7 +5,7 @@ import { test, expect, type World } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker } from '../../world/workers';
-import { queueReady, readySong } from '../../world/actors';
+import { openTurnFromBanner, queueReady, readySong, UP_BANNER } from '../../world/actors';
 import { BUDGETS_ON } from '../../world/budgets';
 import { en } from '$lib/copy/en';
 import {
@@ -245,14 +245,16 @@ test('CLAIM 11 an Add (+) in an empty room shifts nothing on its way to your tur
 			await route.continue();
 		});
 		await reset();
-		// Nobody is on, so the Add starts Ben's song: the bar keeps its tabs until the phone goes to /turn (G-24 §1.1).
+		// Nobody is on, so the Add starts Ben's song: the You're up banner comes down over Search, which stays put
+		// (ENC-NGSH-003).
 		await add.click();
-		await expect(ben.locator('[data-turn-screen="up"]')).toBeVisible({ timeout: 10_000 });
+		await expect(ben.locator(UP_BANNER)).toBeVisible({ timeout: 10_000 });
 		await ben.waitForTimeout(600);
 		const up = await readState(ben);
-		expect(up.cls, `CLAIM 11 layout shifts from the Add to You're up: ${JSON.stringify(up.shifts)}`).toBe(0);
-		// Then the song starts by itself, and its lyrics load into a box that already holds their lines. (You're up's
-		// countdown is not measured: its "1 second" recentres the line, which is not this Add's.)
+		expect(up.cls, `CLAIM 11 layout shifts from the Add to the banner: ${JSON.stringify(up.shifts)}`).toBe(0);
+		// The banner's tap opens the turn; the song starts by itself, and its lyrics load into a box that already holds
+		// their lines. (The move and You're up's countdown are not measured: neither is this Add's.)
+		await openTurnFromBanner(ben);
 		await expect(ben.locator('[data-turn-screen="singing"]')).toBeVisible({ timeout: 15_000 });
 		await ben.waitForTimeout(300);
 		await reset();
