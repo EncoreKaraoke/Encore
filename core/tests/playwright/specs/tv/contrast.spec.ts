@@ -63,6 +63,27 @@ function targets(page: Page): Promise<Target[]> {
 	});
 }
 
+/** Waits until no text node changes its words, colour or box for `STILL_MS`, from 800 ms after the scene shows (its
+ *  fade-in) and at most `SETTLE_MAX_MS`: a header or band that swaps its text after load (Get ready, Catching up,
+ *  #6224) is measured once it holds, not between the read and the shot. Past the cap it measures as it is. */
+const STILL_MS = 600;
+const SETTLE_MAX_MS = 5_000;
+async function settle(page: Page): Promise<void> {
+	await page.waitForTimeout(800);
+	const sig = async () => JSON.stringify(await targets(page));
+	const end = Date.now() + SETTLE_MAX_MS;
+	let last = await sig();
+	let since = Date.now();
+	while (Date.now() - since < STILL_MS && Date.now() < end) {
+		await page.waitForTimeout(150);
+		const now = await sig();
+		if (now !== last) {
+			last = now;
+			since = Date.now();
+		}
+	}
+}
+
 const lin = (c: number) => {
 	const s = c / 255;
 	return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
@@ -120,8 +141,8 @@ for (const id of SCREEN_IDS.filter((s) => s.startsWith('T-')))
 			for (const url of urls) {
 				await page.goto(url);
 				await expect(page.locator('main.scene')).toBeVisible();
-				// The scene's own fade-in settles before the shot.
-				await page.waitForTimeout(800);
+				// The scene's own fade-in, then every text node holding still, before the shot (#6224).
+				await settle(page);
 				const { under, worst } = await measure(page);
 				const note = under.length ? `under ${FLOOR} : 1: ${under.join('; ')}` : `worst ${worst}`;
 				test.info().annotations.push({ type: url, description: note });

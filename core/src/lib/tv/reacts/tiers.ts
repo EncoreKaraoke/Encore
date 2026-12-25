@@ -2,7 +2,7 @@
 // aggregate, read as a tier. 2 Flurry from 8 cheers in 3 s; 3 Frenzy from 25 in 5 s; 4 Max hype once tier 3 has held
 // 8 s, up to 4 s, then 30 s before it may come again. A tier drops one step after 3 s below its threshold. Pure; the
 // caller's clock (cheers.md §4, TV: four tiers).
-import type { CheerKind } from '$lib/contract';
+import type { CheerKind, CheerSender } from '$lib/contract';
 
 export type Tier = 1 | 2 | 3 | 4;
 
@@ -36,8 +36,12 @@ export interface TierView {
 	maxAt: number | null;
 }
 
-/** Each fan's cheers for the song so far, by `singerId` (the aggregate's `senders`). */
+/** Each fan's cheers for the song so far, by person (the aggregate's `senders`). */
 export type Fans = Readonly<Record<string, number>>;
+
+/** Keyed as the server keys `senders`, so a kept fan who switches device stays one fan (#6235). */
+export const fansOf = (s: readonly CheerSender[] | undefined): Fans | undefined =>
+	s && Object.fromEntries(s.map((x) => [x.by.personId ?? x.by.singerId, x.n]));
 
 interface Sample {
 	at: number;

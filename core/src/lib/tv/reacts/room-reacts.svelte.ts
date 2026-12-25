@@ -3,7 +3,7 @@
 // this one state (ENC-NGTV-006).
 import type { CheerKind, CheerSender, ReactionBurst } from '$lib/contract';
 import { createParticles, type Particle } from './particles';
-import { createTiers, KINDS, type Fans, type TierView } from './tiers';
+import { createTiers, fansOf, KINDS, type TierView } from './tiers';
 
 type Kinds = Partial<Record<CheerKind, number>>;
 
@@ -14,9 +14,6 @@ export interface ReactsFeed {
 	/** Each person's count, so one fan's combo can't raise the tier alone. */
 	senders?: readonly CheerSender[];
 }
-
-const fansOf = (s: readonly CheerSender[] | undefined): Fans | undefined =>
-	s && Object.fromEntries(s.map((x) => [x.by.singerId, x.n]));
 
 export class RoomReacts {
 	view = $state.raw<TierView>({ tier: 1, dominant: 'clap', stack: [], more: 0, total: 0, maxAt: null });

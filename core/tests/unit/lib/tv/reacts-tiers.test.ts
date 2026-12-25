@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { CheerKind } from '$lib/contract';
-import { COOL_MS, createTiers, DECAY_MS, FLURRY, FRENZY, MAX_AFTER_MS, MAX_MS } from '$lib/tv/reacts/tiers';
+import { COOL_MS, createTiers, DECAY_MS, fansOf, FLURRY, FRENZY, MAX_AFTER_MS, MAX_MS } from '$lib/tv/reacts/tiers';
 import { batchOf, CAP, createParticles, FLAMES_A_SIDE, LIFE_MS, shares } from '$lib/tv/reacts/particles';
 
 type Kinds = Partial<Record<CheerKind, number>>;
@@ -121,6 +121,15 @@ describe('TvReacts tiers 2-4 (ENC-NGTV-006)', () => {
 		expect(two.offer(9, { clap: 9 }, 2000, { jo: 8, mo: 1 }).tier).toBe(2);
 		// Without per-fan counts every cheer counts, as before.
 		expect(createTiers().offer(8, { clap: 8 }, 1000).tier).toBe(2);
+	});
+
+	test('a kept fan who switches device stays one fan (#6235)', () => {
+		const jo = (singerId: string, n: number) => ({ by: { singerId, personId: 'p-jo' }, firstName: 'Jo', n, at: '' });
+		const mo = { by: { singerId: 's-mo' }, firstName: 'Mo', n: 1, at: '' };
+		expect(fansOf([jo('s-phone', 30), mo])).toEqual({ 'p-jo': 30, 's-mo': 1 });
+		// Jo's 30 came on the phone; one more from the tablet and Mo's 1 are the room's 2, not 30 new.
+		const t = createTiers({ total: 30, kinds: { clap: 30 }, fans: fansOf([jo('s-phone', 30)]) });
+		expect(t.offer(32, { clap: 32 }, 1000, fansOf([jo('s-tablet', 31), mo])).tier).toBe(1);
 	});
 
 	test('clear: a new song starts at tier 1', () => {
