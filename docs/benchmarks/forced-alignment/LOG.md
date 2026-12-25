@@ -10396,11 +10396,62 @@ Neither case is fixed. lactroi stays a wreck on the definition (1 line over 5 s)
 
 ### A refused live sheet its own transcript vouches for (2026-12-25)
 
-The worst live case in #6113 was De Música Ligera (MTV Unplugged). The lexical gate refused its authored-caption sheet at lift +0.448, against a floor of 0.45. The Whisper fallback then had too few of the song's words to publish. The rule in docs/arch/04-alignment.md §3 now tries a refused, timed sheet once more when the transcript says at least 0.25 of the sheet's distinct adjacent word pairs.
+The worst live case in #6113 was De Música Ligera (the "El Último Concierto" video). The lexical gate refused its authored-caption sheet at lift +0.448, against a floor of 0.45. The Whisper fallback then had too few of the song's words to publish. The rule in docs/arch/04-alignment.md §3 now tries a refused, timed sheet once more when the transcript says at least 0.25 of the sheet's distinct adjacent word pairs.
 
 - **Calibration.** 45 transcripts were each scored against every other song's sheet, 1,991 wrong pairs in all. The highest wrong score was 0.135; the right sheet scored 0.373. A first version counted words in order (a longest common subsequence) at a 30% floor. That fails: a short sheet of common words reached 33% on a rap transcript, against 40% for the right sheet, and one wrong-text run published it.
 - **Claim mode, ASR on, the #6113 set plus 6 live songs.** 76 of 77 documents are byte-identical to main. The one change is De Música Ligera, from refused to published: 23 lines, all graded low, none high. The truth file scores it 23 lines over 5 s. That file is on another clock: the ASR's first words land at 24.2 s and the published first line at 24.4 s, but the truth puts that line at 0.3 s. Against the ASR clock, the published lines sit within about 1.6 s.
 - **Wrong text, ASR on, the same set.** 720 runs with 0 re-admits. Every sheet that was honestly refused stays refused, including bohinstr, boujee, dangnian and Je veux.
 - **core-28.** All 28 documents are byte-identical to main. None of the 28 songs has a lexical refusal, so the rule cannot fire there.
 - **lat2 with language detection.** The lat2 rows above ran with the detector off, so every song was tagged `en`. Re-run with the shipped detector, as the product runs, the outcomes and the line and word starts are identical. Only the language tag and the display syllables change. Romanised Hindi (tumhiho) is detected as `tl`.
+- **A pair-count floor (#6250, from the #6245 review).** A short sheet or a medley could reach 0.25 on a few common pairs. The witness now also needs `WITNESS_MIN_PAIRS` (10) distinct pairs heard. On the same 1,991 wrong pairs, no wrong sheet heard more than 5, even among shares down to 0.10. De Música Ligera's sheet heard 19 of its 51, so it still comes back. The floor can only remove re-admits, and the wrong-text run already had none.
 
+### Seven #6113 truth files re-clocked from the audio (2026-12-25)
+
+Several "wrecks" in the #6113 set and the live songs were constant offsets, where the truth sheet sits on another master's clock. Each shift below is measured from the audio alone, never from Encore's output, so the truth cannot drift toward the engine. Each one has two checks:
+- **Transcript.** Whisper (base) word times on the vocal stem. For every truth line, each place the transcript says the line's first two words votes for a shift (0.5 s bins), and at least 3 lines must agree.
+- **Audio.** An independent check that agrees within 1.5 s: the stem's first voicing, or the best lag of the stem envelope against the truth lines.
+
+The original files are kept beside the new ones.
+
+| song | shift | transcript lines | second check |
+| --- | --- | --- | --- |
+| De Música Ligera (live) | +23.67 s | 5 (+23.0 to +23.9) | envelope best lag +23.6 |
+| Hai Kuo Tian Kong | -18.14 s | 3 (-17.9 to -18.6) | voice onset -17.4; envelope -17.0 |
+| Worldwide Choppers | +2.08 s | 32 | envelope +1.8 |
+| Hotel California (live) | +88.56 s | 20 (+88.1 to +89.1) | envelope r 0.57 at the shift, against 0.12 at 0 |
+| Sleep (live) | +4.82 s | 22 (+3.9 to +5.2) | envelope +6.2 |
+| Hallelujah (a cappella) | +2.12 s | 24 (+1.6 to +2.5) | envelope +2.4 |
+| Geojitmal | -2.37 s | 6 (-1.9 to -2.7) | 4 lines checked by eye against Whisper's segments, -2.1 to -2.5 (onset and envelope uninformative) |
+
+Geojitmal's two checks are not independent: both come from Whisper, its word times and its segments. Its shift is small (2.4 s) and kept, but it carries the weaker evidence of the seven.
+
+Two songs were left as they are, because their checks disagree. Jue Jiang's transcript gives -12.9 s on 7 lines, but its envelope best lag is +11.2 s and its onset -21.4 s. Bam Pyeonji's transcript gives +5.5 s on 3 lines, against an envelope lag of +11.6 s.
+
+The live sheets also drift by 1-2 s within the song, because a live take is phrased differently from the studio sheet. A constant shift removes the clock error, not the phrasing. In claim mode the truth is also the claim, so these songs now send an audio-clock sheet. The other-clock case stays covered by the offset and jitter modes.
+
+**Wrecked songs, #6113 set (66 songs, claim mode, CPU, Whisper fallback on):** 22 before the re-clock, 20 after, on both main and #6245. #6245 changes none of them; its one change, De Música Ligera, is in the live set. With the 6 live songs (72): 24 on main and 23 with #6245. Of the 20 in the #6113 set:
+- 7 show no timing (honest refusal, or the ASR transcript);
+- 3 are line-sync documents with lines over 2 s;
+- 10 publish timing that is wrong.
+
+### A compound claim map grades nothing high
+
+**The class.** Lines graded `high` that are more than 2 s off look right and aren't. After the re-clock, the #6113 set and the live songs held 46 of them in four songs: Blue (extended) 11, Kal Ho Naa Ho 15, Bam Pyeonji 16 and Hai Kuo Tian Kong 4. Kal Ho Naa Ho is the studio case.
+
+**Diagnosis, Kal Ho Naa Ho (claim mode).** The claims are the truth sheet. Whisper's segments put the sheet as served within about 2 s (36.5, 42.1, 46.9 and 52.4 s against truth 33.8, 39.9, 45.0 and 50.7 s). The blind decode put the lines 20-32 s early, drifting linearly through the repeated chorus. The claim clock then applied a tempo map, -18.36 s at scale 0.9576, which explained 15 of 28 lines against no-shift's 0, past the 2-line margin. Those 15 inliers are exactly the 15 lines graded `high`, so the corroboration is circular: the map is fitted on the decode, and the decode then "agrees" with it. The audio cannot witness the move. The stem envelope prefers -19.6 s at r 0.20, below the 0.25 floor, and the lag search spans only ±8 s. The fault is in the map, not in the sheet.
+
+**The fix (docs/arch/04-alignment.md §7, "A compound map").** An applied leg that moves the origin by more than 2 s and rescales by more than 0.5% is two corrections at once, and no single cause predicts both. Under such a map no line counts as corroborated, and none grades `high`. Timings do not move.
+
+**Offline reach, before the run.** Over 503 applied maps in every bench run on disk, all modes included, the rule fired on three songs: Kal Ho Naa Ho (15 wrong-high lines go low), Thangfun (+5.55 s, 0.9731; 8 wrong and 5 right go low) and Hai Kuo Tian Kong (-17.75 s, 1.0106; 4 wrong and 21 right go low, on its old sheet). That is 27 wrong-high lines lost, and 26 right ones with them.
+
+**The run (claim mode, CPU, Whisper fallback on, re-clocked truth).**
+- **#6113 set plus live songs (72):** the rule fires on Kal Ho Naa Ho only. Its 15 wrong-high lines are now low, with every line time identical. Hai Kuo Tian Kong's re-clocked sheet no longer draws a compound map, and Thangfun is not in the set. 65 of 72 documents are byte-identical to main; the other 6 are the re-clocked sheets.
+- **High and more than 2 s off, #6113 set:** 30 on main (Blue 11, Kal Ho Naa Ho 15, Hai Kuo 4), 14 with the rule (Blue 11, Hai Kuo 3). Bam Pyeonji's 16 are in the live set and unchanged.
+- **core-28:** byte-identical to main on all 28 songs.
+
+**Wrecked songs, split (`scripts/wreck_score.py`).** Only published wrong timing is a wreck by the owner's bar; an honest refusal and a missing line are counted apart. The old count of 20 for the #6113 set splits as follows, the same on main, #6245 and this rule:
+- **wrong timing (the wreck):** 9. Kal Ho Naa Ho, Pal Pal, Jue Jiang, Hai Kuo Tian Kong, Blue (extended), Tom's Diner, Tum Hi Ho, Águas de Março and lactroi. The three line-sync documents count here.
+- **missing line:** 4. First Love and three rap songs, each right where it is placed.
+- **no timing:** 7 refusals.
+
+The old scorer's 10 published "wrong" songs were 6 with wrong timing and the 4 missing-line songs. The rule changes no class, because it moves grades, not timing. Its win is that Kal Ho Naa Ho's wrong lines no longer look right.

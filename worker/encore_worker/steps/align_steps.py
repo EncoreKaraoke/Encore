@@ -925,15 +925,15 @@ class AlignStepsImpl(TextSources, LineSyncEngine, WindowedEngine, RepairSteps):
         # ── grading, on the BLIND verdict (XA-02, XA-03; docs/arch/04-alignment.md §6).
         # Only the blind decode is independent of the claims, so a line whose timing a stage replaced is
         # `high` only where the blind decode corroborated its claim AND the repair kept that position.
-        corroborated = {j.index for j in blind_verdict.lines if j.corroborated}
+        corroborated = {j.index for j in blind_verdict.lines if j.corroborated and not claim_clock.compound}
         disputed = {j.index for j in blind_verdict.lines if not j.corroborated}
         published = {line.index: line for line in generated.lines}
 
         # UNRELATED means the claims disagree with our decode line-for-line and WHICH side is right is
-        # unresolved, so no line here can honestly claim `high`. `rc.DISAGREE` rather than UNRELATED alone,
-        # grading being where an unresolved disagreement belongs; what it must not arm is R1, which MOVES
-        # timings.
-        claims_disagree = bool(claimed) and blind_verdict.verdict in rc.DISAGREE
+        # unresolved, so no line here can honestly claim `high`; nor under a compound claim clock, whose
+        # agreement is a fit to this decode (docs/arch/04-alignment.md §7). `rc.DISAGREE`: grading is where
+        # it belongs, never R1.
+        claims_disagree = bool(claimed) and (blind_verdict.verdict in rc.DISAGREE or claim_clock.compound)
 
         # THE COHERENCE CHECK, on the document ABOUT TO PUBLISH against the claims AS SERVED and the activity
         # envelope — its own two witnesses, no truth (docs/arch/04-alignment.md §6.1). `reconcile` fits the

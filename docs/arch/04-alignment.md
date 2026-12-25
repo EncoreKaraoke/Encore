@@ -149,10 +149,11 @@ sheet stamped on 3 lines of 50 cannot replace 50 measured ones.
 
 **The one refusal a transcript can answer.** Rule 0 is terminal for a text with one exception. The forced
 path's lexical gate (§5.1) refuses a sheet whose words this audio hardly lifts, and on a live cut that is
-often the right sheet sung over a crowd: De Música Ligera (MTV Unplugged) lifted +0.448 against the 0.45
+often the right sheet sung over a crowd: De Música Ligera (El Último Concierto) lifted +0.448 against the 0.45
 floor. When ASR then runs, the workflow asks the transcript how many of each refused sheet's distinct
 adjacent **word pairs** it also says (`policy.heard_pairs`, over normalised words). At `WITNESS_PAIRS`
-(0.25) or more the best such sheet is tried once more, ahead of the transcript, with `TextRef.witnessed`
+(0.25) or more, on at least `WITNESS_MIN_PAIRS` (10) distinct pairs so a short sheet or a medley cannot pass
+on a few common ones (19 for the right sheet, at most 5 for a wrong one), the best such sheet is tried once more, ahead of the transcript, with `TextRef.witnessed`
 set: its lift under the floor then grades it (the doubt band, no high lines) rather than refusing it. The
 right sheet measured 0.37; 1,991 wrong pairs (45 transcripts, each against the other songs' sheets)
 measured at most 0.14. Words in order were tried first and rejected: a short sheet of common words
@@ -1017,6 +1018,18 @@ the widest gap is 80 s at 1.44× (Pure Mids, *The Leader*). Known cost: a correc
 words end before half of a long song, such as a long instrumental coda, is timed blind too. Blind is the
 path every plain sheet takes. The provider's own duration would separate the two cases, but it does not
 reach the text yet.
+
+**A compound map.** The vote fits each candidate on our own blind decode. A tempo leg
+that also moves the claims' origin by more than 2 s (`COMPOUND_OFFSET_SEC`) and rescales them by more than
+0.5% (`COMPOUND_SCALE`) is two corrections at once: a resampled upload predicts a scale with the origin
+where it was, and another master predicts a shift at scale 1. No single cause predicts both, so it is the
+mark of a fit chasing a decode. On Kal Ho Naa Ho, the blind decode put the repeated chorus 20-30 s early.
+A tempo map (-18.36 s, scale 0.9576) then explained 15 of 28 lines, and those same 15 graded `high`, while
+Whisper places the sheet as served within about 2 s. Under a compound map (`ClaimMap.compound`) no line
+counts as corroborated and none grades `high`; the timings do not move. Over 503 applied maps in every
+bench run on disk, all modes included, it fires on three songs only. The 2% tempo modes carry no shift,
+and core-28 has none. It turns 27 lines that were `high` and more than 2 s off low, and 26 right ones
+too, 21 of them Hai Kuo Tian Kong's (LOG.md, "A compound claim map grades nothing high").
 
 ### Reconcile's classes
 

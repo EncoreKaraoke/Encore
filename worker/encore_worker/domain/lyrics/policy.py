@@ -368,14 +368,17 @@ def corroboration(texts: Sequence[Sequence[str]], labels: Sequence[str]) -> list
 #: 0.37 for De Música Ligera's own live sheet, at most 0.14 over 1,991 wrong pairs (docs/arch/04-alignment.md
 #: §3).
 WITNESS_PAIRS = 0.25
+#: And this many distinct pairs heard, so a short sheet or a medley can't pass on a few common ones: 19 for
+#: De Música Ligera, at most 5 for a wrong sheet (docs/arch/04-alignment.md §3).
+WITNESS_MIN_PAIRS = 10
 
 
-def heard_pairs(sheet: Sequence[str], transcript: Sequence[str]) -> float:
-    """The share of `sheet`'s distinct adjacent word pairs that `transcript` also says adjacently, on
-    `normalised_words`. 0.0 for a sheet of under two words."""
+def heard_pairs(sheet: Sequence[str], transcript: Sequence[str]) -> tuple[float, int]:
+    """The share, and the count, of `sheet`'s distinct adjacent word pairs that `transcript` also says
+    adjacently, on `normalised_words`. (0.0, 0) for a sheet of under two words."""
     pairs = set(itertools.pairwise(normalised_words(sheet).split()))
-    said = set(itertools.pairwise(normalised_words(transcript).split()))
-    return len(pairs & said) / len(pairs) if pairs else 0.0
+    heard = len(pairs & set(itertools.pairwise(normalised_words(transcript).split())))
+    return (heard / len(pairs) if pairs else 0.0), heard
 
 
 def asr_is_mandatory(tiers: list[Tier]) -> bool:

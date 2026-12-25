@@ -14,7 +14,13 @@ from typing import assert_never
 
 from encore_worker.domain.lyrics.babble import babble, foreign_script
 from encore_worker.domain.lyrics.lexical import WRONG_WORDS
-from encore_worker.domain.lyrics.policy import WITNESS_PAIRS, Tier, corroboration, heard_pairs
+from encore_worker.domain.lyrics.policy import (
+    WITNESS_MIN_PAIRS,
+    WITNESS_PAIRS,
+    Tier,
+    corroboration,
+    heard_pairs,
+)
 from encore_worker.domain.lyrics.report import TimingReport
 from encore_worker.domain.lyrics.search import (
     Candidate,
@@ -290,15 +296,17 @@ async def _words_heard(
 
 def _witnessed(heard: TextRef, refused: Iterable[TextRef]) -> tuple[TextRef, str] | None:
     """The refused sheet this audio's transcript heard best, marked to be tried again, with why; None when
-    none reaches `WITNESS_PAIRS`. A live sheet the lexical gate refused by a hair otherwise loses to a
-    transcript most of whose words are wrong (docs/arch/04-alignment.md §3)."""
+    none reaches `WITNESS_PAIRS` on `WITNESS_MIN_PAIRS` pairs or more. A live sheet the lexical gate
+    refused by a hair otherwise loses to a transcript most of whose words are wrong
+    (docs/arch/04-alignment.md §3)."""
     transcript = [str(segment.get("text") or "") for segment in heard.segments]
     shares = [
         (heard_pairs([str(segment.get("text") or "") for segment in text.segments], transcript), text)
         for text in refused
         if text.tier is not Tier.ASR
     ]
-    share, best = max(shares, key=lambda pair: pair[0], default=(0.0, None))
+    enough = [(share, text) for (share, count), text in shares if count >= WITNESS_MIN_PAIRS]
+    share, best = max(enough, key=lambda pair: pair[0], default=(0.0, None))
     if best is None or share < WITNESS_PAIRS:
         return None
     floor = f"{WITNESS_PAIRS:.0%}"
