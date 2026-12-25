@@ -1,6 +1,6 @@
-<!-- C-26 This box (/room/box, ENC-NGSET-010): the Server admin's box settings on the phone, at the foot of Room settings.
+<!-- This box (C-01's admin page, /room/box, ENC-NGSET-010): the Server admin's box settings on the phone, at the foot of Room settings.
   Processing at once and Remake songs at higher quality save in their rows (`PUT /api/admin/rules`); every other row is
-  a door into its admin page. Hosts and guests get not found (+page.server.ts). See docs/FRONTEND.md#c-26-this-box. -->
+  a door into its admin page. Hosts and guests get not found (+page.server.ts). See docs/FRONTEND.md#this-box-c-01. -->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -49,7 +49,7 @@
 	<SettingsRow label={d.label} control={{ kind: 'navigate', href: d.href, value: d.value }} />
 {/snippet}
 
-<RoomShell title={k.title} back="/room" control={null} screen="C-26">
+<RoomShell title={k.title} back="/room" control={null} screen="C-01">
 	{#if rules}
 		{@const rl = rules}
 		{@const steps = boxSteps(rl.perSinger, rl.floor)}

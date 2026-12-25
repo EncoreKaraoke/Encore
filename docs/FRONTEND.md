@@ -2750,10 +2750,11 @@ and the countdown and answers are `become-host.ts`.
 - shortcut: the dot's drawer row that reopens the sheet is G-20's, and the toast's Host controls is C-23's
   `/room/host` (#2066).
 
-### C-26 This box
+### This box (C-01)
 
 `src/routes/(client)/room/box/+page.svelte` (ENC-NGSET-010); the reads and the doors are
-`src/lib/client/room/this-box.ts`.
+`src/lib/client/room/this-box.ts`. The handoff pins no screen ID of its own for This box, so it carries its parent's,
+C-01 Room settings.
 
 - **The Server admin's only.** Room settings ends with a quiet group holding one row, This box, when
   `MeView.isAdmin` is true (the phone's own admin session, #5274). A host or a guest has no row, and

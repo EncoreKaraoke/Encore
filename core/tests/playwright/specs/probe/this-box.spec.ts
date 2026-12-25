@@ -37,6 +37,18 @@ test('AT-SET-25: a guest has no This box row, and its route answers not found', 
 	expect((await guest.goto('/room/box'))?.status()).toBe(404);
 });
 
+test('AT-SET-25: a party host who is not the box’s admin has no This box row, and its route answers not found', async ({
+	world
+}) => {
+	const host = await world.openPhone('Hal');
+	expect((await host.request.post('/api/room/host')).status()).toBe(200);
+	await host.goto('/room');
+	await expect(host.locator('[data-region="room-settings"]')).toBeVisible();
+	await expect(boxRow(host)).toHaveCount(0);
+	expect((await host.goto('/room/box'))?.status()).toBe(404);
+	expect((await host.request.get('/api/admin/rules')).ok()).toBe(false);
+});
+
 test('AT-SET-03: Processing at once holds at the room’s 10; a PUT of 5 is refused and changes nothing', async ({
 	world
 }) => {
