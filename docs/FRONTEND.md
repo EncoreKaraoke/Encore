@@ -3655,14 +3655,16 @@ before TvApp mounts.
 turns a `LyricsDoc` into the stage's built lines once per song, and `createLyricsEngine({ clock, lines, onLine,
 onCount })` animates them. `LyricStage`/`LyricRow` take it as `engine`; without one they draw a still `sung` frame.
 
-- **Rows (TV-08):** a line over 38 width units (31 in a duet, beside its chip) splits into as many rows as it needs, cut
+- **Rows (TV-08):** a line over 46 width units (44 beside T-04's voice mark, 40 beside a chip: a Both line, or any
+  part line on T-14) splits into as many rows as it needs, cut
   evenly by width at word boundaries: two near its middle, three near each third (#5641: a row has one wipe, so a row
   the stage had to wrap lit all its visual lines at once). `widthOf` counts a full-width character (CJK, kana, Hangul, full-width
-  punctuation) 3 and anything else 1 (DL-BLD-182), so 12 CJK characters fit a row (10 in a duet) and Latin lines split
-  as before. The split never starts a row with a closing mark or small kana, or ends one with an opening mark (TV-79).
-  38 is the owner's ruling (#3590): lines run about two thirds of the screen, where 04's
-  28 split them at about a third. Both are for the default look. The TV has one text size (#5857), so the column is
-  always T-04's 43.625 rem (less a duet chip), and `rowCap` divides by the room's lyric size. T-04 reads it once, as the song's lines are built. Each row keeps its words' times and letter ranges. A unit wider than a row (unspaced Thai, one long word) is cut
+  punctuation) 3 and anything else 1 (DL-BLD-182), so 15 CJK characters fit a row (14 beside a mark, 13 beside a chip)
+  and Latin lines split as before. The split never starts a row with a closing mark or small kana, or ends one with an
+  opening mark (TV-79). The owner's ruling (#3590) fills the row to the column's edge less a little: 38 filled T-04's
+  old 43.625 rem column, and 46 fills the next-gen lyric box, the whole 54 rem safe frame (#6272). All are for the
+  default look. The TV has one text size (#5857), so the column is always that box less the line's label (`RowLabel`,
+  from `buildLines`' `marks`: T-04 draws voice marks, T-14 chips), and `rowCap` divides by the room's lyric size. T-04 reads it once, as the song's lines are built. Each row keeps its words' times and letter ranges. A unit wider than a row (unspaced Thai, one long word) is cut
   inside it first (#5655): at its words by `Intl.Segmenter` (Thai by its dictionary), a word still too wide at its
   graphemes; each piece takes its share of the unit's time by letters and runs on into the next with no gap. A row
   that still overflows (a lyric size changed mid-song) is the stage's fit: it steps down to the dim size, then wraps,

@@ -18,6 +18,7 @@ import {
 	splitRows,
 	DUET_ROW_MAX_CHARS,
 	HOLD_SEC,
+	MARK_ROW_MAX_CHARS,
 	ROW_MAX_CHARS
 } from '$lib/tv/stage/lyricsEngine';
 
@@ -79,17 +80,17 @@ const line = (start: number, ...words: string[]): LyricLine => {
 };
 const doc = (...lines: LyricLine[]): LyricsDoc => ({ language: 'en', words: [], lines });
 
-test('TV-08 (#3590): a 40-character line splits into two rows near the middle; 38 or fewer stays one row', () => {
-	const forty = line(0, 'And', 'I', 'have', 'been', 'doing', 'just', 'fine', 'tonight', 'yes');
-	expect(forty.text.length).toBeGreaterThan(40);
-	const rows = splitRows(forty.words);
-	expect(rows.map((r) => r.text)).toEqual(['And I have been doing', 'just fine tonight yes']);
+test('TV-08 (#3590, #6272): a line over 46 characters splits into two rows near the middle; 46 or fewer stays one row', () => {
+	const over = line(0, 'And', 'I', 'have', 'been', 'doing', 'just', 'fine', 'tonight', 'yes', 'I', 'have');
+	expect(over.text.length).toBeGreaterThan(ROW_MAX_CHARS);
+	const rows = splitRows(over.words);
+	expect(rows.map((r) => r.text)).toEqual(['And I have been doing just', 'fine tonight yes I have']);
 	expect(rows.every((r) => r.text.length <= ROW_MAX_CHARS)).toBe(true);
 	// The second row's words index into its own text, and its span starts at its first word.
-	expect(rows[1]!.timing).toMatchObject({ start: 5, words: [{ from: 0, to: 4 }, { from: 5, to: 9 }, {}, {}] });
+	expect(rows[1]!.timing).toMatchObject({ start: 6, words: [{ from: 0, to: 4 }, { from: 5, to: 12 }, {}, {}, {}] });
 	expect(splitRows(line(0, 'Coming', 'out', 'of', 'my', 'cage').words)).toHaveLength(1);
-	// 38 characters, which 04's 28 split in two: one row now, running about two thirds of the screen.
-	const long = line(0, 'Every', 'light', 'in', 'the', 'room', 'is', 'on', 'you', 'now!');
+	// 46 characters, which the old column's 38 split in two: one row now, across the lyric box.
+	const long = line(0, 'Every', 'light', 'in', 'the', 'room', 'is', 'on', 'you', 'now', 'my', 'dear!');
 	expect(long.text).toHaveLength(ROW_MAX_CHARS);
 	expect(splitRows(long.words)).toHaveLength(1);
 	// One 64-letter word is cut at its letters into even rows (#5655), so no row wraps under one wipe.
@@ -107,7 +108,7 @@ test('TV-08 (#5641): a line over two caps splits into three even rows, each with
 	]);
 	expect(rows.every((r) => r.text.length <= 25)).toBe(true);
 	expect(rows.map((r) => r.timing.start)).toEqual([0, 5, 10]);
-	// Built at the huge look (cap 30), the same line is three rows, not two that the stage would have to wrap.
+	// Built at the huge look (cap 36), the same line is three rows, not two that the stage would have to wrap.
 	expect(buildLines(doc(l), false, { look: 1.25 })[0]!.rows).toHaveLength(3);
 });
 
@@ -139,8 +140,8 @@ test('TV-08 (#5656): a caption cue keeps its own line break as a row break, each
 	expect(buildLines(doc(cue(text)), false)[0]!.rows).toEqual(halves);
 	// Word-timed: the words after the break start its row.
 	expect(buildLines(doc({ ...line(0, ...text.split(/\s+/)), text }), false)[0]!.rows).toEqual(halves);
-	// A part too wide for its row is cut by width as before (cap 30 at the huge look).
-	expect(buildLines(doc(cue(text)), false, { look: 1.25 })[0]!.rows).toEqual([
+	// A part too wide for its row is cut by width as before (cap 30 at a 1.5 scale).
+	expect(buildLines(doc(cue(text)), false, { look: 1.5 })[0]!.rows).toEqual([
 		'We sang it loud',
 		'under paper lanterns',
 		'until dawn came',
@@ -152,16 +153,32 @@ test('TV-08 (#5656): a caption cue keeps its own line break as a row break, each
 	expect(buildLines(doc({ ...line(0, 'ab', 'c'), text: 'a\nbc' }), false)[0]!.rows).toEqual(['ab c']);
 });
 
-test('TV-08 (#3590): a duet line splits past 31 characters, beside its chip; the same line solo stays one row', () => {
-	const l = line(0, 'Every', 'voice', 'is', 'singing', 'back', 'to', 'you');
-	expect(l.text.length).toBeGreaterThan(DUET_ROW_MAX_CHARS);
-	expect(buildLines(doc(l), true)[0]!.rows).toEqual(['Every voice is', 'singing back to you']);
-	expect(buildLines(doc(l), false)[0]!.rows).toEqual([l.text]);
+test('TV-08 (#6272): a duet line splits past 44 characters beside its voice mark; the same line solo stays one row', () => {
+	const l = line(0, ...'Every voice in the room is singing back to us'.split(' '));
+	expect(l.text).toHaveLength(MARK_ROW_MAX_CHARS + 1);
+	const [built] = buildLines(doc(l), true, { marks: true });
+	expect(built!.part).toBe('a');
+	expect(built!.rows).toEqual(['Every voice in the room', 'is singing back to us']);
+	expect(buildLines(doc(l), false, { marks: true })[0]!.rows).toEqual([l.text]);
 });
 
-test('TV-08 (#3590): the cap is 38 solo, 31 duet, and the look divides it', () => {
-	expect([rowCap(false), rowCap(true)]).toEqual([ROW_MAX_CHARS, DUET_ROW_MAX_CHARS]);
-	expect(rowCap(false, 1.25)).toBe(30);
+test("TV-08 (#6272): a Both line's chip, and T-14's chips on every part, split past 40", () => {
+	const l = line(0, ...'We sang so loud under the paper lights now'.split(' '));
+	expect(l.text).toHaveLength(DUET_ROW_MAX_CHARS + 2);
+	// With marks an 'a' line stays one row; a Both line splits beside its chip.
+	expect(buildLines(doc(l), true, { marks: true })[0]!.rows).toHaveLength(1);
+	expect(buildLines(doc({ ...l, part: 'both' }), true, { marks: true })[0]!.rows).toHaveLength(2);
+	// T-14's words draw a chip on an 'a' line too.
+	expect(buildLines(doc(l), true)[0]!.rows).toHaveLength(2);
+	// An unattributed line in a parted duet has no label: the solo cap.
+	const parted = [{ ...l }, { ...line(9, 'x'), part: 'b' }];
+	expect(buildLines(doc(...parted), true)[0]!.rows).toEqual([l.text]);
+});
+
+test('TV-08 (#3590, #6272): the cap is 46 solo, 44 beside a mark, 40 beside a chip, and the look divides it', () => {
+	expect([rowCap('none'), rowCap('mark'), rowCap('chip')]).toEqual([46, 44, 40]);
+	expect([ROW_MAX_CHARS, MARK_ROW_MAX_CHARS, DUET_ROW_MAX_CHARS]).toEqual([46, 44, 40]);
+	expect(rowCap('none', 1.25)).toBe(36);
 	const l = line(0, 'Every', 'light', 'in', 'the', 'room', 'is', 'on', 'you', 'now');
 	expect(buildLines(doc(l), false)[0]!.rows).toEqual([l.text]);
 });
@@ -582,7 +599,8 @@ test('#3779: a fix that moves the sung line later re-times it only past its new 
 
 test("a two-row line's second pair is made only as its row starts, so one row holds a pair at a time", async () => {
 	const long = line(0, 'And', 'I', 'have', 'been', 'doing', 'just', 'fine', 'tonight', 'yes');
-	const [built] = buildLines(doc(long), false);
+	// The large look (cap 36) splits the 43-character line in two.
+	const [built] = buildLines(doc(long), false, { look: 1.25 });
 	expect(built!.timing).toHaveLength(2);
 	const clock = { pos: 0.2, playing: true, songSec: () => clock.pos };
 	const engine = createLyricsEngine({ clock, lines: [built!], onLine: () => {}, onCount: () => {} });
@@ -673,7 +691,8 @@ test("rows under one check apart: the check that makes row 2's pair drops row 1'
 		end: i === 4 ? 3.95 : i * 0.8 + 0.5
 	}));
 	const doc0 = doc({ start: 0, end: 7.5, text: words.map((w) => w.word).join(' '), words });
-	const [built] = buildLines(doc0, false);
+	// The large look (cap 36) splits the 43-character line in two.
+	const [built] = buildLines(doc0, false, { look: 1.25 });
 	const [r1, r2] = built!.timing!;
 	expect(r2!.start - r1!.end).toBeLessThan(0.1);
 	const clock = { pos: 0.1, playing: true, songSec: () => clock.pos };
@@ -702,7 +721,7 @@ test('#3678: a passed last row stays wiped through until its line moves on, and 
 		end: i * 0.8 + 0.5
 	}));
 	const text = words.map((w) => w.word).join(' ');
-	const lines = buildLines(doc({ start: 0, end: 7.5, text, words }, line(10, 'c')), false);
+	const lines = buildLines(doc({ start: 0, end: 7.5, text, words }, line(10, 'c')), false, { look: 1.25 });
 	const r2 = lines[0]!.timing![1]!;
 	const clock = { pos: 0.1, playing: true, songSec: () => clock.pos };
 	const seen: number[] = [];

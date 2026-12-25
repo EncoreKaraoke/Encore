@@ -52,7 +52,7 @@ const rowsOf = (page: Page) =>
 		);
 
 for (const [state, rows] of [
-	['T-04/line-timed', ['We sang it loud under', 'the paper lanterns']],
+	['T-04/line-timed', ['We sang it loud under the', 'paper lanterns until dawn']],
 	['T-04/line-timed-cjk', ['夜空に光る星たちと、', '今夜も一緒に歌おう']]
 ] as const)
 	test(`T-04 AT-21 (b): ${state} shows two 48 px rows, the first part-sung, and fits`, async ({ browser, world }) => {
