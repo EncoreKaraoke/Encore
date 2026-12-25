@@ -75,7 +75,8 @@ its repair ladder inside), `diarize` and `publish`, and re-exports `Adapters`, `
 `progress_sink`, so no importer changed. The global engine stays here because the three patched names below
 are read inside it. All 40 definitions the module held are AST-identical, docstrings included, to their new
 homes. `align_envelope.py` came later (#6096, #6101): the claim-less start repairs that run after the ends
-pass, kept out of `align_steps.py` so it stays under its size bound.
+pass, kept out of `align_steps.py` so it stays under its size bound. `align_floor.py` (#6257) is
+`IntroFloor`, a blind text's intro floor ([`04-alignment.md`](04-alignment.md) §3.3), here for the same reason.
 
 **The proof it was a pure move.** All **80** top-level definitions are AST-identical modulo docstrings
 (two docstrings lost a narrative paragraph each, both now in [`04-alignment.md`](04-alignment.md) §5.3 and

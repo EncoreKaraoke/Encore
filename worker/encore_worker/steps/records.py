@@ -138,6 +138,8 @@ class TimeRequest:
     #: Line starts from the PREVIOUS attempt on this text, when there was one. The reference a RESHIFT
     #: re-places against; empty means the estimator abstains, which is the identity. Indexed by line.
     reference_starts: tuple[float | None, ...] = ()
+    #: What the stem's transcript heard, for a blind text's intro floor (`align_floor`); empty for none.
+    heard: tuple[Segment, ...] = ()
 
     @property
     def on_mix(self) -> bool:

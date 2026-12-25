@@ -368,6 +368,28 @@ this is torchaudio's own path", which is the bare `vendored` CONTROL's whole cla
 graph notes itself where it is BUILT, and the skip-arc detector notes its own price and scope separately,
 the detector being a different graph from the one that publishes.
 
+### 3.3 The intro floor: a blind text may not start singing before the sheet is heard (#6257)
+
+A text with no line times decodes over the whole recording, and a live upload's spoken intro is speech the
+CTC path will happily spend the first lines on. So when the pool holds such a text and the job has a vocals
+stem, `run_align` transcribes the stem FIRST, and the ladder's ASR tier reuses that pass rather than paying
+for a second (`TimeRequest.heard`). The budget is half the song on CPU; whisper base measured 0.09-0.11×.
+
+`align_floor.floors` reads, per line, the transcript segment that says the line's first three words, when
+those words open no other line of the sheet and the transcript says them exactly once. The floor is that
+segment's start less 3 s, a batched whisperX segment starting up to 2.6 s after its first word. A floor above
+a LATER line's floor is dropped: the transcript missed an earlier sing.
+
+**Only the first floored line can act — the decode's window start — and only from 10 s under** (`BIND_SEC`).
+Both rules are measured. A transcript can say an opening in a segment that starts after the line was sung
+(Buckley's line 15, 4.6 s after); a floor that acted there moved the next line 3 s wrong. And a floor mid-song,
+from a transcript that missed a sing, moved Slingshot's line 27 16 s off a place the repairs had put right.
+A spoken intro is neither: it puts the opening lines tens of seconds early. When the first floored line
+binds, `IntroFloor._floored` decodes again with the targets and frames split there — the lines before into
+the frames before, the rest from the floor. It re-decodes and never clamps. Where the floor does not bind,
+the first decode is returned untouched, byte for byte. An ASR text, a text with its own times and a pinned
+job have no floor. The bench reading is LOG.md, "A spoken intro in blind mode".
+
 ## 4. Repair: the four rungs, the drop, and the clamp
 
 The global decode is one monotone path. Where it misbinds — a repeated chorus bound to the wrong

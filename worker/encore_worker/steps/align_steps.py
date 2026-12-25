@@ -5,8 +5,8 @@ Each method resolves an adapter, calls a pure domain function, and returns data;
 serialisable and so cannot be step ARGUMENTS (docs/arch/05-worker.md §8).
 
 THE GLOBAL ENGINE AND ITS REPAIR LADDER LIVE IN `_time_text_global`, here; the other methods are mixins in
-`align_{core,sources,windowed,line_sync,repair}`, the helpers in `align_{text,lines,unsung,claims,notes,
-geometry}` (docs/arch/05-worker.md §1.1). The design and the thresholds' provenance are
+`align_{core,sources,windowed,line_sync,repair,floor}`, the helpers in `align_{text,lines,unsung,claims,
+notes,geometry}` (docs/arch/05-worker.md §1.1). The design and the thresholds' provenance are
 docs/arch/04-alignment.md — §3 the engines, §4 repair, §5 the gates, §6 grading, §7 the claim clock, §12 the
 invariants — with every number's reading in docs/benchmarks/forced-alignment/README.md.
 """
@@ -51,18 +51,10 @@ from encore_worker.host import log
 from encore_worker.steps import align_envelope
 from encore_worker.steps.align_claims import _bin_stacked, _claims_as_served, _without_past_end
 from encore_worker.steps.align_core import Adapters, Reporter, progress_sink
-from encore_worker.steps.align_geometry import (
-    _anchored_runs,
-    _clamped,
-    _Ladder,
-    _with_lines,
-)
+from encore_worker.steps.align_floor import IntroFloor
+from encore_worker.steps.align_geometry import _anchored_runs, _clamped, _Ladder, _with_lines
 from encore_worker.steps.align_line_sync import LineSyncEngine
-from encore_worker.steps.align_lines import (
-    _envelope_passes,
-    _global_claim_clock,
-    _LineGrades,
-)
+from encore_worker.steps.align_lines import _envelope_passes, _global_claim_clock, _LineGrades
 from encore_worker.steps.align_notes import (
     _backwards_why,
     _built_why,
@@ -104,7 +96,7 @@ from encore_worker.steps.records import (
 __all__ = ["Adapters", "AlignStepsImpl", "Reporter", "now_ms", "progress_sink"]
 
 
-class AlignStepsImpl(TextSources, LineSyncEngine, WindowedEngine, RepairSteps):
+class AlignStepsImpl(TextSources, LineSyncEngine, WindowedEngine, RepairSteps, IntroFloor):
     """`AlignSteps`, for real: the sources, the engines and the repair steps over one `StepCore`, with the
     dispatch, the global engine and publication here (docs/arch/05-worker.md §1.1)."""
 
@@ -275,7 +267,8 @@ class AlignStepsImpl(TextSources, LineSyncEngine, WindowedEngine, RepairSteps):
             return viterbi.decoder(graph)
 
         try:
-            generated = await asyncio.to_thread(
+            generated = await self._floored(
+                req,
                 generate,
                 adlibs.lead_texts,
                 decode_matrix,
@@ -356,7 +349,8 @@ class AlignStepsImpl(TextSources, LineSyncEngine, WindowedEngine, RepairSteps):
         async def decode_active() -> Generated | None:
             """The global decode of `line_texts_active` as it now stands, or None having DECLINED."""
             try:
-                out = await asyncio.to_thread(
+                out = await self._floored(
+                    req,
                     generate,
                     line_texts_active,
                     decode_matrix,

@@ -10487,3 +10487,55 @@ Before Chaiyya's re-clock, it read as all 93 lines more than 5 s off, 84 of them
 - **Hoppípolla:** one line is 14.2 s off, against an unverified truth.
 
 No line of the 10 songs is graded high and more than 2 s off, except Despacito's against its untrusted sheet. Against Whisper, 24 of Despacito's published lines sit at -0.09 s.
+
+### A spoken intro in blind mode (2026-12-25)
+
+A sheet with no line times decodes over the whole recording, and a live upload's spoken intro is speech the path spends the first lines on (#6257). The fix is the intro floor (docs/arch/04-alignment.md §3.3).
+
+**The set: seven videos with talk before the singing.** Five live uploads were fetched for this: Where Did You Sleep Last Night (Nirvana), No Woman No Cry (live), Hallelujah (Jeff Buckley), and two more by Ed Sheeran and Eric Clapton. Tom's Diner and Someone Like You (live) from earlier sets complete it. A sixth fetch had a plain sheet only and is held out. Truth comes only from faster-whisper medium and the stem's onsets, and stays local. Medium is downloaded for this bench check only and is not in the worker.
+
+**Two truths corrected, both reproducible** with `audio_lines.py SONG_DIR en --model medium --write WHY`. Each is marked `another_cut` and scored only on the lines medium grounds.
+- **Tom's Diner, 58 lines.** The video opens with 83 s of talk. Medium hears line 4 at 85.94 s, where the sheet has 30.02 s, and never hears the four wordless vocalise lines the sheet puts first.
+- **Someone Like You (live), 7 lines.** Line 3 is heard at 223.98 s against the re-clocked sheet's 228.9 s. A live take is phrased off the studio sheet, so the earlier single shift does not hold line by line.
+
+The Sheeran and Clapton sheets drift against medium and are another cut too (9 and 5 lines).
+
+**Whisper base on the stem costs 0.09-0.11× song length** on 16 CPU cores, inside the 0.5× budget. Measured with the worker's own `WhisperTranscriber`:
+
+| song | length | ASR | ratio |
+| --- | --- | --- | --- |
+| Nirvana | 411 s | 38.2 s | 0.093 |
+| No Woman No Cry | 428 s | 40.1 s | 0.094 |
+| Hallelujah | 394 s | 35.9 s | 0.091 |
+| Sheeran | 283 s | 27.6 s | 0.097 |
+| Clapton | 276 s | 25.1 s | 0.091 |
+| Tom's Diner | 239 s | 27.1 s | 0.113 |
+| Someone Like You (live) | 510 s | 54.0 s | 0.106 |
+
+**What the floor may act on was measured, twice.**
+- **A floor on every line** fired on Hallelujah. The transcript says line 15's opening in a segment that starts 4.6 s after the line is sung, and the re-decode moved line 16 to 3.25 s off.
+- **A floor more than 10 s under, on any line,** fired on Slingshot (core-28) at line 27. The transcript missed that sing. The re-decode moved a line the repairs had placed at −0.03 s to +16.25 s, and three after it to 4-8 s off.
+- **What ships:** only the FIRST floored line, the decode's window start, and only from 10 s under.
+
+**Result, blind mode on the same base commit, graded as above:**
+
+| song | before: worst, lines >5 s | after | class after |
+| --- | --- | --- | --- |
+| Someone Like You (live) | 184.55 s, 7 of 7 | 1.25 s, 0 | no-truth (7 lines) |
+| Tom's Diner | 66.87 s, 10 of 58 | 5.13 s, 1 | wrong |
+| Hallelujah | 22.99 s | unchanged | wrong |
+| No Woman No Cry | 241.48 s | unchanged | wrong |
+| Where Did You Sleep | 58.18 s | unchanged | wrong |
+
+Intro-set wrecks: **5 of 7 → 4 of 7**, +3 no-truth. Tom's Diner's line 4 lands at 80.8 s, above its floor but still in the talk, 5.13 s before medium hears it. Not fixed, each for a measured reason:
+- **Where Did You Sleep:** line 0's opening repeats in the sheet, so the first floored line is 12, which the decode already clears.
+- **No Woman No Cry:** the live take reorders the verses, so base's floors come out of order and are all dropped.
+- **Hallelujah:** its error is in lines 53-57, at the end, not in the intro.
+
+**Byte-identical where the floor does not bind.** Every blind document was compared by hash, the floor tree against its base commit:
+- core-28: 28 of 28 identical.
+- The #6113 66: 50 of 51 published documents identical, the 51st being Tom's Diner's. The other 15 publish nothing on either tree.
+- The live groups: 5 of 5 identical.
+- The new 10: 9 of 10 identical, the 10th being Someone Like You's.
+
+Every run was end to end, from fetched audio through the vocal stem to a published document, and every stem was heard: the worker's Whisper base found words on all seven intro-set stems. The floor's trail note names exactly those two songs. Blind-mode wrecks are 18 of 66 on both trees, and 5 → 4 of the new 10.
