@@ -274,14 +274,15 @@ test('AT-TV-15, AT-TV-16, AT-TV-17, AT-TV-19: a storm climbs to tier 4 and back 
 
 test('AT-TV-18: reduced motion shows no particles; tiers 2-4 are a still glow and the count', async ({ world }) => {
 	test.setTimeout(180_000);
-	const { worker, fans, tv } = await stage(world, 1);
+	const { worker, fans, tv } = await stage(world, 2);
 	try {
 		await tv.emulateMedia({ reducedMotion: 'reduce' });
 		await tv.reload();
 		await tv.setViewportSize({ width: 1920, height: 1080 });
 		await expect(tv.locator('[data-tv-fx]')).toBeAttached({ timeout: 25_000 });
 		await startSampling(tv);
-		const storm = stream(fans[0]!, 'star', 12, 14);
+		// Two fans: one fan alone never raises a tier (AT-TV-14).
+		const storm = Promise.all([stream(fans[0]!, 'star', 8, 14), stream(fans[1]!, 'star', 8, 14)]);
 		await expect(tv.locator('[data-tv-fx][data-tier="2"]')).toBeAttached({ timeout: 8_000 });
 		await expect(tv.locator('[data-tv-fx] .glow')).toHaveCount(4);
 		await expect(tv.locator('[data-tv-fx][data-tier="3"]')).toBeAttached({ timeout: 8_000 });

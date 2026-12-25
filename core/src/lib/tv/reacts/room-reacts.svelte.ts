@@ -1,9 +1,9 @@
 // The room's reacts for T-04 (NEW-08, tiers 2-4): the tiers and the margin particles over the TV's cheers aggregate,
 // one timer for their next change of their own. The header stack, the edge glow, the particles and the tally all read
 // this one state (ENC-NGTV-006).
-import type { CheerKind, ReactionBurst } from '$lib/contract';
+import type { CheerKind, CheerSender, ReactionBurst } from '$lib/contract';
 import { createParticles, type Particle } from './particles';
-import { createTiers, KINDS, type TierView } from './tiers';
+import { createTiers, KINDS, type Fans, type TierView } from './tiers';
 
 type Kinds = Partial<Record<CheerKind, number>>;
 
@@ -11,7 +11,12 @@ export interface ReactsFeed {
 	total?: number;
 	kinds?: Kinds;
 	recent: readonly ReactionBurst[];
+	/** Each person's count, so one fan's combo can't raise the tier alone. */
+	senders?: readonly CheerSender[];
 }
+
+const fansOf = (s: readonly CheerSender[] | undefined): Fans | undefined =>
+	s && Object.fromEntries(s.map((x) => [x.by.singerId, x.n]));
 
 export class RoomReacts {
 	view = $state.raw<TierView>({ tier: 1, dominant: 'clap', stack: [], more: 0, total: 0, maxAt: null });
@@ -30,7 +35,7 @@ export class RoomReacts {
 	constructor(history: ReactsFeed, opts: { still?: () => boolean; clock?: () => number; rand?: () => number } = {}) {
 		this.#clock = opts.clock ?? (() => performance.now());
 		this.#still = opts.still ?? (() => false);
-		this.#tiers = createTiers(history, this.#clock());
+		this.#tiers = createTiers({ ...history, fans: fansOf(history.senders) }, this.#clock());
 		this.#pts = createParticles(opts.rand);
 		this.#last = { ...history.kinds };
 		this.view = this.#tiers.at(this.#clock());
@@ -48,7 +53,7 @@ export class RoomReacts {
 		}
 		this.#last = { ...kinds };
 		this.emoji = newestEmoji(feed.recent) ?? this.emoji;
-		const view = this.#tiers.offer(feed.total, kinds, now);
+		const view = this.#tiers.offer(feed.total, kinds, now, fansOf(feed.senders));
 		this.view = view;
 		if (this.#still()) this.#pts.clear();
 		else this.#pts.spawn(view.tier, fresh, now, { dominant: view.dominant, maxAt: view.maxAt, emoji: this.emoji });
@@ -59,7 +64,7 @@ export class RoomReacts {
 	/** A new song: tier 1 and no particles, the windows counting from its cheers. */
 	clear(feed: ReactsFeed): void {
 		const now = this.#clock();
-		this.#tiers.clear(feed.total ?? 0, feed.kinds ?? {}, now);
+		this.#tiers.clear(feed.total ?? 0, feed.kinds ?? {}, now, fansOf(feed.senders));
 		this.#pts.clear();
 		this.#last = { ...feed.kinds };
 		this.view = this.#tiers.at(now);

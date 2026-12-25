@@ -105,6 +105,24 @@ describe('TvReacts tiers 2-4 (ENC-NGTV-006)', () => {
 		expect(t.offer(3, { clap: 3 }, 3000).tier).toBe(1);
 	});
 
+	test("one fan's combo never raises the tier; two fans do (AT-TV-14, conductor-ruled)", () => {
+		// Jo's 12 taps 400 ms apart, counted once a second: 8 in a 3 s window, at the line on their own.
+		const solo = createTiers();
+		for (let s = 1; s <= 5; s++) {
+			const jo = Math.min(12, Math.round((s * 1000) / 400));
+			expect(solo.offer(jo, { clap: jo }, s * 1000, { jo }).tier, `at ${s} s`).toBe(1);
+		}
+		// One fan holding (8 a second) is still the room's 7, under 8, and never 25.
+		const hold = createTiers();
+		for (let s = 1; s <= 6; s++) expect(hold.offer(s * 8, { clap: s * 8 }, s * 1000, { jo: s * 8 }).tier).toBe(1);
+		// A second fan's 1 makes it the room's 8.
+		const two = createTiers();
+		two.offer(4, { clap: 4 }, 1000, { jo: 4 });
+		expect(two.offer(9, { clap: 9 }, 2000, { jo: 8, mo: 1 }).tier).toBe(2);
+		// Without per-fan counts every cheer counts, as before.
+		expect(createTiers().offer(8, { clap: 8 }, 1000).tier).toBe(2);
+	});
+
 	test('clear: a new song starts at tier 1', () => {
 		const t = createTiers();
 		storm(t, {}, 0, 5, { clap: 6 });

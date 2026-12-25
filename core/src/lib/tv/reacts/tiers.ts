@@ -36,16 +36,23 @@ export interface TierView {
 	maxAt: number | null;
 }
 
+/** Each fan's cheers for the song so far, by `singerId` (the aggregate's `senders`). */
+export type Fans = Readonly<Record<string, number>>;
+
 interface Sample {
 	at: number;
 	total: number;
 	kinds: Partial<Record<CheerKind, number>>;
+	fans?: Fans;
 }
 
 const sum = (kinds: Partial<Record<CheerKind, number>>) => KINDS.reduce((n, k) => n + (kinds[k] ?? 0), 0);
 
 /** The tiers over a song's aggregates. `history`: what the screen first painted with, the count the windows start from. */
-export function createTiers(history: { total?: number; kinds?: Partial<Record<CheerKind, number>> } = {}, now = 0) {
+export function createTiers(
+	history: { total?: number; kinds?: Partial<Record<CheerKind, number>>; fans?: Fans } = {},
+	now = 0
+) {
 	let samples: Sample[] = [];
 	let base: Tier = 1;
 	/** When the volume first fell under the current tier's threshold; null while it holds. */
@@ -58,8 +65,8 @@ export function createTiers(history: { total?: number; kinds?: Partial<Record<Ch
 	/** The total the flurry's "+N" counts from. */
 	let flurryFrom = 0;
 
-	function reset(total: number, kinds: Partial<Record<CheerKind, number>>, at: number) {
-		samples = [{ at, total, kinds }];
+	function reset(total: number, kinds: Partial<Record<CheerKind, number>>, at: number, fans?: Fans) {
+		samples = [{ at, total, kinds, fans }];
 		base = 1;
 		below = null;
 		frenzySince = null;
@@ -67,7 +74,7 @@ export function createTiers(history: { total?: number; kinds?: Partial<Record<Ch
 		coolUntil = -Infinity;
 		flurryFrom = total;
 	}
-	reset(history.total ?? sum(history.kinds ?? {}), history.kinds ?? {}, now);
+	reset(history.total ?? sum(history.kinds ?? {}), history.kinds ?? {}, now, history.fans);
 
 	/** The newest sample at or before `at`, or the oldest kept: the window's start. */
 	function sampleAt(at: number): Sample {
@@ -79,7 +86,16 @@ export function createTiers(history: { total?: number; kinds?: Partial<Record<Ch
 		return s;
 	}
 	const newest = () => samples.at(-1)!;
-	const within = (ms: number, now: number) => newest().total - sampleAt(now - ms).total;
+	/** The room's cheers in the last `ms`, for a tier whose threshold is `n`. Tiers measure the room, so one fan counts
+	 *  for at most `n - 1`: a combo alone, however long, never raises the tier (AT-TV-14, conductor-ruled on #6205).
+	 *  Without per-fan counts, every cheer counts. */
+	function within(ms: number, n: number, now: number): number {
+		const [from, to] = [sampleAt(now - ms), newest()];
+		if (!to.fans) return to.total - from.total;
+		let got = 0;
+		for (const [who, c] of Object.entries(to.fans)) got += Math.min(n - 1, Math.max(0, c - (from.fans?.[who] ?? 0)));
+		return got;
+	}
 
 	/** Cheers by kind in the last `ms`. */
 	function kindsWithin(ms: number, now: number): Partial<Record<CheerKind, number>> {
@@ -100,8 +116,8 @@ export function createTiers(history: { total?: number; kinds?: Partial<Record<Ch
 
 	/** The tier the volume asks for now, before any decay. */
 	function wanted(now: number): 1 | 2 | 3 {
-		if (within(FRENZY.ms, now) >= FRENZY.n) return 3;
-		if (within(FLURRY.ms, now) >= FLURRY.n) return 2;
+		if (within(FRENZY.ms, FRENZY.n, now) >= FRENZY.n) return 3;
+		if (within(FLURRY.ms, FLURRY.n, now) >= FLURRY.n) return 2;
 		return 1;
 	}
 
@@ -144,14 +160,19 @@ export function createTiers(history: { total?: number; kinds?: Partial<Record<Ch
 	}
 
 	return {
-		/** A delta's aggregate at `now`: the song's total and its counts by kind. */
-		offer(total: number | undefined, kinds: Partial<Record<CheerKind, number>> | undefined, now: number): TierView {
+		/** A delta's aggregate at `now`: the song's total, its counts by kind and by fan. */
+		offer(
+			total: number | undefined,
+			kinds: Partial<Record<CheerKind, number>> | undefined,
+			now: number,
+			fans?: Fans
+		): TierView {
 			const k = kinds ?? {};
 			const t = total ?? sum(k);
 			// A count that went down (Delete me) starts the windows again from it.
-			if (t < newest().total) reset(t, k, now);
+			if (t < newest().total) reset(t, k, now, fans);
 			else {
-				samples.push({ at: now, total: t, kinds: k });
+				samples.push({ at: now, total: t, kinds: k, fans });
 				// Keep one sample older than the longest window: the window's start.
 				while (samples.length > 2 && samples[1]!.at <= now - FRENZY.ms) samples.shift();
 			}
@@ -172,8 +193,8 @@ export function createTiers(history: { total?: number; kinds?: Partial<Record<Ch
 			return 250;
 		},
 		/** A new song: the windows start again from its count. */
-		clear(total = 0, kinds: Partial<Record<CheerKind, number>> = {}, now = 0): void {
-			reset(total, kinds, now);
+		clear(total = 0, kinds: Partial<Record<CheerKind, number>> = {}, now = 0, fans?: Fans): void {
+			reset(total, kinds, now, fans);
 			dominant = 'clap';
 		}
 	};

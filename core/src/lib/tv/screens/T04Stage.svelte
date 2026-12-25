@@ -86,7 +86,12 @@
 	const cheers = $derived({ recent: tv.cheers?.recent ?? [], names: tv.people });
 	// NEW-08 tiers 2-4 (#6056): the room's volume from the once-a-second aggregate. What the screen painted with is
 	// history, never counted; a new song counts from its own cheers.
-	const feed = () => ({ total: tv.cheers?.total, kinds: tv.cheers?.kinds, recent: tv.cheers?.recent ?? [] });
+	const feed = () => ({
+		total: tv.cheers?.total,
+		kinds: tv.cheers?.kinds,
+		recent: tv.cheers?.recent ?? [],
+		senders: tv.cheers?.senders
+	});
 	const reacts = new RoomReacts(untrack(feed), { still: () => motion.reduced });
 	let reactsTurn = untrack(() => tv.now?.turnId ?? null);
 	let reactsOff = false;
