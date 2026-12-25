@@ -149,10 +149,11 @@ sheet stamped on 3 lines of 50 cannot replace 50 measured ones.
 
 **The one refusal a transcript can answer.** Rule 0 is terminal for a text with one exception. The forced
 path's lexical gate (§5.1) refuses a sheet whose words this audio hardly lifts, and on a live cut that is
-often the right sheet sung over a crowd: De Música Ligera (MTV Unplugged) lifted +0.448 against the 0.45
+often the right sheet sung over a crowd: De Música Ligera (El Último Concierto) lifted +0.448 against the 0.45
 floor. When ASR then runs, the workflow asks the transcript how many of each refused sheet's distinct
 adjacent **word pairs** it also says (`policy.heard_pairs`, over normalised words). At `WITNESS_PAIRS`
-(0.25) or more the best such sheet is tried once more, ahead of the transcript, with `TextRef.witnessed`
+(0.25) or more, on at least `WITNESS_MIN_PAIRS` (10) distinct pairs so a short sheet or a medley cannot pass
+on a few common ones (19 for the right sheet, at most 5 for a wrong one), the best such sheet is tried once more, ahead of the transcript, with `TextRef.witnessed`
 set: its lift under the floor then grades it (the doubt band, no high lines) rather than refusing it. The
 right sheet measured 0.37; 1,991 wrong pairs (45 transcripts, each against the other songs' sheets)
 measured at most 0.14. Words in order were tried first and rejected: a short sheet of common words

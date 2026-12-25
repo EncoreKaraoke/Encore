@@ -10396,13 +10396,14 @@ Neither case is fixed. lactroi stays a wreck on the definition (1 line over 5 s)
 
 ### A refused live sheet its own transcript vouches for (2026-12-25)
 
-The worst live case in #6113 was De Música Ligera (MTV Unplugged). The lexical gate refused its authored-caption sheet at lift +0.448, against a floor of 0.45. The Whisper fallback then had too few of the song's words to publish. The rule in docs/arch/04-alignment.md §3 now tries a refused, timed sheet once more when the transcript says at least 0.25 of the sheet's distinct adjacent word pairs.
+The worst live case in #6113 was De Música Ligera (the "El Último Concierto" video). The lexical gate refused its authored-caption sheet at lift +0.448, against a floor of 0.45. The Whisper fallback then had too few of the song's words to publish. The rule in docs/arch/04-alignment.md §3 now tries a refused, timed sheet once more when the transcript says at least 0.25 of the sheet's distinct adjacent word pairs.
 
 - **Calibration.** 45 transcripts were each scored against every other song's sheet, 1,991 wrong pairs in all. The highest wrong score was 0.135; the right sheet scored 0.373. A first version counted words in order (a longest common subsequence) at a 30% floor. That fails: a short sheet of common words reached 33% on a rap transcript, against 40% for the right sheet, and one wrong-text run published it.
 - **Claim mode, ASR on, the #6113 set plus 6 live songs.** 76 of 77 documents are byte-identical to main. The one change is De Música Ligera, from refused to published: 23 lines, all graded low, none high. The truth file scores it 23 lines over 5 s. That file is on another clock: the ASR's first words land at 24.2 s and the published first line at 24.4 s, but the truth puts that line at 0.3 s. Against the ASR clock, the published lines sit within about 1.6 s.
 - **Wrong text, ASR on, the same set.** 720 runs with 0 re-admits. Every sheet that was honestly refused stays refused, including bohinstr, boujee, dangnian and Je veux.
 - **core-28.** All 28 documents are byte-identical to main. None of the 28 songs has a lexical refusal, so the rule cannot fire there.
 - **lat2 with language detection.** The lat2 rows above ran with the detector off, so every song was tagged `en`. Re-run with the shipped detector, as the product runs, the outcomes and the line and word starts are identical. Only the language tag and the display syllables change. Romanised Hindi (tumhiho) is detected as `tl`.
+- **A pair-count floor (#6250, from the #6245 review).** A short sheet or a medley could reach 0.25 on a few common pairs. The witness now also needs `WITNESS_MIN_PAIRS` (10) distinct pairs heard. On the same 1,991 wrong pairs, no wrong sheet heard more than 5, even among shares down to 0.10. De Música Ligera's sheet heard 19 of its 51, so it still comes back. The floor can only remove re-admits, and the wrong-text run already had none.
 
 ### Seven #6113 truth files re-clocked from the audio (2026-12-25)
 
