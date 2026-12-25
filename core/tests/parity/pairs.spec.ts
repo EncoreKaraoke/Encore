@@ -1016,6 +1016,31 @@ for (const [k, vps, why] of [
 	['G-05 Last call', ['p390', 'p320'], PIN_GEAR]
 ] as const)
 	for (const vp of vps) (PHONE_KNOWN[k] ??= {})[vp] = why;
+// ENC-NGRM-001: the phone's Room tab is hero B (no pin or search door, Surprise me its own row) and its shelves are
+// EncRail, so every pair drawn on it or over it differs from the old prototype's Discover.
+const ROOM_HERO =
+	'ENC-NGRM-001 (intended diff): the Room tab is hero B with its shelves on the 3.5 rail; the prototype draws the pin';
+for (const k of [
+	'C-25 Expired',
+	'C-25 No invite',
+	'G-05 Swapping a pick',
+	'G-20 Everyone, Sam 3rd',
+	'G-20 Mine (3 songs + failed Zombie)',
+	'G-20 Packed, scrolled to 8th',
+	'G-21 Menu on your first song (Move up disabled, Let others go first present)',
+	'G-27 Compact Clap',
+	'G-28 Who with, nothing picked',
+	'H-05 Compact card',
+	'H-06 Alex host, line open (only Skip locked)',
+	'H-06 No host: every row editable',
+	'H-07 Menu, own row, line locked',
+	"H-07 Menu, someone else's row, no host",
+	'S-01 Discover, browsing',
+	'S-01 Wide'
+])
+	for (const vp of ['p390', 'p320'] as const) (PHONE_KNOWN[k] ??= {})[vp] ??= ROOM_HERO;
+for (const k of ['G-28 No invites', 'G-21 Swap flow at 200 %', 'G-23 On deck, after Priya & Mina at 200 %'])
+	(PHONE_KNOWN[k] ??= {}).p320 ??= ROOM_HERO;
 // ENC-NGYOU-002: the next-gen Playlists and playlist page (you.md, NG-058 to NG-060); the prototypes are pinned.
 const NEW_ROW = '#6208 (intended diff): "+ New playlist ›" heads Playlists; the prototype draws it under the lists';
 const NG_LIST =
@@ -1835,6 +1860,7 @@ const MINI_WIDE = "unmarked: the mini-player's mark is the phone's; at 1024 and 
 const TABS_WIDE = "unmarked: the tab bar's mark is the phone's; at 1024 and 1280 the pair passes on #6165's CI";
 const NO_STRIP = "skipped in the Dec 15 nightly: the prototype's moment has no Now bar strip";
 const ONE_PAGE_WIDE = "unmarked: ENC-NGSET-003's mark is the phone's; at 1024 and 1280 the pair passes on #6189's CI";
+const ROOM_WIDE = "unmarked: ENC-NGRM-001's hero is the phone's; from 37.5em the Room tab keeps the canvas's pin";
 const WHO_WIDE =
 	"unmarked: ENC-NGSET-008's mark is the phone's; from 37.5em a client pair is the canvas, which runs at phone sizes only (ENC-NGW-001)";
 const W1440 = ['@w1440'];
@@ -1844,6 +1870,18 @@ const PANEL_ALL = ['@w1024 panel', '@w1280 panel', '@w1440 panel'];
 /** #5753: runs only the nightly's matrix makes of a pair marked at 100 % that need no mark: the pair (as its title
  *  starts, without `app `), why, and each run it covers (`@w1440 panel`), so a new matrix run still needs a look. */
 const MATRIX_UNMARKED: [string, string, string[]][] = [
+	['G-05 Swapping a pick', ROOM_WIDE, WIDE_ALL],
+	['G-20 Everyone, Sam 3rd', ROOM_WIDE, W1440_ALL],
+	['G-20 Mine (3 songs + failed Zombie)', ROOM_WIDE, W1440_ALL],
+	['G-21 Menu on your first song (Move up disabled, Let others go first present)', ROOM_WIDE, W1440_ALL],
+	['G-27 Compact Clap', ROOM_WIDE, W1440_ALL],
+	['H-05 Compact card', ROOM_WIDE, W1440_ALL],
+	['H-06 Alex host, line open (only Skip locked)', ROOM_WIDE, W1440_ALL],
+	['H-06 No host: every row editable', ROOM_WIDE, W1440_ALL],
+	['H-07 Menu, own row, line locked', ROOM_WIDE, W1440_ALL],
+	["H-07 Menu, someone else's row, no host", ROOM_WIDE, W1440_ALL],
+	['S-01 Discover, browsing', ROOM_WIDE, PANEL_ALL],
+	['S-01 Wide', ROOM_WIDE, PANEL_ALL],
 	['C-03 Sound works (default)', PASSED, W1440],
 	['C-05 Default (Song colours)', PASSED, W1440],
 	['C-05 Late phase (no beat pulse)', PASSED, W1440],

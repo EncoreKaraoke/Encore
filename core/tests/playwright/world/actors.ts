@@ -36,7 +36,7 @@ export async function openBrowseFromHome(page: Page, { timeout = DEFAULT_TIMEOUT
 		}
 	}
 	if (path() !== '/search') {
-		// Discover's field is a door, a link to `/search`. From any other page, the same trip by URL.
+		// From Room, the Search tab (the canvas's top-band field). From any other page, the same trip by URL.
 		if (path() === '/') await page.locator(SEL.searchDoor).first().click({ timeout });
 		else await page.goto('/search');
 		await page.waitForURL((url) => url.pathname === '/search', { timeout });

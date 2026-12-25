@@ -17,7 +17,8 @@ const s = en.search;
 const READY = '[data-group="ready"]';
 const SHEET = '[data-region="song-sheet"]';
 const field = (page: Page) => page.getByRole('searchbox', { name: s.placeholder });
-const door = (page: Page) => page.locator('[data-region="discover-pin"]').getByRole('link', { name: en.browse.search });
+// ENC-NGRM-001: the Room tab has no search door; the Search tab is the way in.
+const door = (page: Page) => page.locator('[data-region="nav"]').getByRole('link', { name: en.nav.search });
 /** A ready result, on a phone a flat row (ENC-NGSR-002). */
 const readyRow = (page: Page, title: string) => page.locator(READY).locator('[data-song-row]', { hasText: title });
 /** A flat row's Add shows only under the keyboard (a swipe is the pointer's), so it is pressed from there. */

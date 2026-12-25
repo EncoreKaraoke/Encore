@@ -32,9 +32,12 @@ const shot = async (p: Page, name: string) => {
 	if (SHOTS) await p.screenshot({ path: `${SHOTS}/${name}.png` });
 };
 
-/** Who the tab is: the Room tab's avatar to Profile (ENC-NGSH-001), its chip showing their name (G-05). */
+/** Who the tab is: the Room tab's avatar to Profile (ENC-NGSH-001), naming them: the canvas pin's chip, or the phone
+ *  hero's bubble (ENC-NGRM-001), whose name is for screen readers. */
 const youChip = (p: Page, name: string) =>
-	p.locator(`${SEL.discover} a.you`, { hasText: name }).and(p.getByRole('link', { name: en.nav.profile, exact: true }));
+	p
+		.locator(`${SEL.discover} :is(a.you, a.av)`, { hasText: name })
+		.and(p.getByRole('link', { name: en.nav.profile, exact: true }));
 
 /** Tab A joined as `name` on a phone of this width; tab B is a second tab of the SAME browser, so the same cookie. */
 async function twoTabs(browser: Browser, world: World, name: string, width: number) {

@@ -8,9 +8,18 @@
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import SingerBubble from '$lib/components/enc/singer/SingerBubble.svelte';
+	import type { PersonView } from '$lib/party/types';
 
-	/** `lead`: before the title, as the canvas's Back to Discover on You (#6090), which the phone doesn't draw. */
-	let { title, quiet = false, lead }: { title: string; quiet?: boolean; lead?: Snippet } = $props();
+	/** `lead`: before the title, as the canvas's Back to Discover on You (#6090), which the phone doesn't draw.
+	 *  `actions`: before the avatar, as the Room tab's ⚙ Room (ENC-NGRM-001).
+	 *  `held`: until the room arrives, an unseen bubble holds the avatar's box, so `actions` don't move (p22). */
+	let {
+		title,
+		quiet = false,
+		lead,
+		actions,
+		held = null
+	}: { title: string; quiet?: boolean; lead?: Snippet; actions?: Snippet; held?: PersonView | null } = $props();
 	const me = $derived(party.me ? party.personView(party.me.singerId) : null);
 </script>
 
@@ -19,8 +28,11 @@
 		{@render lead?.()}
 		<h1 tabindex="-1">{title}</h1>
 	</div>
+	{@render actions?.()}
 	{#if me}
 		<a class="av" href={resolve('/profile')} data-push aria-label={t.nav.profile}><SingerBubble person={me} /></a>
+	{:else if held}
+		<span class="av held" aria-hidden="true"><SingerBubble person={held} /></span>
 	{/if}
 </header>
 
@@ -33,6 +45,7 @@
 		min-height: var(--enc-size-tap);
 	}
 	.start {
+		flex: 1;
 		display: flex;
 		align-items: center;
 		gap: var(--enc-space-sm);
@@ -62,6 +75,9 @@
 		border-radius: var(--enc-radius-pill);
 		color: inherit;
 		text-decoration: none;
+	}
+	.held {
+		visibility: hidden;
 	}
 	@media (width >= 37.5em) {
 		.av {
