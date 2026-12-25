@@ -182,3 +182,44 @@ test("a skip's Undo puts the song back without a second turn.you-up when the TV 
 	expect(told('ana', 't3')).toBe(1);
 	expect(told('cy', 't4')).toBe(1);
 });
+
+test("#6237: the next turn's phone is told it's up after the song playing, again on a reconnect, and untold once it starts", async () => {
+	const deps = room.depsFor(anaSide!);
+	const row = (id: string, singerId: string, seq: number) =>
+		({ id, mediaId: 'm1', singerId, status: 'queued', rotationSeq: seq, addedAt: seq + 20 }) as const;
+	deps.state.hydrate([row('t5', singers.ana.id, 0), row('t6', singers.cy.id, 1)], null);
+	deps.state.setPlayback({ currentEntryId: null, isPlaying: false });
+	const upAfter = (who: Who) =>
+		heard[who].flatMap((f) =>
+			(f.d ?? []).flatMap((d) => (d.type === 'me.patch' && 'upAfter' in d.patch ? [d.patch.upAfter] : []))
+		);
+	const until = async (ok: () => boolean, what: string) => {
+		const deadline = Date.now() + 2_000;
+		while (!ok()) {
+			if (Date.now() > deadline) throw new Error(what);
+			await Bun.sleep(10);
+		}
+	};
+	handlePlayerCommand({ cmd: 'play' }, deps);
+	handleTelemetry({ entryId: 't5', positionSec: 1, playing: true }, deps);
+	const told = { turnId: 't6', afterTurnId: 't5' };
+	await until(() => upAfter('cy').some((u) => u?.turnId === 't6'), 'Cy was never told t6 is up after t5');
+	expect(upAfter('cy').at(-1)).toEqual(told);
+	expect(upAfter('ana').some((u) => u?.turnId === 't6')).toBe(false);
+	expect(upAfter('ben').some((u) => u?.turnId === 't6')).toBe(false);
+	// A phone that comes back while it holds hears it in its snapshot.
+	const again = new WebSocket(`ws://127.0.0.1:${server.port}/ws?as=cy`);
+	clients.push(again);
+	const snapshot = new Promise<{ me: { upAfter?: unknown } }>((resolve) => {
+		again.onmessage = (m) => {
+			const f = JSON.parse(String(m.data)) as { t?: string; room?: { me: { upAfter?: unknown } } };
+			if (f.t === 'snapshot' && f.room) resolve(f.room);
+		};
+	});
+	await new Promise<void>((resolve) => (again.onopen = () => resolve()));
+	again.send(JSON.stringify({ t: 'hello' }));
+	expect((await snapshot).me.upAfter).toEqual(told);
+	// Ana's song ends: Cy's is on stage, so "up after this" is over.
+	handlePlayerCommand({ cmd: 'skip', entryId: 't5' }, deps);
+	await until(() => upAfter('cy').at(-1) === null, 'Cy was never untold once t6 came on stage');
+});

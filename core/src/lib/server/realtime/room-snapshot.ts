@@ -125,6 +125,8 @@ export interface RoomFacts {
 	songOverdue: (songId: string) => boolean;
 	/** #5160: seconds until this song is made, waiting included (`WorkerHub.readyIn`); null is unknown. */
 	songReadySec: (songId: string) => number | null;
+	/** #6237: the turn that starts after the song on stage, and whose phones are told (`upAfterOf`); null is none. */
+	upAfter: { turnId: string; afterTurnId: string; to: string[] } | null;
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -184,6 +186,9 @@ function meOf(sync: Sync, facts: RoomFacts): MeView {
 	const singer = viewer ? sync.singers?.find((s) => s.id === viewer) : undefined;
 	const tonight = singer ? facts.tonight(singer.id) : [];
 	const me = meViewOf(singer, facts.host, facts.now, facts.handover, tonight);
+	// #6237: the told phones' own "You're up after this", so a reconnect's snapshot has it again.
+	const up = facts.upAfter;
+	if (singer && up?.to.includes(singer.id)) me.upAfter = { turnId: up.turnId, afterTurnId: up.afterTurnId };
 	// D-22: the asked person's own prompt, so a reload rebuilds it (DL-BLD-67).
 	const ask = facts.phase.pending;
 	if (singer && ask?.askedOf.singerId === singer.id) me.phasePrompt = { ...ask };

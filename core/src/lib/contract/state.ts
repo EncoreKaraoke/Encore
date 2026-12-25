@@ -272,6 +272,10 @@ export interface MeView {
 	/** The login's username, present when `hasLogin` (G-32, DL-BLD-42). */
 	username?: string;
 	hostInvite?: MyHostInvite;
+	/** #6237: your turn (`turnId`, yours or your joined duet's) starts once the song on stage (`afterTurnId`) ends: the
+	 *  server's next playable turn, so a song still being made is not it. Its time left is `now`'s. Absent or null:
+	 *  not so, and never while you sing the song on stage. */
+	upAfter?: { turnId: string; afterTurnId: string } | null;
 	/** D-22, DL-BLD-67: the phase prompt asking this person, so a reload rebuilds it; absent on everyone else's. */
 	phasePrompt?: PhasePending;
 	tonight: MyPerformanceTonight[];
