@@ -19,13 +19,15 @@ export const foldLatin = (s: string): string =>
 
 /** A title or artist reduced to what two uploads of one song share: no case, accents, brackets, "feat." or video
  *  words. Letters of every script stay, so 東京 and Tokyo never match each other, and a mark stays with its letter
- *  (a Thai or Indic vowel sign is part of the word, never a space). */
+ *  (a Thai or Indic vowel sign is part of the word, never a space). A mark on no letter, like an emoji's U+FE0F in
+ *  "Song ❤️", goes with the symbol it sat on. */
 export function songKey(s: string): string {
 	return foldLatin(s)
 		.toLowerCase()
 		.replace(/[([{【「].*?[)\]}】」]/g, ' ')
 		.replace(/\s(feat|ft)\.?\s.*$/, ' ')
 		.replace(NOISE, ' ')
+		.replace(/(?<![\p{L}\p{M}])\p{M}+/gu, '')
 		.replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
 		.trim();
 }

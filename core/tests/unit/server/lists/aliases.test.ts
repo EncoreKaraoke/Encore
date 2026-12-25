@@ -82,9 +82,10 @@ test('a take named on both sides is one take; a bracket that names no take is th
 	expect(takesOf('Seven (Eng. Ver.)')).toBe(takesOf('Seven (English Version)'));
 	expect(takesOf('Seven (Kor. Ver.)')).toBe('ver:ko');
 	expect(takesOf('Seven (Jpn Ver.)')).toBe('ver:ja');
-	// A word edge is any letter's: "ñeng" is not "eng", and "Liveñ" is not "Live".
+	// A word edge is any Latin letter's: "ñeng" is not "eng", and "Liveñ" is not "Live", but "Live版" is live.
 	expect(takesOf('Seven (ñeng Ver.)')).toBe('');
 	expect(takesOf('Seven (Liveñ)')).toBe('');
+	expect(takesOf('七里香 (Live版)')).toBe('live');
 	expect(takesOf('Seven (Live, 2019)')).toBe('live');
 	expect(hitMatches(hit('Jung Kook', 'Seven (Eng. Ver.)', 185), track('Jung Kook', 'Seven', 184))).toBe(false);
 });
@@ -110,6 +111,8 @@ test('a mark stays with its letter: Thai and Indic vowel signs are no space, and
 	expect(songKey('नमस्ते दुनिया')).toBe('नमस्ते दुनिया');
 	expect(songKey('Мой')).not.toBe(songKey('Мои'));
 	expect(songKey('Café Tacvba')).toBe('cafe tacvba');
+	// A mark on no letter goes: an emoji's variation selector is no part of the title.
+	expect(songKey('Song \u2764\uFE0F')).toBe(songKey('Song'));
 	expect(takesOf('七里香「Live」')).toBe('live');
 });
 
