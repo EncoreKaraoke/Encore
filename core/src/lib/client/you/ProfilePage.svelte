@@ -1,0 +1,174 @@
+<!-- ENC-NGSET-011 Profile (settings.md `profile`, AT-SET-26): pushed from the avatar. Your hero, which opens Name and
+  colour; this phone's three switches, kept in the device store and never sent to the box (AR-43); Account and Help
+  and about; Home shelves on the canvas (AT-W-30); and Leave, asked in its row (NG-069). No host tools (AT-SET-13). -->
+<script module lang="ts">
+	// vite.config.ts `define`: package.json's version, and true in dev and fixture builds only.
+	declare const __APP_VERSION__: string | undefined;
+	declare const __ENCORE_FIXTURES__: boolean | undefined;
+
+	/** The row link that last opened a sub-page, so Back lands on it (§6). The page mounts again on return. */
+	let openedFrom: string | null = null;
+</script>
+
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { page } from '$app/state';
+	import { afterNavigate } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { t } from '$lib/copy';
+	import { party } from '$lib/party/store.svelte';
+	import { device } from '$lib/client/device.svelte';
+	import { layout } from '$lib/client/layout.svelte';
+	import { hereAll } from '$lib/client/wide/here';
+	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
+	import EncPushPage from '$lib/client/shell/push/EncPushPage.svelte';
+	import { focusPageHeading } from '$lib/components/enc/page-heading';
+	import { toast } from '$lib/components/enc/toast/toast';
+	import EncHero from '$lib/components/enc/hero/EncHero.svelte';
+	import Avatar from '$lib/components/enc/avatar/Avatar.svelte';
+	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
+	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
+	import SettingsConfirmRow from '$lib/components/enc/settings/SettingsConfirmRow.svelte';
+	import LyricPreview from './LyricPreview.svelte';
+	import { leaveRoom } from './exits';
+
+	// AT-W-29: the canvas says "this device".
+	const p = $derived(hereAll(t.you.phone));
+	const a = $derived(hereAll(t.you.account));
+	const me = $derived(party.me ? party.personView(party.me.singerId) : null);
+	const offline = $derived(party.connection !== 'online');
+	const accountValue = $derived(party.me?.kept ? a.stateKept : t.room.sheet.tonight);
+	// The release alone ("2026.12"); a dev build's `git describe` tail is Help and about's to show.
+	const version = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__.split('-')[0] : '';
+	const leave = $derived(
+		party.room?.name
+			? t.confirm.inRow.leave(party.room.name)
+			: { ...t.confirm.inRow.leave(''), row: t.confirm.leave.yes, ask: t.confirm.leave.title }
+	);
+
+	// The server renders it buzzing; the phone says whether it can once it is up. A fixture build's `?state=no-buzz`
+	// draws a phone that can't (§5).
+	let canBuzz = $state(true);
+	const noBuzz = () =>
+		typeof __ENCORE_FIXTURES__ !== 'undefined' &&
+		__ENCORE_FIXTURES__ &&
+		page.url.searchParams.getAll('state').some((s) => s.split(',').includes('no-buzz'));
+	onMount(() => {
+		canBuzz = 'vibrate' in navigator && !noBuzz();
+	});
+
+	async function onleave(): Promise<void> {
+		await leaveRoom().catch(() => toast.fail(t.state.couldntSave));
+	}
+
+	// §6: arriving, focus is on the heading; Back from a sub-page puts it on the row that opened it (#4980).
+	afterNavigate((nav) => {
+		const href = nav.type === 'popstate' ? openedFrom : null;
+		openedFrom = null;
+		const row = href ? document.querySelector<HTMLElement>(`[data-screen="G-29"] a[href="${href}"]`) : null;
+		if (row) row.focus();
+		else focusPageHeading();
+	});
+	function noteOpener(e: MouseEvent): void {
+		openedFrom = (e.target as Element).closest('a[href]')?.getAttribute('href') ?? null;
+	}
+</script>
+
+<EncPushPage title={t.nav.profile} parent={resolve('/')}>
+	<div class="profile" data-screen="G-29" onclickcapture={noteOpener}>
+		<ScreenBanner />
+		{#if me}
+			<EncHero tint={me.slot}>
+				<a class="hero" href={resolve('/you/name')} aria-label={t.you.name.edit} data-region="profile-hero">
+					<Avatar
+						person={me}
+						size="var(--enc-size-avatar-hero)"
+						text="var(--enc-font-size-phone-display)"
+						aria-hidden="true"
+					/>
+					<span class="name">{me.name}</span>
+				</a>
+			</EncHero>
+		{/if}
+
+		<SettingsGroup flat>
+			<SettingsRow
+				label={p.buzzLabel}
+				disabledReason={canBuzz ? undefined : p.buzzCant}
+				control={{ kind: 'toggle', checked: device.buzz && canBuzz, onchange: async (v) => device.setBuzz(v) }}
+			/>
+			<div data-row="lyrics">
+				<SettingsRow
+					label={p.bigLyrLabel}
+					control={{ kind: 'toggle', checked: device.bigLyrics, onchange: async (v) => device.setBigLyrics(v) }}
+				/>
+				{#if device.bigLyrics}<LyricPreview />{/if}
+			</div>
+			<SettingsRow
+				label={p.rmLabel}
+				control={{ kind: 'toggle', checked: device.reduceMotion, onchange: async (v) => device.setReduceMotion(v) }}
+			/>
+		</SettingsGroup>
+
+		<SettingsGroup flat>
+			<SettingsRow
+				label={t.you.account.title}
+				control={{ kind: 'navigate', href: '/you/account', value: accountValue }}
+			/>
+			<SettingsRow label={t.you.help.title} control={{ kind: 'navigate', href: '/you/help', value: version }} />
+			<!-- AT-W-30: on the canvas, the home's shelf options (its home has no cog). -->
+			{#if layout.canvas}
+				<SettingsRow label={t.wide.shelves.title} control={{ kind: 'navigate', href: '/profile/shelves' }} />
+			{/if}
+		</SettingsGroup>
+
+		<fieldset class="contents" disabled={offline} data-region="profile-leave">
+			<SettingsGroup flat>
+				<SettingsConfirmRow
+					label={leave.row}
+					question={leave.ask}
+					keep={leave.keep}
+					act={leave.act}
+					onconfirm={onleave}
+				/>
+			</SettingsGroup>
+		</fieldset>
+	</div>
+</EncPushPage>
+
+<style>
+	.profile {
+		display: grid;
+		min-width: 0;
+	}
+	/* settings.md `profile`: the avatar and the name centred on your colour's glow; the whole hero is one link. */
+	.hero {
+		display: grid;
+		justify-items: center;
+		gap: var(--enc-space-sm);
+		padding-block: var(--enc-space-sm) var(--enc-space-base);
+		color: var(--enc-color-text-primary);
+		text-decoration: none;
+	}
+	.name {
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-bold);
+		font-stretch: condensed;
+		font-size: var(--enc-font-size-phone-display);
+		line-height: var(--enc-font-line-height-tight);
+		overflow-wrap: anywhere;
+	}
+	.contents {
+		display: contents;
+	}
+	[data-row='lyrics'] {
+		display: grid;
+	}
+	/* Tablet and up: the settings column, 1.8 phones of content, as You's. */
+	@media (width >= 37.5em) {
+		.profile {
+			width: 100%;
+			max-width: calc(var(--enc-size-phone) * 1.8);
+		}
+	}
+</style>

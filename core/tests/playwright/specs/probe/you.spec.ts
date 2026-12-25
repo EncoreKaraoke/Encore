@@ -140,8 +140,7 @@ test.describe('previewed', () => {
 			en.search.sungBefore,
 			en.you.nights.title,
 			en.playlist.list.title,
-			en.you.phone.title,
-			en.you.help.title,
+			// ENC-NGSET-011: This phone and Help moved to Profile.
 			en.confirm.leave.yes
 		]) {
 			await page.keyboard.press('Tab');
@@ -235,7 +234,6 @@ test('#5369 nit 1: on each settings page, the groups are h2s under its h1, none 
 		['/you', 'G-29'],
 		['/you/account', 'G-31'],
 		['/you/nights', 'G-33'],
-		['/you/phone', 'G-35'],
 		['/you/help', 'G-36']
 	] as const) {
 		await page.goto(path);

@@ -42,10 +42,10 @@
 	const hasLogin = $derived(!!party.me?.hasLogin);
 	const online = $derived(party.connection === 'online');
 
-	// Back (§6): the entry before when it is /you, else /you in this one's place.
+	// Back (§6): the entry before when it is /you or Profile (ENC-NGSET-011), else /you in this one's place.
 	let fromYou = false;
 	afterNavigate((nav) => {
-		fromYou = nav.type !== 'enter' && nav.from?.url.pathname === YOU;
+		fromYou = nav.type !== 'enter' && [YOU, '/profile'].includes(nav.from?.url.pathname ?? '');
 	});
 	function back(): void {
 		if (fromYou && hasAppEntryBefore()) history.back();

@@ -3,7 +3,6 @@
 // title: it is a dialog, announced by its own title when it takes focus.
 // shortcut: a page about one thing (a crate, a playlist, a person) is titled by its kind; name it once a screen asks.
 import { t } from '$lib/copy';
-import { here } from '$lib/client/wide/here';
 
 const TITLES: Record<string, () => string> = {
 	'/(client)': () => t.nav.discover,
@@ -53,7 +52,6 @@ const TITLES: Record<string, () => string> = {
 	'/(client)/you/name': () => t.you.name.title,
 	'/(client)/you/nights': () => t.you.nights.title,
 	'/(client)/you/nights/[id]': () => t.you.night.title,
-	'/(client)/you/phone': () => here(t.you.phone.title),
 	'/(client)/you/song/[turnId]': () => t.turn.yours.title,
 	'/(client)/you/sung': () => t.search.sungBefore,
 	'/(moment)/ended': () => t.state.ended.title,

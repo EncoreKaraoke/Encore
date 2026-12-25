@@ -34,7 +34,8 @@
 	import DisclosureRow from './DisclosureRow.svelte';
 
 	const h = t.you.help;
-	const YOU = '/you';
+	// ENC-NGSET-011: Help's door is Profile's row.
+	const PROFILE = '/profile';
 	const version = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '';
 
 	const code = $derived(party.room?.code ?? '');
@@ -46,14 +47,14 @@
 		if (!doorOpen) openSheet('', DOOR);
 	}
 
-	// Back (AR-42): the /you entry it came from, else /you in this one's place.
-	let fromYou = false;
+	// Back (AR-42): the /profile entry it came from, else /profile in this one's place.
+	let fromProfile = false;
 	afterNavigate((nav) => {
-		fromYou = nav.type !== 'enter' && nav.from?.url.pathname === YOU;
+		fromProfile = nav.type !== 'enter' && nav.from?.url.pathname === PROFILE;
 	});
 	function back(): void {
-		if (fromYou && hasAppEntryBefore()) history.back();
-		else void goto(resolve(YOU), { replaceState: true });
+		if (fromProfile && hasAppEntryBefore()) history.back();
+		else void goto(resolve(PROFILE), { replaceState: true });
 	}
 	onMount(() => focusPageHeading());
 	// D-32's `?state=admin-door`: in a fixture build, the door open on load, as it has no URL of its own.

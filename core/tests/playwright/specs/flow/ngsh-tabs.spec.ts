@@ -59,8 +59,8 @@ test('AT-SH-02: from each tab the avatar pushes Profile with Back, the tab stays
 		await expect(push.locator('[data-region="push-head"]').getByRole('button', { name: en.nav.back })).toBeVisible();
 		await expect(tab(page, t.name)).toHaveAttribute('aria-current', 'page');
 		await expect(page.locator(`${NAV} [aria-current]`)).toHaveCount(1);
-		// Profile's rows (G-29's until ENC-NGSET-011): Name and colour is one of them.
-		await expect(push.locator('[data-screen="G-29"]')).toContainText(en.you.name.title);
+		// Profile's own page (ENC-NGSET-011): its hero is the link to Name and colour.
+		await expect(push.locator('[data-region="profile-hero"]')).toHaveAttribute('aria-label', en.you.name.edit);
 		await push.getByRole('button', { name: en.nav.back }).click();
 		await expect(page).toHaveURL(new RegExp(`${t.path === '/' ? ':\\d+/' : t.path}\\?`));
 		await expect(tab(page, t.name)).toHaveAttribute('aria-current', 'page');

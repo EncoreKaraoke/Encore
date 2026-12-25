@@ -1638,7 +1638,7 @@ wide.md's r6 shots.
   Can't make songs covers the band too. `flow/wide-solo.spec.ts` holds their baselines at both shot sizes. Log in
   stays the sheet over the join column for now.
 - **"This device"** (AT-W-29, wide.md §5): from 37.5em, copy about the device in your hand says "this device", not
-  "this phone": Phone settings is This device, Kept on this device, Log out on this device?, and your other phones
+  "this phone": Kept on this device, Log out on this device?, and your other phones
   are your other devices. One swap (`components/enc/device-words.ts`) is read through `wide/here.ts` (`here` for a
   string, `hereAll` for a copy block), which applies it only at the canvas's width, so the phone keeps its words and
   no key is doubled. Profile's This device and Help group is r6's App there. "Every phone" in the room keeps its word.
@@ -2926,8 +2926,8 @@ dialog is named "Add all to the line" (`aria-label`), not by its title, so the n
   groups, with no helper lines (the lean copy, R5-40). **The room:** one Room settings row with no heading, whose line
   is who holds the room ("Alex is the host · 1 locked", the count left out at 0; none with no host) and whose tag
   counts the setup checks to fix, on the host's or admin's phone only (#5195: a guest isn't who sets the room up). **About you:** Name and colour, Account (Tonight,
-  Kept or Login set, from `MeView.kept` and `hasLogin`), Your nights and Your playlists with their counts. **This
-  phone:** Phone settings, Help and about. **Leave:**
+  Kept or Login set, from `MeView.kept` and `hasLogin`), Your nights and Your playlists with their counts. (This
+  phone's switches and Help moved to Profile, ENC-NGSET-011.) **Leave:**
   G-37's three confirms as danger rows: Leave the room, then, on a kept phone only (D-35's routes need it), Log out on
   this phone and Delete your history (disabled with "Nothing to delete yet" at 0 nights).
 - **Reads:** all from the party store, except the nights count (`GET /api/me/nights`, D-35) and the playlists count
@@ -2937,8 +2937,8 @@ dialog is named "Add all to the line" (`aria-label`), not by its title, so the n
   (SettingsRow's `offline`, lean P3, #3706), a tap saying "Reconnecting… try again in a moment" and opening nothing;
   a confirm already open waits (S-06).
 - **Wide:** the column at the content column's left edge, 1.8 phones; the chip is unlit (R2-31).
-- shortcut: Account, Your nights, Phone settings and Help link to G-31, G-33, G-35 and G-36, which their own PRs
-  build; the three confirms are G-37's (below).
+- shortcut: Account and Your nights link to G-31 and G-33, which their own PRs build; the three confirms are G-37's
+  (below).
 
 ### Name and colour (G-30)
 
@@ -3006,22 +3006,26 @@ dialog is named "Add all to the line" (`aria-label`), not by its title, so the n
 - shortcut: tablet and wide are phase 5's; AT-04's parity pairs (and `?state=kept` / `login`) wait for the parity
   harness to join a phone, so the probe reaches those states through the real routes.
 
-### Phone settings (G-35)
+### Profile (ENC-NGSET-011)
 
-`src/lib/client/you/PhoneSettings.svelte` at `/you/phone` (ENC-YOU-135), with `LyricPreview.svelte`.
+`src/lib/client/you/ProfilePage.svelte` at `/profile` (settings.md `profile`, AT-SET-26), with `LyricPreview.svelte`
+and `exits.ts`. It replaces Phone settings (G-35, `/you/phone`), whose route is gone; `pairs.spec.ts` lists G-35 in
+`REMOVED`, so its generated pair no longer runs.
 
-- **The page:** Back and "Phone settings" (focused on arrival), then two C13 groups of toggle rows with no helper lines.
-  First, with no heading (R5-47): Buzz when I'm next. **Seeing:** Reduce motion and Bigger lyrics, then the lyric
-  preview, one line in the sign face, × 1.35 with Bigger
-  lyrics on (decorative, `aria-hidden`).
-- **This phone's own:** every row writes the device store (`device.svelte.ts`, `enc-device`) and nothing reaches the
-  box (AR-43), so the rows work offline and add no history entry. Reduce motion sets `html[data-motion]` at once, and
+- **The page:** a pushed page titled Profile with Back to Home. The hero (avatar and name) is one link to Name and
+  colour, "Edit name and colour". Then flat groups: Buzz when I'm next, Bigger lyrics (its preview line opens in the
+  row, cyan, in the sign face × 1.35, `aria-hidden`), Reduce motion; Account ("Kept on this phone" or "Tonight"),
+  Help and about (the version), and on the canvas Home shelves; then Leave the room as an in-row confirm (Stay and
+  Leave, no sheet), disabled offline.
+- **This phone's own:** the switches write the device store (`device.svelte.ts`, `enc-device`) and nothing reaches
+  the box (AR-43), so they work offline and add no history entry. Reduce motion sets `html[data-motion]` at once, and
   `app.html`'s pre-paint script has it from a reload's first paint (AR-44).
 - **A phone that can't buzz** (no `navigator.vibrate`): Buzz is disabled and off, its helper "Can't buzz here: the
   screen lights up". A fixture build's `?state=no-buzz` (D-32) draws it on any phone.
-- **Back** (AR-42): the entry before when it is the app's own, else `/you` in its place.
-- shortcut: AT-04's parity pair runs once G-29's switch PR serves `/you` unpreviewed; tablet and wide follow You's
-  column for now, and their polish is phase 5.
+- **Back** from Account, Name and colour and Help returns to Profile when it opened them; Help's fallback is
+  `/profile`.
+- shortcut: the You tab (G-29) keeps its About you and Leave groups, and Account keeps its sheets, until settings.md's
+  Account slice; no identity stats line yet (AT-W-28).
 
 ### Help and about (G-36)
 
