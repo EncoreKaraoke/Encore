@@ -2269,8 +2269,12 @@ over it, on the load's own entry (AR-32).
   Undo removing that turn. An Add that starts your song (an empty room) has no toast: the phone goes to You're up,
   which says so. Tapping a song that's already yours says "Already in your songs" and sends nothing.
   Offline, the Add waits on the phone and goes once on reconnect.
-- **Surprise me** sits in the heading row when the page's load says enough songs qualify (`/api/room/surprise`,
-  D-36's `song: null` hides it), so it never flashes, and opens G-11's sheet.
+- **The phone's Room tab (ENC-NGRM-001)** is hero B: `EncHero` with `TabHeader` (the greeting, then ⚙ Room through its
+  `actions` snippet, then the avatar), one muted line of the phase word and head count, and Surprise me as the hero's
+  own row with the gift. Search is a tab, so the phone has no search door; the canvas keeps its pin and heading. Every
+  shelf is `EncRail` (3.5 across, the corner ＋).
+- **Surprise me** shows when the page's load says enough songs qualify (`/api/room/surprise`, D-36's `song: null`
+  hides it), so it never flashes, and opens G-11's sheet.
 - **The status line's headcount** waits for the socket's snapshot rather than read "0 here" (#4918). "More crates" and
   "Your playlists" are `h2`s, as the shelves are, and a guest who just joined lands on the page's heading (§6).
 - **Refetch:** a `room.patch` that moves the phase or the featured crate re-runs the load (`depends`, `DISCOVER_LISTS`),
@@ -2739,6 +2743,28 @@ and the countdown and answers are `become-host.ts`.
 - shortcut: the dot's drawer row that reopens the sheet is G-20's, and the toast's Host controls is C-23's
   `/room/host` (#2066).
 
+### This box (C-01)
+
+`src/routes/(client)/room/box/+page.svelte` (ENC-NGSET-010); the reads and the doors are
+`src/lib/client/room/this-box.ts`. The handoff pins no screen ID of its own for This box, so it carries its parent's,
+C-01 Room settings.
+
+- **The Server admin's only.** Room settings ends with a quiet group holding one row, This box, when
+  `MeView.isAdmin` is true (the phone's own admin session, #5274). A host or a guest has no row, and
+  `+page.server.ts` answers 404 when `locals.caller.isAdmin` is false. The admin routes it reads check the session
+  again. On the wide canvas the row opens This box on the right, lit like any other row (AT-SET-33).
+- **Two rows save in place**, through A-16's `PUT /api/admin/rules`:
+  - Processing at once is the `boxSteps` stepper. It stops at the room's Songs in queue, and the minus says why
+    (AT-SET-03, NG-071 (5)).
+  - Remake songs at higher quality is a switch.
+- **Every other row is a door into its admin page.** The models, Lyric timing and Quality ceiling open A-09. Audio
+  source opens A-15, Workers A-07, Join address A-14, Library A-11, Accounts A-17 and Processing stats A-23. Song
+  logs opens A-23's failed songs, each of which opens its A-24 log.
+- **Values only once their read is in:** Quality ceiling from the rules, Workers ("2 connected") and Join address
+  from the admin snapshot.
+- Storage, ports and worker devices reads "Set on the box", which is read only. Sign out everywhere is confirmed in
+  its row, then goes back to Room settings.
+
 ### My playlists (G-12)
 
 `src/lib/client/playlists/MyPlaylists.svelte` at `/playlists` (ENC-PL-112), replacing the stand-in.
@@ -2919,18 +2945,13 @@ dialog is named "Add all to the line" (`aria-label`), not by its title, so the n
   is who holds the room ("Alex is the host · 1 locked", the count left out at 0; none with no host) and whose tag
   counts the setup checks to fix, on the host's or admin's phone only (#5195: a guest isn't who sets the room up). **About you:** Name and colour, Account (Tonight,
   Kept or Login set, from `MeView.kept` and `hasLogin`), Your nights and Your playlists with their counts. (This
-  phone's switches and Help moved to Profile, ENC-NGSET-011.) **Leave:**
-  G-37's three confirms as danger rows: Leave the room, then, on a kept phone only (D-35's routes need it), Log out on
-  this phone and Delete your history (disabled with "Nothing to delete yet" at 0 nights).
+  phone's switches, Help and Leave moved to Profile, and Log out and Delete your history to Account, each asked in its
+  row: ENC-NGSET-011, G-37.)
 - **Reads:** all from the party store, except the nights count (`GET /api/me/nights`, D-35) and the playlists count
   from the playlists module. The nights count shows the tab's last count at once and keeps it when a read fails
   (`nights.ts`, #4017); "–" only before any count (a spec deviation, #5139).
-- **Offline:** the links still work; the three Leave rows dim with their helpers kept
-  (SettingsRow's `offline`, lean P3, #3706), a tap saying "Reconnecting… try again in a moment" and opening nothing;
-  a confirm already open waits (S-06).
+- **Offline:** the links still work.
 - **Wide:** the column at the content column's left edge, 1.8 phones; the chip is unlit (R2-31).
-- shortcut: Account and Your nights link to G-31 and G-33, which their own PRs build; the three confirms are G-37's
-  (below).
 
 ### Name and colour (G-30)
 
@@ -2955,7 +2976,8 @@ dialog is named "Add all to the line" (`aria-label`), not by its title, so the n
 
 - **The page:** Back and "Account" (focused on arrival), the state plate (tonight only as the dashed hint; kept, or
   kept with a login, as the ok plate; one sentence, `role="status"`), then the Keep group: Keep me on this phone, the
-  password row (Log in on other phones, or Change password, with no value, since the plate says "Password set") and, with a login, Sign out other phones. The
+  password row (Log in on other phones, or Change password, with no value, since the plate says "Password set") and, with a login, Sign out other phones;
+  then, on a kept phone, a flat group of Log out on this phone and Delete your history, each asked in its row (G-37). The
   plate reads "Tonight only · playlists go when you leave", "Kept on this phone" or "Password set" (R5-41). Not kept,
   the password row is dimmed with no footnote (R5-42): it stays focusable, reads "Turn on Keep me on this phone first"
   as its description, and a tap toasts that and opens nothing (lean P3, SettingsRow's `tapReason`).
@@ -3001,11 +3023,13 @@ dialog is named "Add all to the line" (`aria-label`), not by its title, so the n
 ### Profile (ENC-NGSET-011)
 
 `src/lib/client/you/ProfilePage.svelte` at `/profile` (settings.md `profile`, AT-SET-26), with `LyricPreview.svelte`
-and `exits.ts`. It replaces Phone settings (G-35, `/you/phone`), whose route is gone; `pairs.spec.ts` lists G-35 in
-`REMOVED`, so its generated pair no longer runs.
+and `exits.ts`; its screen id is `profile`. It replaces Phone settings (G-35, `/you/phone`), whose URL now answers
+308 to `/profile` (`you/phone/+server.ts`, keeping the query); `pairs.spec.ts` lists G-35 in `REMOVED`, so its
+generated pair no longer runs.
 
-- **The page:** a pushed page titled Profile with Back to Home. The hero (avatar and name) is one link to Name and
-  colour, "Edit name and colour". Then flat groups: Buzz when I'm next, Bigger lyrics (its preview line opens in the
+- **The page:** a pushed page titled Profile with Back to Home. The hero (an outline ring in your colour on the raised
+  surface, with its glow, and your name) is one link to Name and colour, "Edit name and colour". Then flat groups, a
+  hairline over each row and none under the last: Buzz when I'm next, Bigger lyrics (its preview line opens in the
   row, cyan, in the sign face × 1.35, `aria-hidden`), Reduce motion; Account ("Kept on this phone" or "Tonight"),
   Help and about (the version), and on the canvas Home shelves; then Leave the room as an in-row confirm (Stay and
   Leave, no sheet), disabled offline.
@@ -3016,8 +3040,8 @@ and `exits.ts`. It replaces Phone settings (G-35, `/you/phone`), whose route is 
   screen lights up". A fixture build's `?state=no-buzz` (D-32) draws it on any phone.
 - **Back** from Account, Name and colour and Help returns to Profile when it opened them; Help's fallback is
   `/profile`.
-- shortcut: the You tab (G-29) keeps its About you and Leave groups, and Account keeps its sheets, until settings.md's
-  Account slice; no identity stats line yet (AT-W-28).
+- shortcut: Account keeps its state plate, its titled Keep group and its Password, Username, Keep-off and Sign out
+  sheets until settings.md's `account-username` and `password` pages land; no identity stats line yet (AT-W-28, #6249).
 
 ### Help and about (G-36)
 
@@ -3101,24 +3125,26 @@ are `night.ts` (unit-tested).
 
 ### Leave, log out, delete history (G-37)
 
-Three S-06 confirms over `/you` (ENC-YOU-137), opened by G-29's Leave rows, with no history entry; Back closes one.
+Three in-row confirms (ENC-YOU-137, ENC-NGSET-011, NG-069), each `SettingsConfirmRow` with no sheet and no history
+entry: Leave on Profile ("Leave {room}?", Stay / Leave), and on a kept phone's Account, Log out on this phone ("Log out
+on this phone?", Cancel / Log out, its row in body ink) and Delete your history ("Delete your history?", Cancel /
+Delete). The safe answer takes focus; it or Esc puts the row back, focused. The You tab (G-29) has no exits. The
+actions are `exits.ts`'s.
 
-- **Leave the room:** `POST /api/room/leave`, then `/join` in place of `/you` (AR-30) and "You left the room" at the
+- **Leave:** `POST /api/room/leave`, then `/join` in place of the page (AR-30) and "You left the room" at the
   top, under the code boxes (#5194). A session already over (`not_joined`) counts as left. The browser's Back from
   `/join` meets AR-31's guard, so it never shows a room page again (`/` is a room route); G-02's own Back goes to the
   room just left, its G-01 (`page.state.left`, #5195).
-- **Log out on this phone** (`user` icon): `DELETE /api/me/session`, which also unlinks tonight's session from the
-  person (songs already sung keep it), so the room's view agrees after a reload. The phone forgets you (its playlist
-  copies, `me.patch` kept and hasLogin off): the row goes and Account reads Tonight. "Logged out on this phone."
-- **Delete your history:** `DELETE /api/me/history`; Your nights reads 0 and the row waits. "Your history is deleted."
-  Log out's and this one's toasts show once the confirm has closed, so they sit at the dock, not at the top (#5364).
-  The row that opened the confirm gets focus back; when it's gone (Log out) or off (Delete), "You" takes it (§6, #4980).
-  Either one refused with `not_joined` goes to `/join` as Leave does (#5369, nit 11).
-- **Refused:** the confirm stays open with Couldn't save · Try again on its plate (C9's); never queued offline, where
-  the three rows wait with "Changes wait until you're back." (AR-23).
-- `?state=confirm-leave|confirm-logout|confirm-delhist` opens one on load, once its row can be pressed; `kept` (and
-  the two kept confirms) keep the fixture phone.
-- shortcut: AT-04's parity pairs run once G-29's switch PR serves `/you` unpreviewed.
+- **Log out on this phone:** `DELETE /api/me/session`, which also unlinks tonight's session from the person (songs
+  already sung keep it), so the room's view agrees after a reload. The phone forgets you (its playlist copies,
+  `me.patch` kept and hasLogin off): both rows go, Account reads Tonight and its heading takes focus (§6, #4980).
+  "Logged out on this phone."
+- **Delete your history:** `DELETE /api/me/history`; You's Your nights reads 0. "Your history is deleted." Either one
+  refused with `not_joined` goes to `/join` as Leave does (#5369, nit 11).
+- **Refused:** the row closes and a toast says Couldn't save, or Too many tries; never queued offline, where the rows
+  are disabled (AR-23).
+- Account's `?state=confirm-logout|confirm-delhist` (D-32) opens that ask on load once its row can be pressed.
+  `pairs.spec.ts` lists S-06's three `/you` pairs in `REMOVED`: no confirm sheet opens there now.
 
 ### C8 buttons
 

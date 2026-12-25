@@ -17,9 +17,12 @@ const shot = async (p: Page, name: string) => {
 	if (SHOTS) await p.screenshot({ path: `${SHOTS}/${name}.png` });
 };
 
-// The Room tab's avatar to Profile (ENC-NGSH-001), its chip showing the name.
+// The Room tab's avatar to Profile (ENC-NGSH-001), naming you: the canvas pin's chip, or the phone hero's bubble
+// (ENC-NGRM-001), whose name is for screen readers.
 const youChip = (p: Page, name: string) =>
-	p.locator(`${SEL.discover} a.you`, { hasText: name }).and(p.getByRole('link', { name: en.nav.profile, exact: true }));
+	p
+		.locator(`${SEL.discover} :is(a.you, a.av)`, { hasText: name })
+		.and(p.getByRole('link', { name: en.nav.profile, exact: true }));
 
 test("a tab another session makes Theo stops showing Maya's songs as Added", async ({ browser, world }) => {
 	test.setTimeout(150_000);

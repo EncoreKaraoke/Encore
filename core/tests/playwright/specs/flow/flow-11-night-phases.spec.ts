@@ -42,7 +42,8 @@ for (const [vp, size] of Object.entries(VIEWPORTS)) {
 				await room.load('theo', undefined, { phase });
 				await expect(page.locator('html')).toHaveAttribute('data-phase', phase, QUICK);
 				await expectScreen(page, 'G-05');
-				await expect(page.locator('[data-region="discover"] .sign[data-phase]')).toHaveText(
+				// The canvas's sign plate, or the phone hero's line (ENC-NGRM-001).
+				await expect(page.locator('[data-region="discover"] :is(.sign, .ph)[data-phase]')).toHaveText(
 					en.discover.sign[phase],
 					QUICK
 				);

@@ -18,7 +18,7 @@ test.describe('previewed', () => {
 		await page.setViewportSize({ width: 1180, height: 820 });
 
 		await page.goto('/profile');
-		const profile = centre(page, 'G-29');
+		const profile = centre(page, 'profile');
 		await expect(profile.getByRole('link', { name: /Kept on this device/ })).toBeVisible();
 		await expect(profile).not.toContainText(/phone/i);
 		await shot(page, 'device-profile-1180x820');
@@ -36,7 +36,7 @@ test.describe('previewed', () => {
 		expect((await page.request.post('/api/me/keep')).ok()).toBe(true);
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.goto('/profile');
-		const profile = centre(page, 'G-29');
+		const profile = centre(page, 'profile');
 		await expect(profile.getByRole('link', { name: new RegExp(en.you.account.stateKept) })).toBeVisible();
 	});
 });

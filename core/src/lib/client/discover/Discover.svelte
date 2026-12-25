@@ -46,6 +46,9 @@
 	import ShelfMenu from './ShelfMenu.svelte';
 	import YoursDoors from '$lib/client/wide/YoursDoors.svelte';
 	import SurpriseInPlace from '$lib/client/wide/SurpriseInPlace.svelte';
+	import EncHero from '$lib/components/enc/hero/EncHero.svelte';
+	import TabHeader from '$lib/client/nav/TabHeader.svelte';
+	import { SEP } from '$lib/text/dots';
 	import {
 		DISCOVER_LISTS,
 		discoverBlocks,
@@ -201,9 +204,10 @@
 		if (page.state.drawer) untrack(cancelSwap);
 	});
 
-	// AT-W-20 (ENC-NGW-006): on the canvas each shelf is the next-gen rail, 3.5 tiles of the centre column (4.5 from
-	// 34rem, 5.5 from 46rem), repeats and all, as r6's shelves are.
-	const shelfLayout = $derived(layout.canvas ? 'enc-rail' : 'rail');
+	// AT-W-20 (ENC-NGW-006), AT-RM-01 (ENC-NGRM-001): each shelf is the next-gen rail, 3.5 tiles across (on the canvas
+	// 4.5 from 34rem, 5.5 from 46rem), repeats and all, its tiles with the corner ＋.
+	const shelfLayout = 'enc-rail';
+	const greeting = $derived(`${d.titleLead}${d.titleName(name)}${d.titleEnd}`);
 
 	const seeAll: Partial<Record<ShelfId, string>> = {
 		'ready-tonight': '/browse/ready',
@@ -324,79 +328,118 @@
 	{/if}
 {/snippet}
 
-<main class="discover" data-region="discover" onclickcapture={noteLink}>
-	<div class="pin" data-region="discover-pin">
-		<div class="door">
-			<SearchField
-				value=""
-				mode="door"
-				placeholder={t.browse.search}
-				clearLabel={t.search.clear}
-				oninput={() => {}}
-				onclear={() => {}}
-				ondoor={() => void goto(resolve('/search'))}
-			/>
+{#snippet gear()}
+	<!-- ENC-NGSET-003 (AT-SET-08, AT-SET-11): the Room tab's ⚙ pushes Room settings, for the host and guests alike. -->
+	<a class="gear" href={resolve('/room')} data-push aria-label={t.room.hub.title}
+		><Settings aria-hidden="true" /><span class="gear-word">{t.nav.room}</span></a
+	>
+{/snippet}
+
+<main class="discover" class:phone={!layout.canvas} data-region="discover" onclickcapture={noteLink}>
+	{#if !layout.canvas}
+		<!-- ENC-NGRM-001 (AT-RM-01, NG-038): hero B with the fade, the greeting with ⚙ Room and the avatar, the night's
+		  phase and head count as one line, then Surprise me as the hero's own row. Search is a tab, so no door here. -->
+		<div class="rhero">
+			<EncHero>
+				<div class="hero" data-region="room-hero">
+					<TabHeader title={greeting} actions={gear} held={heldChip} />
+					<p class="mut" data-region="discover-status">
+						<!-- #4918: the headcount comes with the socket's snapshot, so it waits for it rather than read "0 here". -->
+						<span class="ph" data-phase={phase}>{d.sign[phase]}</span>{#if party.room}{SEP}<span class="live"
+								>{status}</span
+							>{/if}
+					</p>
+					{#if first.surprise}
+						<button
+							type="button"
+							class="bh-in"
+							data-region="room-surprise"
+							aria-label={d.surpriseLabel}
+							onclick={() => void surprise.open('/surprise')}
+							><span class="bh-t">{t.surprise.label}</span><svg
+								class="gift"
+								viewBox="0 0 120 100"
+								aria-hidden="true"
+								focusable="false"
+								><rect x="12" y="34" width="96" height="16" rx="3" /><path d="M60 34v16" /><path
+									d="M60 34c-14-16-30-8-18 0M60 34c14-16 30-8 18 0"
+								/><rect x="18" y="50" width="84" height="44" rx="3" /><path d="M60 50v44" /><path
+									d="M20 18l6 6M98 14l-5 7M10 44l7-2M110 40l-7-1M34 8l1 7M84 6l-2 7"
+								/></svg
+							></button
+						>
+					{/if}
+				</div>
+			</EncHero>
+			{#if banner && connectionBanner.showFor !== 'none'}
+				<div class="anchor"><div class="float" data-region="discover-float">{@render banner()}</div></div>
+			{/if}
 		</div>
-		<!-- ENC-NGSET-003 (AT-SET-08, AT-SET-11): the Room tab's ⚙ pushes Room settings, for the host and guests alike. -->
-		<a class="gear" href={resolve('/room')} data-push aria-label={t.room.hub.title}
-			><Settings aria-hidden="true" /><span class="gear-word">{t.nav.room}</span></a
-		>
-		{#if me}
-			<!-- ENC-NGSH-001 (AT-SH-02): the Room tab's avatar pushes Profile. -->
-			<a class="you" href={resolve('/profile')} data-push aria-label={t.nav.profile}>
-				<SingerChip person={me} size="md" />
-			</a>
-		{:else if heldChip}
-			<span class="you held" aria-hidden="true"><SingerChip person={heldChip} size="md" /></span>
-		{/if}
-	</div>
+	{:else}
+		<div class="pin" data-region="discover-pin">
+			<div class="door">
+				<SearchField
+					value=""
+					mode="door"
+					placeholder={t.browse.search}
+					clearLabel={t.search.clear}
+					oninput={() => {}}
+					onclear={() => {}}
+					ondoor={() => void goto(resolve('/search'))}
+				/>
+			</div>
+			{@render gear()}
+			{#if me}
+				<!-- ENC-NGSH-001 (AT-SH-02): the Room tab's avatar pushes Profile. -->
+				<a class="you" href={resolve('/profile')} data-push aria-label={t.nav.profile}>
+					<SingerChip person={me} size="md" />
+				</a>
+			{:else if heldChip}
+				<span class="you held" aria-hidden="true"><SingerChip person={heldChip} size="md" /></span>
+			{/if}
+		</div>
+	{/if}
 
 	<div class="bd">
 		{#if layout.canvas}
 			{#if surpriseOpen}<SurpriseInPlace cached={readyTonight} sung={sungTonight} onclose={closeOverlay} />{/if}
 			{@render plates()}
 			<YoursDoors playlists={loaded?.playlists?.length ?? null} songs={playlistArt} />
-		{/if}
-		<div class="head" data-region="discover-head">
-			<!-- R4A-03: one heading row with Surprise me in it, so the first shelf stays above the fold. -->
-			<div class="top" data-region="discover-title">
-				<h1 tabindex="-1">{d.titleLead}<span class="nm">{d.titleName(name)}</span>{d.titleEnd}</h1>
-				<!-- Only when enough songs qualify (D-36), known with the page, so it never flashes and goes. It shows while
-				  the lists load too, as the prototype's does (app.js:343): the sheet gets its own pick when none is cached. -->
-				{#if first.surprise}
-					<Button
-						variant="quiet"
-						size="tap"
-						class="surp"
-						aria-label={d.surpriseLabel}
-						onclick={() => void surprise.open('/surprise')}
-						><Star aria-hidden="true" /><span class="surp-word">{t.surprise.label}</span></Button
-					>
+			<div class="head" data-region="discover-head">
+				<!-- R4A-03: one heading row with Surprise me in it, so the first shelf stays above the fold. -->
+				<div class="top" data-region="discover-title">
+					<h1 tabindex="-1">{d.titleLead}<span class="nm">{d.titleName(name)}</span>{d.titleEnd}</h1>
+					<!-- Only when enough songs qualify (D-36), known with the page, so it never flashes and goes. It shows
+					  while the lists load too, as the prototype's does (app.js:343): the sheet gets its own pick when none
+					  is cached. -->
+					{#if first.surprise}
+						<Button
+							variant="quiet"
+							size="tap"
+							class="surp"
+							aria-label={d.surpriseLabel}
+							onclick={() => void surprise.open('/surprise')}
+							><Star aria-hidden="true" /><span class="surp-word">{t.surprise.label}</span></Button
+						>
+					{/if}
+				</div>
+				<p class="status">
+					<span class="sign" data-phase={phase}>{d.sign[phase]}</span>
+					<!-- #4918: the headcount comes with the socket's snapshot, so it waits for it rather than read "0 here". -->
+					{#if party.room}<span class="live"><i aria-hidden="true"></i>{status}</span>{/if}
+				</p>
+				<!-- #5854 (owner): S-01's banner floats over the content under the heading, so it moves nothing as it
+				  comes and goes. -->
+				{#if banner && connectionBanner.showFor !== 'none'}
+					<div class="float" data-region="discover-float">{@render banner()}</div>
 				{/if}
 			</div>
-			<p class="status">
-				<span class="sign" data-phase={phase}>{d.sign[phase]}</span>
-				<!-- #4918: the headcount comes with the socket's snapshot, so it waits for it rather than read "0 here". -->
-				{#if party.room}<span class="live"><i aria-hidden="true"></i>{status}</span>{/if}
-			</p>
-			<!-- #5854 (owner): S-01's banner floats over the content under the heading, so it moves nothing as it comes
-			  and goes. -->
-			{#if banner && connectionBanner.showFor !== 'none'}
-				<div class="float" data-region="discover-float">{@render banner()}</div>
-			{/if}
-		</div>
-
-		{#if !layout.canvas}{@render plates()}{/if}
+		{:else}
+			{@render plates()}
+		{/if}
 
 		<!-- S-04 §3: the skeleton shelves in the loaded ones' shape; the canvas's are 4 rail tiles (r6 spot-loading). -->
-		<Loading
-			pending={!loaded}
-			label={t.state.loading.ideas}
-			shape="shelf"
-			groups={3}
-			layout={shelfLayout}
-			count={layout.canvas ? 4 : undefined}
-		>
+		<Loading pending={!loaded} label={t.state.loading.ideas} shape="shelf" groups={3} layout={shelfLayout} count={4}>
 			{#if loaded}
 				<!-- G-05 §5: the shelves come in one answer, the lead crate with them, so the error line stands alone: nothing
 				  under it (app.js:360). -->
@@ -456,6 +499,94 @@
 	.discover {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
+	}
+	/* ENC-NGRM-001 hero B (proto.css `.bhero`, wf.css `.bh-in`): EncHero bleeds out through this inset. */
+	.rhero {
+		position: relative;
+		padding-inline: var(--enc-space-base);
+	}
+	/* One column the screen's width: an auto track would grow to Surprise me's word and gift and push ⚙ off screen. */
+	.hero {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.hero :global(.tabhead h1) {
+		font-size: var(--enc-font-size-phone-title);
+	}
+	/* No pull-up: it would sit over the bottom of the ⚙'s and the avatar's 44 px targets. */
+	.hero > .mut {
+		margin: 0;
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	/* The ⚙ Room pill (proto.css `.head .ib`). */
+	.phone .gear {
+		border: var(--enc-border-line) solid var(--enc-color-border-subtle);
+		border-radius: var(--enc-radius-pill);
+		background: var(--enc-color-surface-base);
+		font-weight: var(--enc-font-weight-regular);
+		font-size: var(--enc-font-size-phone-small);
+	}
+	.phone .gear :global(svg) {
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+	}
+	/* Surprise me, the hero's own row: the word in pink neon, the gift drawn after it. */
+	.bh-in {
+		appearance: none;
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-md);
+		min-height: var(--enc-size-tap);
+		margin-top: var(--enc-space-sm);
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-align: start;
+		cursor: pointer;
+	}
+	.bh-t {
+		flex: 1;
+		min-width: 0;
+		font-family: var(--enc-font-family-sign);
+		font-size: var(--enc-font-size-phone-heading);
+		font-weight: var(--enc-font-weight-black);
+		letter-spacing: var(--enc-font-tracking-display);
+		line-height: var(--enc-font-line-height-snug);
+		color: var(--enc-color-accent-primary-tube);
+		text-shadow: 0 0 var(--enc-glow-blur-text) var(--enc-color-accent-primary);
+	}
+	.gift {
+		flex: none;
+		width: 6rem;
+		height: 5rem;
+		overflow: visible;
+		fill: none;
+		stroke: var(--enc-color-accent-primary-tube);
+		stroke-width: 2.5;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		filter: drop-shadow(0 0 var(--enc-glow-blur-tube) var(--enc-color-accent-primary));
+	}
+	.anchor {
+		position: relative;
+		margin-inline: var(--enc-space-base);
+	}
+	.anchor > .float {
+		top: 0;
+	}
+	/* The shelves' heads as the prototype's labels: small caps, quiet. */
+	.phone .bd :global([data-shelf] h2),
+	.phone .crates h2,
+	.phone .playlists h2 {
+		font-family: var(--enc-font-family-sign);
+		font-size: var(--enc-font-size-phone-min);
+		font-weight: var(--enc-font-weight-regular);
+		letter-spacing: var(--enc-font-tracking-caps);
+		text-transform: uppercase;
+		color: var(--enc-color-text-secondary);
 	}
 	/* The pin stays while the page scrolls under it (G-05 §3). */
 	.pin {

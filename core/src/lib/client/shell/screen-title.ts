@@ -25,6 +25,7 @@ const TITLES: Record<string, () => string> = {
 	'/(client)/room/crates/[crateId]': () => t.host.control.crates.label,
 	'/(client)/room/crates/[crateId]/add': () => t.host.control.crates.label,
 	'/(client)/room/host': () => t.host.ctl.title,
+	'/(client)/room/box': () => t.room.box.title,
 	'/(client)/room/people': () => t.host.control.people.label,
 	'/(client)/room/people/[personId]': () => t.host.control.people.label,
 	'/(client)/room/phases': () => t.host.control.phases.label,

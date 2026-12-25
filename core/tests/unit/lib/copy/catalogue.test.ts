@@ -128,7 +128,9 @@ const LOOK_ALIKES: Record<string, string[]> = {
 	// ENC-NGSET-005: Forget's safe answer, and Account's group heading.
 	Keep: ['room.screen.keep', 'you.account.groupKeep'],
 	// ENC-NGSET-005: what a screen shows, and the song filter's name.
-	Show: ['room.screen.shows', 'chips.filter.label']
+	Show: ['room.screen.shows', 'chips.filter.label'],
+	// ENC-NGSET-011: Delete your history's in-row act, and a playlist's delete.
+	Delete: ['confirm.inRow.delhistAct', 'playlist.delete.yes']
 };
 
 test('#5573: a phone string repeats under two keys only where the keys say different things', () => {

@@ -23,14 +23,13 @@
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 	import EncPushPage from '$lib/client/shell/push/EncPushPage.svelte';
 	import { focusPageHeading } from '$lib/components/enc/page-heading';
-	import { toast } from '$lib/components/enc/toast/toast';
 	import EncHero from '$lib/components/enc/hero/EncHero.svelte';
 	import Avatar from '$lib/components/enc/avatar/Avatar.svelte';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import SettingsConfirmRow from '$lib/components/enc/settings/SettingsConfirmRow.svelte';
 	import LyricPreview from './LyricPreview.svelte';
-	import { leaveRoom } from './exits';
+	import { leaveRoom, refused } from './exits';
 
 	// AT-W-29: the canvas says "this device".
 	const p = $derived(hereAll(t.you.phone));
@@ -58,14 +57,14 @@
 	});
 
 	async function onleave(): Promise<void> {
-		await leaveRoom().catch(() => toast.fail(t.state.couldntSave));
+		await leaveRoom().catch(refused);
 	}
 
 	// §6: arriving, focus is on the heading; Back from a sub-page puts it on the row that opened it (#4980).
 	afterNavigate((nav) => {
 		const href = nav.type === 'popstate' ? openedFrom : null;
 		openedFrom = null;
-		const row = href ? document.querySelector<HTMLElement>(`[data-screen="G-29"] a[href="${href}"]`) : null;
+		const row = href ? document.querySelector<HTMLElement>(`[data-screen="profile"] a[href="${href}"]`) : null;
 		if (row) row.focus();
 		else focusPageHeading();
 	});
@@ -75,7 +74,7 @@
 </script>
 
 <EncPushPage title={t.nav.profile} parent={resolve('/')}>
-	<div class="profile" data-screen="G-29" onclickcapture={noteOpener}>
+	<div class="profile" data-screen="profile" onclickcapture={noteOpener}>
 		<ScreenBanner />
 		{#if me}
 			<EncHero tint={me.slot}>
@@ -149,6 +148,18 @@
 		padding-block: var(--enc-space-sm) var(--enc-space-base);
 		color: var(--enc-color-text-primary);
 		text-decoration: none;
+	}
+	/* settings.md `.pfhero .av`: an outline ring in your colour on the raised surface, its glow behind it. */
+	.hero :global(.avatar) {
+		background: var(--enc-color-surface-raised);
+		border: var(--enc-border-tube) solid var(--c);
+		color: var(--enc-color-text-primary);
+		--enc-glow-color: var(--c);
+		box-shadow: var(--enc-glow-md);
+	}
+	/* settings.md `.rows`: a hairline over each row and none under the last. */
+	.profile :global(.setgrp.flat .setcard) {
+		border-bottom: none;
 	}
 	.name {
 		font-family: var(--enc-font-family-sign);

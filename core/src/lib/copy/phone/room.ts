@@ -43,6 +43,37 @@ export const room = {
 		fairRounds: 'Fair rounds',
 		pickSome: 'Pick some'
 	},
+	// ENC-NGSET-010 (settings.md §5 settings-box): This box, the Server admin's only. Its rows open the admin pages.
+	box: {
+		title: 'This box',
+		signedIn: 'Signed in as admin',
+		onPhone: 'on this phone',
+		stems: 'Stem splitter',
+		reader: 'Lyrics reader',
+		timing: 'Lyric timing',
+		quality: 'Quality ceiling',
+		processing: 'Processing at once',
+		atLeast: (n: number) => `per person · at least ${n}, the room's Songs in queue`,
+		heldOpen: "per person · the room's Songs in queue has no limit",
+		fewer: 'Fewer',
+		more: 'More',
+		remake: 'Remake songs at higher quality',
+		source: 'Audio source',
+		workers: 'Workers',
+		connected: (n: number) => `${n} connected`,
+		join: 'Join address',
+		library: 'Library',
+		accounts: 'Accounts',
+		stats: 'Processing stats',
+		logs: 'Song logs',
+		server: 'Storage, ports, worker devices',
+		// The mock's "Set on the server"; guest copy never says "server" (S-01-AT-09), and the box is the server.
+		setOnBox: 'Set on the box',
+		signOut: 'Sign out everywhere',
+		signOutAsk: 'Sign out every admin?',
+		signOutAct: 'Sign out',
+		signedOut: 'Signed out everywhere'
+	},
 	hostCard: {
 		noneTitle: 'No host',
 		meLocked: (n: number) => `${n} locked`,

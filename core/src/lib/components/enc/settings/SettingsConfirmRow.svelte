@@ -22,8 +22,10 @@
 		/** The act's verb: "End", "Leave", "Remove". */
 		act: string;
 		onconfirm: () => Promise<void>;
+		/** settings.md `.row.plain`: the row in body ink, for an act that loses nothing (Log out on this phone). */
+		plain?: boolean;
 	}
-	let { label, question, keep, act, onconfirm }: Props = $props();
+	let { label, question, keep, act, onconfirm, plain = false }: Props = $props();
 
 	const id = $props.id();
 	const open = $derived(openId === id);
@@ -76,7 +78,9 @@
 		</div>
 	</div>
 {:else}
-	<button bind:this={row} type="button" class="row" data-confirm-row onclick={() => (openId = id)}>{label}</button>
+	<button bind:this={row} type="button" class="row" class:plain={plain} data-confirm-row onclick={() => (openId = id)}
+		>{label}</button
+	>
 {/if}
 
 <style>
@@ -97,6 +101,9 @@
 		color: var(--enc-color-status-error-text);
 		font-size: var(--enc-font-size-phone-body);
 		text-align: start;
+	}
+	.row.plain {
+		color: var(--enc-color-text-primary);
 	}
 	.ask {
 		display: grid;

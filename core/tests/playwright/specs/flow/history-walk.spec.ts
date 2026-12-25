@@ -5,7 +5,7 @@
 // leave, removed and ended are the real room's, since the fixture door has no op for them.
 import type { Page } from '@playwright/test';
 import { test, expect, expectScreen, type FlowRoom } from '../../world/flow-room';
-import { en } from '$lib/copy/en';
+import { leaveHere, leaveRow } from '../../world/exits';
 
 const UP = '[data-screen="G-24"]';
 const SINGING = '[data-turn-screen="singing"]';
@@ -122,18 +122,17 @@ test('QA-11 End your song (AR-30, AR-34): the confirm and the end add no entry; 
 	await stale(page, '/turn', '/');
 });
 
-test('QA-11 leave (AR-30, AR-31, AR-31a): Leave replaces You with /join; Back and Forward reach no room page; a stale room link goes to /join, You stays', async ({
+test("QA-11 leave (AR-30, AR-31, AR-31a): Profile's Leave replaces it with /join; Back and Forward reach no room page; a stale room link goes to /join, You stays", async ({
 	world
 }) => {
 	const page = await world.openPhone('Sam');
 	await page.goto('/');
-	await follow(page, '/you');
-	await expectScreen(page, 'G-29');
+	await follow(page, '/profile');
+	await expectScreen(page, 'profile');
 	const before = await length(page);
-	await page.locator(`${YOU} [data-region="group-leave"] [data-row="leave"] button`).click();
-	await page.locator('[data-region="confirm"]').getByRole('button', { name: en.confirm.leave.yes }).click();
-	await page.waitForURL((u) => u.pathname === '/join');
-	expect(await length(page), 'You was replaced, not pushed over').toBe(before);
+	await expect(leaveRow(page)).toBeEnabled({ timeout: 15_000 });
+	await leaveHere(page);
+	expect(await length(page), 'Profile was replaced, not pushed over').toBe(before);
 	await page.goBack();
 	await expect(page.getByRole('group', { name: 'Room code' })).toBeVisible();
 	await expect(page.locator(`${YOU}, ${ROOM_PAGE}`)).toHaveCount(0);

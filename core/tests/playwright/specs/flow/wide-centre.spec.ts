@@ -31,8 +31,7 @@ test('AT-W-04: a phone link to a pushed page opens it in the centre column, with
 	test.setTimeout(120_000);
 	const page = await world.openPhone('Sam');
 	await page.setViewportSize(WIDE);
-	const you = page.locator('[data-screen="G-29"]');
-	// ENC-NGSET-011: Help and about is Profile's door. Profile wears G-29 too, and is a centre page itself.
+	// ENC-NGSET-011: Help and about is Profile's door; Profile is a centre page itself.
 	for (const [from, name, path] of [
 		['/you', en.you.name.title, '/you/name'],
 		['/you', en.you.account.title, '/you/account'],
@@ -40,6 +39,7 @@ test('AT-W-04: a phone link to a pushed page opens it in the centre column, with
 		['/profile', en.you.help.title, '/you/help']
 	] as const)
 		await test.step(`${from} → ${name}`, async () => {
+			const you = page.locator(`[data-screen="${from === '/you' ? 'G-29' : 'profile'}"]`);
 			await page.goto(from);
 			await expect(you).toBeVisible({ timeout: 15_000 });
 			if (from === '/you') await expect(topBand(page)).toBeVisible();

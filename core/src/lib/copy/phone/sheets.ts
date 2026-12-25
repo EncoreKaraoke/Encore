@@ -171,6 +171,9 @@ export const confirm = {
 		endAct: 'End',
 		stopAct: 'Stop',
 		leave: (room: string) => ({ row: `Leave ${room}`, ask: `Leave ${room}?`, keep: 'Stay', act: 'Leave' }),
+		// Account's Delete your history (settings.md `account-delete`): its row is you.home's, its question
+		// confirm.delhist.title's, Cancel state's. Log out's ask is confirm.logout's title and yes.
+		delhistAct: 'Delete',
 		remove: (name: string) => ({ ask: `Remove ${name} from the room?`, act: 'Remove' }),
 		asked: (host: string) => `Asked ${host}`,
 		takeIn: (left: string) => `You can take it in ${left}`,

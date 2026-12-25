@@ -55,11 +55,21 @@ import {
 import { readScreen, settledScreen, TV_SCREEN_MAPS } from './tv-semantic-screens';
 import { soundOn } from '../playwright/world/tv-room';
 
-/** Screens the app removed on purpose (intended diff), whose generated pairs no longer run. */
+/** Screens, or single pairs (`${screen} ${name}`), the app removed on purpose (intended diff), whose generated pairs
+ *  no longer run. */
+const SHEET_GONE =
+	"ENC-NGSET-011: You's Leave, Log out and Delete history ask in their rows on Profile and Account (NG-069), so /you opens no confirm sheet";
 const REMOVED = new Map([
-	['G-35', "ENC-NGSET-011: Phone settings (/you/phone) is gone; its switches are Profile's rows (AT-SET-26)"]
+	[
+		'G-35',
+		"ENC-NGSET-011: Phone settings (/you/phone) redirects to Profile; its switches are Profile's rows (AT-SET-26)"
+	],
+	['S-06 Leave (plain)', SHEET_GONE],
+	['S-06 No Undo', SHEET_GONE],
+	['S-06 Wide (centred dialog)', SHEET_GONE]
 ]);
-const PAIRS = GENERATED.filter((p) => !REMOVED.has(p.screen));
+const removed = (p: { screen: string; name: string }) => REMOVED.has(p.screen) || REMOVED.has(`${p.screen} ${p.name}`);
+const PAIRS = GENERATED.filter((p) => !removed(p));
 
 const PROTO = `http://127.0.0.1:${process.env.ENCORE_PARITY_PORT}`;
 
@@ -631,6 +641,9 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'A-17 with a host:': { p390: A17_ORDER, t768: A17_ORDER, w1024: A17_ORDER, w1280: A17_ORDER },
 	'A-12 With 1 report': { p390: `${ROW_VALUE} (Move all the words)` },
 	'A-12 No report': { p390: `${ROW_VALUE} (Move all the words)` },
+	// ENC-NGSET-011 (settings.md `account`, AT-SET-27): a kept phone's Account ends in Log out on this phone and Delete
+	// your history, asked in their rows; the prototype keeps them on You.
+	'G-31 kept': { p390: "Account's Log out and Delete your history rows (ENC-NGSET-011)" },
 	// The rows that fit at 320 and no wider phone: "Away 12 min" and "Here since 21:10" beside Tonight, and Account's
 	// "Tonight". Each passes at 390, where the prototype keeps them beside too.
 	'C-11 Someone else, no host': { p320: ROW_VALUE },
@@ -1042,6 +1055,31 @@ for (const [k, vps, why] of [
 	['G-05 Last call', ['p390', 'p320'], PIN_GEAR]
 ] as const)
 	for (const vp of vps) (PHONE_KNOWN[k] ??= {})[vp] = why;
+// ENC-NGRM-001: the phone's Room tab is hero B (no pin or search door, Surprise me its own row) and its shelves are
+// EncRail, so every pair drawn on it or over it differs from the old prototype's Discover.
+const ROOM_HERO =
+	'ENC-NGRM-001 (intended diff): the Room tab is hero B with its shelves on the 3.5 rail; the prototype draws the pin';
+for (const k of [
+	'C-25 Expired',
+	'C-25 No invite',
+	'G-05 Swapping a pick',
+	'G-20 Everyone, Sam 3rd',
+	'G-20 Mine (3 songs + failed Zombie)',
+	'G-20 Packed, scrolled to 8th',
+	'G-21 Menu on your first song (Move up disabled, Let others go first present)',
+	'G-27 Compact Clap',
+	'G-28 Who with, nothing picked',
+	'H-05 Compact card',
+	'H-06 Alex host, line open (only Skip locked)',
+	'H-06 No host: every row editable',
+	'H-07 Menu, own row, line locked',
+	"H-07 Menu, someone else's row, no host",
+	'S-01 Discover, browsing',
+	'S-01 Wide'
+])
+	for (const vp of ['p390', 'p320'] as const) (PHONE_KNOWN[k] ??= {})[vp] ??= ROOM_HERO;
+for (const k of ['G-28 No invites', 'G-21 Swap flow at 200 %', 'G-23 On deck, after Priya & Mina at 200 %'])
+	(PHONE_KNOWN[k] ??= {}).p320 ??= ROOM_HERO;
 // ENC-NGYOU-002: the next-gen Playlists and playlist page (you.md, NG-058 to NG-060); the prototypes are pinned.
 const NEW_ROW = '#6208 (intended diff): "+ New playlist ›" heads Playlists; the prototype draws it under the lists';
 const NG_LIST =
@@ -1511,7 +1549,6 @@ const AT_PAIRS: Record<string, { at: string; sizes?: Vp[] }> = {
 	),
 	'S-04 Shelves of tiles (Discover)': { at: 'S-04-AT-04' },
 	'S-08 Removed by Alex': { at: 'S-08-AT-05' },
-	'S-06 Leave (plain)': { at: 'S-06-AT-04' },
 	'S-09 Default': { at: 'S-09-AT-04' },
 	'S-10 base route': { at: 'S-10-AT-04' },
 	'S-11 Default': { at: 'S-11-AT-04' }
@@ -1866,6 +1903,7 @@ const NGSH_WIDE =
 	"unmarked: ENC-NGSH-004's mark is the phone's; from 37.5em the state is the canvas's solo column (ENC-NGW-011)";
 const NGSH_BANNER_WIDE =
 	"unmarked: ENC-NGSH-004's slim-line banner mark is the phone's; beside the panel it is the same line, with no wide style";
+const ROOM_WIDE = "unmarked: ENC-NGRM-001's hero is the phone's; from 37.5em the Room tab keeps the canvas's pin";
 const WHO_WIDE =
 	"unmarked: ENC-NGSET-008's mark is the phone's; from 37.5em a client pair is the canvas, which runs at phone sizes only (ENC-NGW-001)";
 const W1440 = ['@w1440'];
@@ -1878,16 +1916,27 @@ const MATRIX_UNMARKED: [string, string, string[]][] = [
 	['C-11 Unknown', NGSH_WIDE, W1440],
 	['C-13 Not found', NGSH_WIDE, W1440],
 	['G-34 Not found', NGSH_WIDE, WIDE_ALL],
+	// S-01 Discover, browsing and Wide: their panel runs are ROOM_WIDE's rows below (#6254).
 	['S-01 Join, offline', NGSH_BANNER_WIDE, PANEL_ALL],
-	['S-01 Discover, browsing', NGSH_BANNER_WIDE, PANEL_ALL],
 	['S-01 Waiting', NGSH_BANNER_WIDE, PANEL_ALL],
 	['S-01 You / settings pages', NGSH_BANNER_WIDE, PANEL_ALL],
 	['S-01 You / settings pages 2', NGSH_BANNER_WIDE, PANEL_ALL],
-	['S-01 Wide', NGSH_BANNER_WIDE, PANEL_ALL],
 	['H-09 Night saved (ender)', NGSH_WIDE, W1440],
 	["S-07 Party's over, you didn't sing", NGSH_WIDE, W1440],
 	['S-08-AT-05: S-08 Removed by Alex', NGSH_WIDE, W1440],
 	['S-08 Removed, (Alex is host)', NGSH_WIDE, W1440],
+	['G-05 Swapping a pick', ROOM_WIDE, WIDE_ALL],
+	['G-20 Everyone, Sam 3rd', ROOM_WIDE, W1440_ALL],
+	['G-20 Mine (3 songs + failed Zombie)', ROOM_WIDE, W1440_ALL],
+	['G-21 Menu on your first song (Move up disabled, Let others go first present)', ROOM_WIDE, W1440_ALL],
+	['G-27 Compact Clap', ROOM_WIDE, W1440_ALL],
+	['H-05 Compact card', ROOM_WIDE, W1440_ALL],
+	['H-06 Alex host, line open (only Skip locked)', ROOM_WIDE, W1440_ALL],
+	['H-06 No host: every row editable', ROOM_WIDE, W1440_ALL],
+	['H-07 Menu, own row, line locked', ROOM_WIDE, W1440_ALL],
+	["H-07 Menu, someone else's row, no host", ROOM_WIDE, W1440_ALL],
+	['S-01 Discover, browsing', ROOM_WIDE, PANEL_ALL],
+	['S-01 Wide', ROOM_WIDE, PANEL_ALL],
 	['C-03 Sound works (default)', PASSED, W1440],
 	['C-05 Default (Song colours)', PASSED, W1440],
 	['C-05 Late phase (no beat pulse)', PASSED, W1440],
@@ -2018,8 +2067,10 @@ const MATRIX_UNMARKED: [string, string, string[]][] = [
 	['S-04 Tiles grid (crates)', TABS_WIDE, PANEL_ALL]
 ];
 
-test('each removed screen still has generated pairs, so its REMOVED row is not stale', () => {
-	expect([...REMOVED.keys()].filter((s) => !GENERATED.some((p) => p.screen === s))).toEqual([]);
+test('each removed screen or pair still has generated pairs, so its REMOVED row is not stale', () => {
+	expect(
+		[...REMOVED.keys()].filter((k) => !GENERATED.some((p) => p.screen === k || `${p.screen} ${p.name}` === k))
+	).toEqual([]);
 });
 
 // #5753: a screen PR that marks a pair at 100 % meets the runs only the nightly's matrix makes of it here, on the PR.

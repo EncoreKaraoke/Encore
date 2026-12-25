@@ -1,42 +1,14 @@
 // #4467: the Guest phone screens no other flow asserted, each reached the way its flow reaches it, at 390. G-04 Log in on
 // this phone (flow 01: a kept name typed on a new phone, That's me), G-19 the tab bar (flows 02, 13, 15), G-26 Key and
-// guide (flow 06: from Singing), G-37 You's three exits, each with its confirm (flow 15).
+// guide (flow 06: from Singing), G-37's three exits, each asked in its row on Profile or Account (flow 15).
 import type { Browser, Page } from '@playwright/test';
 import { test, expect, expectScreen } from '../../world/flow-room';
 import type { World } from '../../world/fixtures';
-import type { MeNights } from '$lib/contract/nights';
 import { en } from '$lib/copy/en';
+import { accountRow, ask, leaveFromProfile, leaveRow } from '../../world/exits';
 
 const PHONE = { width: 390, height: 844 };
-const YOU = '[data-screen="G-29"]';
 const PASSWORD = 'moon river 77';
-/** One past night with one song, as D-35 answers it. */
-const NIGHTS: MeNights = {
-	keep: true,
-	count: 1,
-	nights: [
-		{
-			id: 'n-oct',
-			date: 'Sat 17 Oct',
-			place: "Priya's flat",
-			songCount: 1,
-			cheers: 9,
-			cheersUnit: 'people',
-			bestSongId: 'valerie',
-			bestSong: {
-				id: 'valerie',
-				title: 'Valerie',
-				artist: 'Amy Winehouse',
-				durationSec: 200,
-				state: 'ready',
-				duet: false,
-				hasGuide: true,
-				signColour: 'pink'
-			}
-		}
-	]
-};
-const json = (data: unknown) => ({ contentType: 'application/json', body: JSON.stringify({ ok: true, data }) });
 
 /** A phone that has never joined: its own context, no cookies. */
 async function newPhone(world: World, browser: Browser): Promise<Page> {
@@ -122,40 +94,35 @@ test('flow 06, singing: Key and guide → G-26 its sheet → Done closes it back
 	await expect(singing).toBeVisible();
 });
 
-test('flow 15: G-37 You’s exits → Leave the room, Log out on this phone, Delete your history, each says what it does first', async ({
+test('flow 15: G-37’s exits → Leave, Log out on this phone, Delete your history, each asked in its row first', async ({
 	world
 }) => {
 	const page = await world.openPhone('Sam');
 	await page.setViewportSize(PHONE);
-	// Log out is a kept account's row; Delete your history needs a past night, which a fresh room has none of, so Your
-	// nights answers with one (as flow 15 does).
+	// Log out and Delete your history are a kept account's rows (ENC-NGSET-011: on Account; Leave is Profile's).
 	expect((await page.request.post('/api/me/keep')).ok()).toBe(true);
-	await page.route('**/api/me/nights?*', (r) => r.fulfill(json(NIGHTS)));
-	for (const [row, c] of [
-		[/^Leave the room/, en.confirm.leave],
-		[/^Log out on this phone/, en.confirm.logout],
-		[new RegExp(`^${en.you.home.delhist}`), en.confirm.delhist]
+	for (const [path, screen, row, q] of [
+		['/profile', 'profile', leaveRow, 'Leave '],
+		['/you/account', 'G-31', (p: Page) => accountRow(p, 'logout'), en.confirm.logout.title],
+		['/you/account', 'G-31', (p: Page) => accountRow(p, 'delhist'), en.confirm.delhist.title]
 	] as const)
-		await test.step(`You → ${c.title}`, async () => {
-			await page.goto('/you');
-			await expectScreen(page, 'G-29');
-			await page.locator(YOU).getByRole('button', { name: row }).click({ timeout: 10_000 });
+		await test.step(`${path} → ${q}`, async () => {
+			await page.goto(path);
+			await expect(page.locator(`[data-screen="${screen}"]`)).toBeVisible();
+			await expect(row(page)).toBeEnabled({ timeout: 10_000 });
+			await row(page).click();
 			await expectScreen(page, 'G-37');
-			const sheet = page.locator('[data-region="confirm"]');
-			await expect(sheet.getByRole('heading', { name: c.title })).toBeVisible();
-			await expect(sheet.getByRole('button', { name: c.yes })).toBeVisible();
-			await sheet.getByRole('button', { name: en.state.cancel }).click();
-			await expect(sheet).toHaveCount(0);
-			await expect(page).toHaveURL(/\/you$/);
+			await expect(ask(page)).toContainText(q);
+			await expect(page.locator('[data-region="confirm"]')).toHaveCount(0);
+			await ask(page)
+				.getByRole('button', { name: /^(Cancel|Stay)$/ })
+				.click();
+			await expect(ask(page)).toHaveCount(0);
+			await expect(page).toHaveURL(new RegExp(`${path}$`));
 		});
 
-	await test.step('Leave the room, confirmed → out, on the code screen', async () => {
-		await page
-			.locator(YOU)
-			.getByRole('button', { name: /^Leave the room/ })
-			.click();
-		await page.locator('[data-region="confirm"]').getByRole('button', { name: en.confirm.leave.yes }).click();
-		await page.waitForURL((u) => u.pathname === '/join');
+	await test.step('Leave, confirmed → out, on the code screen', async () => {
+		await leaveFromProfile(page);
 		await expectScreen(page, 'G-02');
 	});
 });

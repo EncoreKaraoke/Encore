@@ -79,7 +79,7 @@ test.describe('previewed', () => {
 		test.setTimeout(180_000);
 		const { worker, page, cmds } = await discover(world, 'Sam', true);
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText('What’ll you sing, Sam?');
-		await expect(page.locator('[data-region="discover-head"] .live')).toHaveText(/^\d+ here$/);
+		await expect(page.locator('[data-region="discover-status"] .live')).toHaveText(/^\d+ here$/);
 		await expect(page.locator(SHELF).getByRole('heading', { name: 'Ready tonight' })).toBeVisible();
 		// AT-09: no playlists and no last night: no rails, and no hint either (#5195).
 		await expect(page.locator('[data-region="discover-hint"]')).toHaveCount(0);
@@ -118,23 +118,21 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
-	test('G-05-AT-14, AT-15: Tab goes door, ⚙, You, Surprise me, then the shelf; no animation runs under reduced motion', async ({
+	test('G-05-AT-14, AT-15: Tab goes ⚙, You, Surprise me, then the shelf; no animation runs under reduced motion', async ({
 		world
 	}) => {
 		test.setTimeout(180_000);
 		const { worker, page } = await discover(world, 'Ana');
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+		// ENC-NGRM-001: the hero has no search door (Search is a tab), so the ⚙ comes first; it pushes Room settings
+		// (ENC-NGSET-003, AT-SET-08), before the avatar.
+		const hero = page.locator('[data-region="room-hero"]');
 		await page.keyboard.press('Tab');
-		await expect(page.locator('[data-region="discover-pin"] .door :focus')).toHaveCount(1);
-		await page.keyboard.press('Tab');
-		// The ⚙ pushes Room settings (ENC-NGSET-003, AT-SET-08), before the avatar.
-		await expect(
-			page.locator('[data-region="discover-pin"]').getByRole('link', { name: 'Room settings' })
-		).toBeFocused();
+		await expect(hero.getByRole('link', { name: 'Room settings' })).toBeFocused();
 		await page.keyboard.press('Tab');
 		// The avatar pushes Profile (ENC-NGSH-001, AT-SH-02).
-		await expect(page.locator('[data-region="discover-pin"]').getByRole('link', { name: 'Profile' })).toBeFocused();
+		await expect(hero.getByRole('link', { name: 'Profile' })).toBeFocused();
 		await page.keyboard.press('Tab');
 		await expect(page.getByRole('button', { name: 'No idea? Surprise me' })).toBeFocused();
 		await page.keyboard.press('Tab');
@@ -220,21 +218,20 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
-	test('G-05 §3: at 320 the heading, status, chip and Surprise me fold', async ({ world }) => {
+	test('G-05 §3, ENC-NGRM-001: at 320 the ⚙ keeps its icon alone, and the hero still fits', async ({ world }) => {
 		test.setTimeout(180_000);
 		const { worker, page } = await discover(world, 'Sam');
-		const head = page.locator('[data-region="discover-head"]');
-		const chipName = page.locator('[data-region="discover-pin"] .you .name');
-		await expect(chipName).toBeVisible();
+		const hero = page.locator('[data-region="room-hero"]');
+		const word = hero.locator('.gear-word');
+		await expect(word).toBeVisible();
 		await page.setViewportSize({ width: 320, height: 640 });
-		await expect(head.locator('.nm')).toBeHidden();
-		await expect(head.locator('.status')).toBeHidden();
-		await expect(chipName).toBeHidden();
-		await expect(page.locator('[data-region="discover-pin"]').getByRole('link', { name: 'Profile' })).toBeVisible();
-		await expect(page.getByRole('button', { name: 'No idea? Surprise me' })).toBeVisible();
-		await expect(head.locator('.surp-word')).toBeHidden();
+		await expect(word).toBeHidden();
+		await expect(hero.getByRole('link', { name: 'Room settings' })).toBeVisible();
+		await expect(hero.getByRole('link', { name: 'Profile' })).toBeVisible();
+		await expect(hero.getByRole('button', { name: 'No idea? Surprise me' })).toBeVisible();
+		expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 		await page.setViewportSize({ width: 390, height: 844 });
-		await expect(chipName).toBeVisible();
+		await expect(word).toBeVisible();
 		await worker.stop();
 	});
 
