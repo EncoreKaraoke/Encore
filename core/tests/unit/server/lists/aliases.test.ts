@@ -1,7 +1,7 @@
 // #6103: the matcher's names for one song across catalogues. Each positive is a miss from the lists 1-7 run on
 // #6103 (the track as the list has it, YouTube Music's top hit as it came back); each negative must still refuse.
 import { test, expect } from 'bun:test';
-import { billedArtists, romanizeHangul, takesOf, titleKeys } from '$lib/server/lists/aliases';
+import { billedArtists, romanizeHangul, sameBilling, takesOf, titleKeys } from '$lib/server/lists/aliases';
 import { hitMatches } from '$lib/server/lists/matcher';
 import type { SearchResult } from '$lib/server/media/resolver';
 import { songKey } from '$lib/server/media/same-song';
@@ -48,6 +48,11 @@ test('a credit bills its artists first-billed first, each with its bracket alias
 	// An unspaced "/" or "&" is inside a name.
 	for (const band of ['AC/DC', 'Simon&Garfunkel']) expect(billedArtists(band), band).toHaveLength(1);
 	expect(billedArtists('Earth, Wind & Fire feat. The Emotions')).toHaveLength(4);
+	// A comma before "The" may be inside the name: the first is spelled whole too, and the split stays.
+	expect(billedArtists('Tyler, The Creator')[0]).toEqual(['tyler', 'tylerthecreator']);
+	expect(sameBilling('Tyler, The Creator', 'Tyler the Creator')).toBe(true);
+	expect(sameBilling('Kendrick Lamar, The Weeknd', 'Kendrick Lamar')).toBe(true);
+	expect(sameBilling('Kendrick Lamar, The Weeknd', 'The Weeknd & Daft Punk')).toBe(false);
 });
 
 test('the misses from lists 1-7 now match', () => {
@@ -106,7 +111,9 @@ test('full-width and lenticular brackets name takes too', () => {
 	expect(hitMatches(hit('周杰倫', '七里香（Live）', 300), track('周杰倫', '七里香', 299))).toBe(false);
 });
 
-test('a mark stays with its letter: Thai and Indic vowel signs are no space, and only Latin letters fold', () => {
+test('a mark stays with its letter: Thai and Indic vowel signs are no space, and only Latin and Greek letters fold', () => {
+	expect(songKey('Ελλάδα')).toBe(songKey('ΕΛΛΑΔΑ'));
+	expect(songKey('Σ’αγαπώ')).toBe(songKey('Σ’ αγαπω'));
 	expect(songKey('สวัสดี')).toBe('สวัสดี');
 	expect(songKey('नमस्ते दुनिया')).toBe('नमस्ते दुनिया');
 	expect(songKey('Мой')).not.toBe(songKey('Мои'));
