@@ -209,15 +209,18 @@
 	.band .kg :global(.stepper) {
 		width: calc(2 * var(--enc-size-tap) + 4.5rem);
 	}
+	/* r6 canvas.css `.gpill`: the lilac pill, so it reads as a control on the band, not as text. */
 	.gpill {
 		appearance: none;
 		min-height: var(--enc-size-tap);
 		padding: 0 var(--enc-space-md);
 		border: 0;
 		border-radius: var(--enc-radius-pill);
-		background: var(--enc-color-surface-raised);
-		color: var(--enc-color-text-primary);
+		background: var(--enc-color-sign-lilac-dim);
+		color: var(--enc-color-sign-lilac-tube);
 		font: inherit;
+		font-family: var(--enc-font-family-sign);
+		font-size: var(--enc-font-size-phone-small);
 		white-space: nowrap;
 		cursor: pointer;
 	}

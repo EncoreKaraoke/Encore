@@ -767,8 +767,27 @@
 	:global(.enc-canvas) .top :global(.surp) {
 		display: none;
 	}
+	/* r6 (`spot-rest`): the browse takes the centre column's own edges, the search row's, with no gutter of its own;
+	   the status row goes too, since the top band's Room count holds it; and the groups' headings are the shelves' small
+	   caps label (Shelf.svelte). */
+	:global(.enc-canvas) .bd {
+		padding-inline: 0;
+	}
 	:global(.enc-canvas) .head > .status {
-		margin-top: 0;
+		display: none;
+	}
+	:global(.enc-canvas) .lbl h2 {
+		margin-bottom: var(--enc-space-sm);
+		font-family: var(--enc-font-family-body);
+		font-size: var(--enc-font-size-phone-min);
+		font-weight: var(--enc-font-weight-regular);
+		letter-spacing: var(--enc-font-tracking-caps);
+		text-transform: uppercase;
+		color: var(--enc-color-text-secondary);
+	}
+	:global(.enc-canvas) .lbl a {
+		text-decoration: none;
+		font-weight: var(--enc-font-weight-regular);
 	}
 	/* Wide (R2-01, G-05-AT-11): the page sits in the content column; the rail names you, so the chip and the status row
 	   go, and the heading sets at phone.display with a borderless Surprise me. Last, so it wins over the phone rules. */

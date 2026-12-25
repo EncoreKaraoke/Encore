@@ -1,5 +1,5 @@
 <!-- C3 Shelf (02 C3): a heading with See all and an optional ⋯, an optional caption tag, and the page's only sideways
-  scroller (C-SHELF-02). On wide, one row of the same cards; See all has the rest. On the canvas, EncRail. -->
+  scroller (C-SHELF-02). On wide, one row of the same cards; See all has the rest. On the canvas, EncRail under a small caps label. -->
 <script lang="ts">
 	import type { Component, Snippet } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
@@ -65,7 +65,7 @@
 
 {#if shown.includes(true)}
 	<!-- Empty, or on wide every song a repeat from above: no shelf, not a heading over nothing. -->
-	<section class="shelf" aria-labelledby="{uid}-h" data-shelf={id}>
+	<section class="shelf" class:label={layout === 'enc-rail'} aria-labelledby="{uid}-h" data-shelf={id}>
 		<div class="head">
 			<!-- An h2: a shelf sits right under Discover's h1 (#4558), and an h3 there skipped a level. -->
 			<h2 id="{uid}-h">{title}</h2>
@@ -164,6 +164,24 @@
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+	/* The canvas's rail (r6 `spot-rest`, ENC-NGW-006): the heading is a small caps label, the Line's round label's
+	   (PartyLine `.rl`), See all plain at its end. */
+	.label h2 {
+		font-family: var(--enc-font-family-body);
+		font-size: var(--enc-font-size-phone-min);
+		font-weight: var(--enc-font-weight-regular);
+		font-stretch: normal;
+		letter-spacing: var(--enc-font-tracking-caps);
+		text-transform: uppercase;
+		color: var(--enc-color-text-secondary);
+	}
+	.label .head {
+		align-items: center;
+	}
+	.label .acts a {
+		text-decoration: none;
+		font-weight: var(--enc-font-weight-regular);
 	}
 	.rail {
 		list-style: none;

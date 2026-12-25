@@ -10,7 +10,6 @@ const WITH_TOP_BAND = new Set([
 	'/now/deck',
 	'/you',
 	'/room',
-	'/crates/[crateId]',
 	'/song/[mediaId]'
 ]);
 
