@@ -12,6 +12,18 @@ import { sendPlayerCommand, serverPlayback } from './playback';
 /** The suite's own `expect.timeout` (playwright.config.ts), so a helper's ceiling and an assertion's agree. */
 const DEFAULT_TIMEOUT = 15_000;
 
+/** ENC-NGSH-003's You're up banner, over whatever page the phone is on while its turn starts. */
+export const UP_BANNER = '[data-region="up-banner"]';
+
+/**
+ * Your turn starting no longer moves a phone to `/turn` (ENC-NGSH-003): the You're up banner shows over the page for
+ * 5 s, and its tap opens `/turn`'s screen. For a spec that goes on from that screen.
+ */
+export async function openTurnFromBanner(phone: Page, { timeout = DEFAULT_TIMEOUT }: StepOptions = {}): Promise<void> {
+	await phone.locator(UP_BANNER).click({ timeout });
+	await phone.waitForURL((u) => u.pathname === '/turn', { timeout });
+}
+
 export interface StepOptions {
 	timeout?: number;
 }
@@ -152,9 +164,9 @@ export async function queueReady(phone: Page, query: string, songId?: string): P
 		['done', 'mine'].includes((await add.getAttribute('data-kind', { timeout: 5_000 })) ?? '');
 	let pressed = false;
 	await expect(async () => {
-		// A press that took the phone to /turn started the song: it is on stage, where its card reads `add` again, so a
-		// second press would queue it twice.
-		if (pressed && new URL(phone.url()).pathname === '/turn') return;
+		// A press that started the song (the phone at /turn, or the You're up banner over the page) put it on stage, where
+		// its card reads `add` again, so a second press would queue it twice.
+		if (pressed && (new URL(phone.url()).pathname === '/turn' || (await phone.locator(UP_BANNER).isVisible()))) return;
 		// Bounded: a song starting under this try takes the phone to /turn, and an unbounded fill would wait out the retries.
 		const field = phone.locator(SEL.search);
 		if (new URL(phone.url()).pathname !== '/search') {

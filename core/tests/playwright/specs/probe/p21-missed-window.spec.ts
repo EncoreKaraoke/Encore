@@ -12,7 +12,7 @@
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { openBrowseFromHome, returnHomeFromBrowse } from '../../world/actors';
+import { openBrowseFromHome, returnHomeFromBrowse, UP_BANNER } from '../../world/actors';
 import {
 	armStageMediaLog,
 	processTrack,
@@ -158,12 +158,11 @@ async function playUntilSong1Ends(
 	if (!song3) await alice.goto('/');
 	await returnHomeFromBrowse(bob);
 	if (song3) {
-		// Alice's own song 1 starting takes her phone to `/turn` once (G-24), and that move lands up to a second after
-		// its `playback`: wait for it, so it can't cut off the trip to song 3.
-		await alice.waitForURL((u) => u.pathname === '/turn');
+		// Alice's own song 1 starting shows her phone the You're up banner (ENC-NGSH-003), up to a second after its
+		// `playback`: wait for it, so its start is told before the trip to song 3.
+		await expect(alice.locator(UP_BANNER)).toBeVisible();
 		await openBrowseFromHome(alice);
 		await queueReadyTrack(alice, TRACKS.prayer);
-		// Home by URL: Search's Back goes back to `/turn`, where she came from.
 		await alice.goto('/');
 	}
 	await whileSong1Plays?.(alice);
