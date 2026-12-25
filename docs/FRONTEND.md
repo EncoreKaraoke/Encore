@@ -4313,10 +4313,14 @@ check says so.
 
 ### T-03 Singer intro (ENC-TVS-603)
 
-`src/lib/tv/screens/T03Intro.svelte` on `/tv` for scene `intro`: a song in its countdown, while the singer's
-phone shows You're up (SERVER.md "The intro"). Its words are `screens/intro.ts`, pure.
+On `/tv` for scene `intro`: a song in its countdown, while the singer's phone shows You're up (SERVER.md "The
+intro"). Its words are `screens/intro.ts`, pure. T-03 is no one component (#6057): `TvApp` draws a singer's turn as
+the You're up splash (`splash/TvSplash.svelte`, hero A) and a room song or the night's last song as T-03's column
+(`screens/IntroColumn.svelte`, kept until the next generation's design names those two). The duties behind either,
+the lead-in, the stage warmed, T-04's lyrics read ahead and the count, are `screens/intro-duties.svelte.ts`, which
+`TvApp` runs under an effect of its own while T-03 is up. All three come in the lazy screens' chunk.
 
-- **Layout:** one centred column, 12.8 apart: the singer's 104 dot in a 3 px ring of their colour (two 68 dots for
+- **Layout (the column):** one centred column, 12.8 apart: the singer's 104 dot in a 3 px ring of their colour (two 68 dots for
   a duet, none for a room song), "Now singing" or "Singing together", the 96 px sign in the singer's colour, the song
   line (2 lines then "…"), the count pill, and the Then row. A duet's sign breaks to "{a} &" / "{b}" only when one line
   doesn't fit. The corner QR is top-right; the last song's plate sits above the column.
