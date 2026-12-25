@@ -35,7 +35,7 @@ import { isUnreachableJoinOrigin } from '../loopback';
 // Deep on purpose (still-listed in eslint-surfaces.mjs): Playwright imports this file under Node, and the realtime
 // facade would load op-store's bun:sqlite with it.
 import { firstNameOf } from '../realtime/room-snapshot';
-import { lyricsUrlOf } from '../realtime/room-turns';
+import { lyricsUrlOf, lyricsVersionOf, tvLyricsUrl } from '../realtime/room-turns';
 import { songOf } from '../songs/song-of';
 import { scene, scenePayload, type PayloadFacts, type SceneInput } from './scene';
 import { makingTurnOf, type MakingFacts } from './making';
@@ -107,15 +107,6 @@ export interface TvFacts {
 	};
 }
 
-/** A song's `LyricDoc` version: its words, its edit and its shift, so a lyrics fix or a nudge moves it. The TV caches
- *  by (songId, version, turnId). Here, not in lyric-doc.ts, because server.ts reaches this file. */
-export function lyricsVersionOf(m: Pick<Media, 'lyricsRef' | 'lyricsEditRev' | 'lyricsOffsetMs'>): number {
-	const key = `${m.lyricsRef}:${m.lyricsEditRev ?? 0}:${m.lyricsOffsetMs ?? 0}`;
-	let h = 5381;
-	for (let i = 0; i < key.length; i++) h = ((h * 33) ^ key.charCodeAt(i)) >>> 0;
-	return h;
-}
-
 /** The URLs the stage plays: the instrumental, the guide mix when there is one, the lyrics. At `bakedKey` (the
  *  song's start key, `PlaybackState.bakedKey`) the files a worker made in that key, while they are still the song's. */
 export function stageMediaOf(m: Media | undefined, bakedKey = 0): StageMedia {
@@ -159,11 +150,6 @@ export function tvIdeasOf(grabs: UpForGrabsSong[] | undefined, media: (id: strin
 		return m ? [{ ...songOf(m), title: g.title, artist: g.artist, why: 'roomLoves' as const }] : [];
 	});
 }
-
-/** D-47: where the TV reads a turn's `LyricDoc` (routes/api/tv/turns/[turnId]/lyrics). `v`, the words' version, makes a
- *  lyrics fix a new URL, so T-04 reads it again mid-song; the route doesn't read it. */
-export const tvLyricsUrl = (turnId: string, v?: number) =>
-	`/api/tv/turns/${encodeURIComponent(turnId)}/lyrics${v === undefined ? '' : `?v=${v}`}`;
 
 /** One `<svg>` with one `<path>` (T-04 §8): no per-module rects, and no QR library on the TV (AR-06). */
 export function qrSvg(url: string): string {

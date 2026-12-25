@@ -5,7 +5,7 @@ import { json, type RequestHandler } from '@sveltejs/kit';
 import { apiFail } from '$lib/server/http/api';
 import { getApp } from '$lib/server/app';
 import { lyricDocFor } from '$lib/server/tv/lyric-doc';
-import { lyricsVersionOf } from '$lib/server/tv/tv-snapshot';
+import { lyricsVersionOf } from '$lib/server/realtime';
 
 export const GET: RequestHandler = async ({ params }) => {
 	const app = getApp();

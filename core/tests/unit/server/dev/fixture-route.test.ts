@@ -15,7 +15,7 @@ import { shownAddress } from '$lib/client/room/add-screen';
 import { heldRead, heldUnlessFixture } from '$lib/server/fixture-fault';
 import { fixtureTv, type FixtureTv } from '$lib/server/fixture-tv';
 import { getApp } from '$lib/server/app';
-import { tvLyricsUrl } from '$lib/server/tv/tv-snapshot';
+import { tvLyricsUrl } from '$lib/server/realtime/room-turns';
 import { buildFixture, fixtureMeHasTurn, parseFixtureRequest, type FixtureRequest } from '$lib/server/dev/fixtures';
 import { LONG63, reactionBursts, STRESS_NAMES } from '$lib/server/dev/fixture-people';
 import { EXPIRED_CODE, ROTATED_CODE } from '$lib/server/dev/fixture-tv-states';

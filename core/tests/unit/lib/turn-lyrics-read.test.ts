@@ -20,8 +20,10 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 test("the turn's lines, read as JSON with the effect's signal", async () => {
 	const seen: Request[] = [];
 	const ctl = new AbortController();
-	expect(await turnLyrics('t 1', ctl.signal, fake(json(doc), seen))).toEqual(doc.lines);
-	expect(new URL(seen[0]!.url).pathname).toBe('/api/tv/turns/t%201/lyrics');
+	expect(await turnLyrics('/api/tv/turns/t%201/lyrics?v=7', ctl.signal, fake(json(doc), seen))).toEqual(doc.lines);
+	// `now.lyricsUrl` as sent, its version kept (#6258).
+	const at = new URL(seen[0]!.url);
+	expect(at.pathname + at.search).toBe('/api/tv/turns/t%201/lyrics?v=7');
 	expect(seen[0]!.headers.get('accept')).toBe('application/json');
 	ctl.abort();
 	expect(seen[0]!.signal.aborted).toBe(true);

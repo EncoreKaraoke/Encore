@@ -17,7 +17,7 @@ import { queueReady } from '../../world/actors';
 import { saveWords } from '../../world/lyrics';
 import { sendPlayerCommand, startStage, tapStage } from './audio-probe-support';
 import type { Page } from '@playwright/test';
-import { lyricsVersionOf } from '$lib/server/tv/tv-snapshot';
+import { lyricsVersionOf } from '$lib/server/realtime/room-turns';
 import { t } from '$lib/copy/en-admin';
 
 const f = t.admin.songFix;
@@ -403,6 +403,44 @@ test('#1299 an Undo to words that end before the playhead lands mid-song, at the
 	expect(await tv.evaluate(() => (window as unknown as { cls: number }).cls), 'layout shift at the swap').toBe(0);
 	const swaps = await tv.evaluate(() => (window as unknown as { swaps: Record<string, boolean> }).swaps);
 	expect(Object.values(swaps), 'the Undo swapped in mid-word').not.toContain(true);
+});
+
+test('#6258 a re-time of the words already showing, under the same file, reaches the open phone', async ({ world }) => {
+	test.setTimeout(120_000);
+	// The singer's phone, open on its turn, reads the words from `now.lyricsUrl`. Every read it makes is kept.
+	const phoneReads: string[] = [];
+	const { phone, mediaId } = await stage(world);
+	phone.on('response', (r) => {
+		const at = /\/api\/tv\/turns\/[^/?]+\/lyrics(\?v=\d+)?$/.exec(new URL(r.url()).pathname + new URL(r.url()).search);
+		if (at && r.ok()) phoneReads.push(at[1] ?? '');
+	});
+	const audit = async () => (await (await phone.request.get(`/api/audit/${mediaId}`)).json()).media;
+	type Shown = { ref: string; textSource: string; createdAt: number };
+	const shown = (m: { lyricsRef: string; lyricsCandidates: Shown[] }) =>
+		m.lyricsCandidates.find((c) => c.ref === m.lyricsRef)!;
+	const before = await audit();
+	// The phone has read the words once it is on its turn: a reload puts it there with the listener attached.
+	await phone.reload();
+	await expect.poll(() => phoneReads.length, { timeout: 20_000, message: 'the phone never read the words' }).toBe(1);
+	expect(phoneReads[0]).toBe(`?v=${lyricsVersionOf(before)}`);
+
+	// The host saves the source already showing (A-12): the same candidate, re-timed and written under its own name.
+	const res = await phone.request.put(`/api/admin/library/${mediaId}/lyrics`, {
+		data: { source: shown(before).textSource, rev: before.lyricsEditRev ?? 0 }
+	});
+	expect(res.status(), `re-save ${await res.text()}`).toBe(200);
+	// Done when the worker's new file is the one shown: its stamp moves, its name doesn't.
+	await expect
+		.poll(async () => shown(await audit()).createdAt, { timeout: 30_000, message: 'the re-time never landed' })
+		.toBeGreaterThan(shown(before).createdAt);
+	const after = await audit();
+	expect(after.lyricsRef, 'the re-time kept the file name').toBe(before.lyricsRef);
+	expect(after.lyricsEditRev).toBeGreaterThan(before.lyricsEditRev ?? 0);
+
+	// With no reload, the phone reads the words again, and its last read is the re-timed file's.
+	await expect
+		.poll(() => phoneReads.at(-1), { timeout: 15_000, message: 'the phone kept the old words' })
+		.toBe(`?v=${lyricsVersionOf(after)}`);
 });
 
 test('P32 · on a paused song a fix lands at once, without waiting for play', async ({ world }) => {

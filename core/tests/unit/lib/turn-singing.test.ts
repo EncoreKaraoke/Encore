@@ -1,6 +1,6 @@
 // G-24 §3.3: the lyric card's two lines (the playhead is lib/playhead's, tested there).
 import { expect, test } from 'bun:test';
-import { fillWords, lyricAt, nextReadMs, turnLyricsUrl } from '$lib/client/turn/singing';
+import { fillWords, lyricAt, nextReadMs } from '$lib/client/turn/singing';
 import type { LyricLine } from '$lib/contract/state';
 
 const line = (text: string, startMs: number, endMs: number): LyricLine => ({
@@ -60,8 +60,4 @@ test('#3694: the fill runs word by word at the words’ own times, spaced as the
 	).toEqual(['', '']);
 	// No timed words: the whole line fills over its own span.
 	expect(fillWords(lines[0]!)).toEqual([{ text: 'one', gap: '', startMs: 10_000, endMs: 14_000 }]);
-});
-
-test('the lyrics come from the turn’s own document, as the TV reads it', () => {
-	expect(turnLyricsUrl('turn sam/1')).toBe('/api/tv/turns/turn%20sam%2F1/lyrics');
 });

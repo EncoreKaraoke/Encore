@@ -110,7 +110,6 @@
 
 {#if now && singer && song}
 	<Singing
-		turnId={now.turnId}
 		now={now}
 		singer={asPartner && partner ? partner : singer}
 		partner={mate}

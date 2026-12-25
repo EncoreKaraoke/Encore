@@ -113,8 +113,9 @@ export function nowOf(
 		// The level the TV plays (tv-snapshot.ts): the song's own, else the room's default. Raw, a song with no override
 		// read as Off on the phone while the TV played the default guide (#3672).
 		guideLevel: effectiveGuideLevel(playback, guide),
-		// D-37: the same alignment document the TV fetches (D-21, `stageMediaOf`), on the same origin; null = no lyrics.
-		lyricsUrl: lyricsUrlOf(media),
+		// D-37: the TV's own lyrics URL (D-47, `tvLyricsUrl`), versioned so a re-save of the same file is a new URL and an
+		// open phone reads the words again (#6258); null = no lyrics.
+		lyricsUrl: media?.lyricsRef ? tvLyricsUrl(entry.id, lyricsVersionOf(media)) : null,
 		// DL-OWN-22: G-24 counts to it on the lead-in path (03 D-37 Intro timing), and only there: after a Restart the TV
 		// is on T-04, so the phone sings too. Sent only then, the count's `now` stays one while the lyrics warm.
 		...(facts.leadIn && { firstLineSec: firstLineSec(media) }),
@@ -133,6 +134,25 @@ export function nowOf(
 /** The URL the stage reads a song's words from, or null when it has none. */
 export const lyricsUrlOf = (m: Pick<Media, 'lyricsRef'> | undefined): string | null =>
 	m?.lyricsRef ? `/media/${m.lyricsRef}` : null;
+
+/** A song's `LyricDoc` version: its words, its edit and its shift, so a lyrics fix or a nudge moves it. The TV caches
+ *  by (songId, version, turnId). Here, not in lyric-doc.ts, because server.ts reaches this file.
+ *  The shown file's own stamp too (its candidate's `createdAt`): a re-time of the words already showing rewrites that
+ *  file under the same name after the edit has counted, so only the stamp moves when the new timing lands (#6258). */
+export function lyricsVersionOf(
+	m: Pick<Media, 'lyricsRef' | 'lyricsEditRev' | 'lyricsOffsetMs' | 'lyricsCandidates'>
+): number {
+	const made = m.lyricsCandidates?.find((c) => c.ref === m.lyricsRef)?.createdAt ?? 0;
+	const key = `${m.lyricsRef}:${m.lyricsEditRev ?? 0}:${m.lyricsOffsetMs ?? 0}:${made}`;
+	let h = 5381;
+	for (let i = 0; i < key.length; i++) h = ((h * 33) ^ key.charCodeAt(i)) >>> 0;
+	return h;
+}
+
+/** D-47: where the TV and the phones read a turn's `LyricDoc` (routes/api/tv/turns/[turnId]/lyrics). `v`, the words'
+ *  version, makes a lyrics fix a new URL, so T-04 and G-24 read it again mid-song; the route doesn't read it. */
+export const tvLyricsUrl = (turnId: string, v?: number) =>
+	`/api/tv/turns/${encodeURIComponent(turnId)}/lyrics${v === undefined ? '' : `?v=${v}`}`;
 
 /** D-25: each waiting turn's round, its place, and its minutes to start through the shared `etaOf`, all in one pass
  *  (`etasOf`, #4244). `rounds` is the line's `fairRoundsOf`, capped at 5 here (#5675: the round the insert and G-20's
