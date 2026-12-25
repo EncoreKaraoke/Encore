@@ -1,0 +1,106 @@
+// ENC-NGNOW-004 (now.md, #5906) on an ENCORE_FIXTURES=1 build: Now leads with Sam's turn. `duet`: Sam's Valerie is next
+// after Shallow (AT-NOW-08); `up-after`, Shallow 12 s from its end with the server's `me.upAfter` (#6237, rules.md
+// NG-037 test 7); at `theo`, `failed-has-next`: Sam's song couldn't play, Jolene ready behind it (AT-NOW-10). Committed
+// baselines at 390 and 360, checked against now-b-next, now-b-upafter and now-b-failed.
+import type { Page } from '@playwright/test';
+import { test, expect } from '../../world/flow-room';
+import { en } from '$lib/copy/en';
+
+const NOW = '[data-region="now-page"]';
+const TURN = '[data-region="now-turn"]';
+const HEAD = '[data-now-turn]';
+
+async function open(page: Page, w: number, at: string): Promise<void> {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.setViewportSize({ width: w, height: w === 390 ? 844 : 780 });
+	await page.goto(`/now?at=${at}`);
+	await expect(page.locator(HEAD)).toBeVisible({ timeout: 15_000 });
+}
+
+test("AT-NOW-08: next, Now shows Sam's song block with I'm ready, and the line below", async ({ world }) => {
+	const page = await world.openPhone('Sam');
+	await open(page, 390, 'duet');
+	const turn = page.locator(TURN);
+	await expect(page.locator(HEAD)).toHaveAttribute('data-now-turn', 'next');
+	await expect(page.locator(`${HEAD} .big`)).toHaveText(en.nowbar.youreNext);
+	await expect(page.locator(`${HEAD} .st`)).toHaveText(/^~\d+ min$/);
+	await expect(turn.getByRole('button', { name: en.turn.imReady })).toBeVisible();
+	await expect(turn.getByRole('button', { name: en.wide.turn.notYet })).toHaveCount(0);
+	// Shallow plays above the card, as one row with its transport.
+	await expect(page.locator(`${NOW} .slim`)).toContainText('Shallow');
+	const song = turn.locator('[data-region="your-song"]');
+	await expect(song).toContainText('Valerie');
+	await expect(song.locator('.you')).toHaveText(en.singer.you);
+	const rows = turn.locator('[data-region="your-song-actions"]');
+	await expect(rows).toContainText(en.duet.who.label);
+	await expect(rows).toContainText(en.turn.yours.later);
+	await expect(rows).toContainText(en.turn.yours.save);
+	await expect(page.locator(`${NOW} [data-part="line"]`)).toBeVisible();
+});
+
+test("NG-037 test 7: Shallow still plays and Sam's turn starts after it; the mini-player says so and opens Now on it", async ({
+	world
+}) => {
+	const page = await world.openPhone('Sam');
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto('/?at=duet&state=up-after');
+	const bar = page.locator('[data-region="nowbar"]');
+	await expect(bar).toContainText('Shallow', { timeout: 15_000 });
+	await expect(bar.locator('.l2').first()).toContainText(en.nowbar.upAfter('').trim());
+	await bar.locator('button.open').click();
+	await expect(page).toHaveURL((u) => u.pathname === '/now');
+	await expect(page.locator(HEAD)).toHaveAttribute('data-now-turn', 'upafter');
+	await expect(page.locator(`${HEAD} .big`)).toHaveText(en.wide.turn.upAfter);
+	await expect(page.locator(`${HEAD} .st`)).toHaveText(/^Shallow ends in 0:\d\d$/);
+	await expect(page.locator(`${NOW} .slim`)).toContainText('Shallow');
+	const turn = page.locator(TURN);
+	await expect(turn.getByRole('button', { name: en.wide.turn.startNow })).toHaveCount(0);
+	await expect(turn.getByRole('button', { name: en.turn.imReady })).toHaveCount(0);
+	const rows = turn.locator('[data-region="your-song-actions"]');
+	await expect(rows).toContainText(en.turn.yours.later);
+	await expect(rows).not.toContainText(en.turn.yours.save);
+});
+
+test("AT-NOW-10: couldn't play, Now offers Try again, Sing Jolene and Pick another, and keeps the spot", async ({
+	world
+}) => {
+	const page = await world.openPhone('Sam');
+	await open(page, 390, 'theo&state=failed-has-next');
+	await expect(page.locator(HEAD)).toHaveAttribute('data-now-turn', 'failed');
+	await expect(page.locator(`${HEAD} .big`)).toHaveText(en.wide.turn.failed);
+	await expect(page.locator(`${HEAD} .st`)).toContainText('you keep your spot');
+	const turn = page.locator(TURN);
+	await expect(turn.getByRole('button', { name: en.state.tryAgain })).toBeVisible();
+	await expect(turn.getByRole('button', { name: en.wide.turn.sing('Jolene') })).toBeVisible();
+	await expect(turn.getByRole('button', { name: en.line.minePick })).toBeVisible();
+	await expect(turn.locator('[data-region="your-song"]')).toHaveCount(0);
+});
+
+for (const w of [390, 360] as const)
+	test(`ENC-NGNOW-004: Now next, up after this and couldn't play at ${w} px match their baselines`, async ({
+		world
+	}) => {
+		const page = await world.openPhone('Sam');
+		// The line's one-time round hint shows on whichever page meets a round marker first: seen already, so the
+		// shots don't hang on which one that is.
+		await page.addInitScript(() => {
+			const r = JSON.parse(localStorage.getItem('enc-device') ?? '{}') as { seenHints?: string[] };
+			r.seenHints = [...new Set([...(r.seenHints ?? []), 'round-hint'])];
+			localStorage.setItem('enc-device', JSON.stringify(r));
+		});
+		// Up after this counts the song's time left down; the other lines hold still.
+		const shot = (name: string) =>
+			expect(page).toHaveScreenshot(`now-turn-${name}-${w}.png`, {
+				animations: 'disabled',
+				fullPage: true,
+				mask: name === 'upafter' ? [page.locator(`${HEAD} .st`)] : []
+			});
+		await open(page, w, 'duet');
+		await shot('next');
+		await open(page, w, 'duet&state=up-after');
+		await expect(page.locator(HEAD)).toHaveAttribute('data-now-turn', 'upafter');
+		await shot('upafter');
+		await open(page, w, 'theo&state=failed-has-next');
+		await shot('failed');
+	});

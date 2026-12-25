@@ -54,7 +54,13 @@ export const wide = {
 		cheers: (title: string, n: number) => (n ? `${title} · ${n} ${n === 1 ? 'cheer' : 'cheers'}` : title),
 		failed: "Couldn't play",
 		keptSpot: (title: string) => `${title} · you keep your spot`,
-		sing: (title: string) => `Sing ${title}`
+		sing: (title: string) => `Sing ${title}`,
+		// ENC-NGNOW-004 (#5906): Now's own turn lines, which leave out the song that plays (its row is above).
+		/** #6237: your turn starts once the song playing ends. */
+		upAfter: "You're up after this",
+		endsIn: (title: string, time: string) => `${title} ends in ${time}`,
+		startsSoon: 'starts in ',
+		stillMaking: 'Still getting your song ready.'
 	},
 	/** ENC-NGW-009: the Room view in the centre. */
 	room: {

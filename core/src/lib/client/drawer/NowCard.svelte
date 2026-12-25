@@ -66,6 +66,9 @@
 		page?: boolean;
 		/** ENC-NGNOW-002: Now's Key and Guide row, under the transport. */
 		sound?: Snippet;
+		/** ENC-NGNOW-004 (#5906): with `page`, the one row over your turn's card: the art's thumb, the title and singer,
+		 *  then the transport, small (now.md's now-b-upafter). */
+		slim?: boolean;
 		/** ENC-NGNOW-006, NEW-01: on Now, the cheers row in place of the accordion; `me.recentCheers` seeds it. */
 		recentCheers?: readonly SentCheer[];
 		oncheer?: (c: SentCheer) => void;
@@ -97,6 +100,7 @@
 		strip,
 		page = false,
 		sound,
+		slim = false,
 		recentCheers,
 		oncheer,
 		onmorecheers,
@@ -188,6 +192,7 @@
 	class="nowcard"
 	class:compact={compact}
 	class:page={page}
+	class:slim={page && slim}
 	data-now-card={now ? (mine ? 'mine' : 'playing') : pre ? 'pre' : 'nothing'}
 >
 	{#if pre}
@@ -207,6 +212,18 @@
 		{:else if onplay}
 			<span class="start"><Button size="tap" onclick={onplay}><Play />{t.room.playback.play}</Button></span>
 		{/if}
+	{:else if page && slim}
+		<div class="head">
+			<span class="thumb"><SongArt song={now.song} size="row" /></span>
+			<div class="tx">
+				<!-- Not a heading: your turn's line under it is the page's. -->
+				<b class="h" data-song-meta>{now.song.title}</b>
+				<p>{names}</p>
+			</div>
+			<span class="ctl"><PlaybackRow {...playback} paused={paused} mySong={sings ?? mine} bare /></span>
+		</div>
+		<!-- #5676: the slim row keeps the Instrumental strip, so Skip solo/outro stays for everyone. -->
+		{@render strip?.()}
 	{:else}
 		<div class="head">
 			{#if page}
@@ -357,6 +374,39 @@
 	}
 	.page .left {
 		margin-inline-start: auto;
+	}
+	/* now-b-upafter's playing row: one line, a hairline under it, the transport's 44 px circles at its end. */
+	.slim {
+		padding-bottom: var(--enc-space-md);
+		border-bottom: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+	}
+	.slim .h {
+		display: block;
+		font-size: var(--enc-font-size-phone-body);
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+	.slim .tx p {
+		font-size: var(--enc-font-size-phone-small);
+	}
+	.thumb,
+	.ctl {
+		flex: none;
+	}
+	.thumb {
+		width: var(--enc-size-tap);
+	}
+	.ctl > :global(div) {
+		container-type: normal;
+	}
+	.ctl :global([role='group']) {
+		flex-wrap: nowrap;
+		gap: var(--enc-space-2xs);
+	}
+	.ctl :global(button > span:first-child) {
+		width: var(--enc-size-tap);
+		height: var(--enc-size-tap);
 	}
 	.page .prog i {
 		background: var(--enc-color-accent-primary);

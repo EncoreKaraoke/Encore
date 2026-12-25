@@ -2,9 +2,14 @@
   the phone opens /turn. The ops are /turn's and On deck's own: I'm ready is `turn.ready`, Not yet waits a turn
   (`letOthersFirst`), Sing another and Pick another are the swap, Start now is `play.resume`, End it is
   `play.end-mine` (asked in the band, not a sheet), Try again is `turn.retry` (or a remake when the song can't be
-  made). The head opens Now in place, as the band's song does. -->
+  made). The head opens Now in place, as the band's song does. ENC-NGNOW-004 (#5906): on Now (`on="now"`) the same
+  head is the page's turn heading and the actions sit under it, the first one full width; Now's rows below have Let
+  others go first, so Not yet is the band's alone. `upafter` (#6237) is "You're up after this" and the song's time
+  left, with no actions. -->
 <script lang="ts">
 	import { untrack, type Snippet } from 'svelte';
+	import { formatClock } from '$lib/clock';
+	import { playheadSec } from '$lib/playhead';
 	import { countdownFor } from '$lib/client/turn/countdown';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
@@ -21,18 +26,21 @@
 	import { markEndedMine, unmarkEndedMine } from '$lib/client/turn/handoff';
 	import { remake } from '$lib/client/song/remake';
 	import type { ErrorCode } from '$lib/party/phone-view';
-	import type { BandShape } from './band-shape';
+	import type { NowTurn } from '$lib/client/now/now-turn';
 
 	let {
 		shape,
 		screen,
 		asking = false,
 		onkeep,
+		on = 'band',
 		children
 	}: {
-		/** The band's controls between the head and the actions (You're up's and On deck's Key and Guide). */
+		/** The band's controls between the head and the actions (You're up's and On deck's Key and Guide); on Now, what
+		 *  follows the actions (your song). */
 		children?: Snippet;
-		shape: BandShape;
+		shape: NowTurn;
+		on?: 'band' | 'now';
 		screen: TurnScreen;
 		/** Singing's Skip asked: "End <song>? · It still counts", Keep singing / End it. */
 		asking?: boolean;
@@ -44,6 +52,16 @@
 	const quietStale = (code: ErrorCode) => (code === 'stale' ? null : undefined);
 	const now = $derived(party.now);
 	const live = $derived((now && party.songView(now.songId)?.title) ?? '');
+
+	const onNow = $derived(on === 'now');
+	// Up after this (#6237): the song on stage's time left, a tick a second while it shows.
+	let nowMs = $state(party.serverNow());
+	$effect(() => {
+		if (shape !== 'upafter') return;
+		const id = setInterval(() => (nowMs = party.serverNow()), 1_000);
+		return () => clearInterval(id);
+	});
+	const leftClock = $derived(now ? formatClock(Math.max(0, now.durationSec - playheadSec(now, nowMs))) : '');
 
 	// On deck (G-23's turn).
 	const deckId = $derived(shape === 'next' || shape === 'prep' ? (deckTurnId() ?? undefined) : undefined);
@@ -180,12 +198,21 @@
 	const head = $derived.by((): { big: string; st: string } => {
 		if (asking) return { big: w.endAsk(live), st: w.stillCounts };
 		switch (shape) {
+			// Now's lines leave out the song playing: its row is just above (now.md's now-b-next, -up).
 			case 'next':
-				return { big: t.nowbar.youreNext, st: w.next(deckTitle, live, deckTurn?.etaMin ?? null) };
+				return {
+					big: t.nowbar.youreNext,
+					st: onNow ? w.next('', '', deckTurn?.etaMin ?? null) : w.next(deckTitle, live, deckTurn?.etaMin ?? null)
+				};
 			case 'prep':
-				return { big: t.nowbar.youreNext, st: w.prep(deckTitle, live) };
+				return { big: t.nowbar.youreNext, st: onNow ? w.stillMaking : w.prep(deckTitle, live) };
+			case 'upafter':
+				return { big: w.upAfter, st: live ? w.endsIn(live, leftClock) : '' };
 			case 'up':
-				return { big: t.turn.up.label, st: left === null ? live : w.startsIn(live) };
+				return {
+					big: t.turn.up.label,
+					st: left === null ? (onNow ? '' : live) : onNow ? w.startsSoon : w.startsIn(live)
+				};
 			case 'failed':
 				return { big: w.failed, st: w.keptSpot(failTitle) };
 			default:
@@ -195,14 +222,23 @@
 	const label = $derived(shape === 'after' ? t.turn.after.label : t.turn.waiting.label);
 </script>
 
-<button type="button" class="bturn" data-band-song aria-label={t.wide.bandSong(head.big)} onclick={openNowInPlace}>
+{#snippet lines()}
 	<span class="big">{head.big}</span>
 	<span class="st"
 		>{head.st}{#if shape === 'up' && !asking && left !== null}<b>{left}</b>{/if}</span
 	>
-</button>
-{@render children?.()}
-<div class="bact" role="group" aria-label={label}>
+{/snippet}
+
+{#if onNow}
+	<!-- now.md's `.turn`: the page's turn heading in the sign's lit pink, its line under it. -->
+	<h2 class="nturn" data-now-turn={shape}>{@render lines()}</h2>
+{:else}
+	<button type="button" class="bturn" data-band-song aria-label={t.wide.bandSong(head.big)} onclick={openNowInPlace}>
+		{@render lines()}
+	</button>
+	{@render children?.()}
+{/if}
+<div class="bact" class:now={onNow} role="group" aria-label={label} hidden={shape === 'upafter'}>
 	{#if asking}
 		<Button variant="secondary" size="tap" onclick={onkeep}>{w.keepSinging}</Button>
 		<Button variant="danger" size="tap" offline={offline} onclick={endMine}>{w.endIt}</Button>
@@ -215,9 +251,11 @@
 			offline={offline}
 			onclick={() => setReady(!deckTurn?.ready)}>{t.turn.imReady}</Button
 		>
-		<Button variant="secondary" size="tap" loading={pending === 'later'} offline={offline} onclick={notYet}
-			>{w.notYet}</Button
-		>
+		{#if !onNow}
+			<Button variant="secondary" size="tap" loading={pending === 'later'} offline={offline} onclick={notYet}
+				>{w.notYet}</Button
+			>
+		{/if}
 	{:else if shape === 'prep' && deckId}
 		<Button variant="primary" size="tap" onclick={() => deckId && void startSwap(deckId, deckTitle)}
 			>{t.turn.deck.prepSingOther}</Button
@@ -240,6 +278,7 @@
 		<Button variant="secondary" size="tap" onclick={pick}>{t.line.minePick}</Button>
 	{/if}
 </div>
+{#if onNow}{@render children?.()}{/if}
 
 <style>
 	.bturn {
@@ -278,5 +317,40 @@
 		align-items: center;
 		gap: var(--enc-space-sm);
 		flex: none;
+	}
+	/* Now (now.md's `.turn`): the sign font at the phone's heading size, lit as the sign's pink tube; the line wraps. */
+	.nturn {
+		display: grid;
+		gap: var(--enc-space-2xs);
+		margin: 0;
+		font: inherit;
+	}
+	.nturn .big,
+	.nturn .st {
+		white-space: normal;
+	}
+	.nturn .big {
+		font-family: var(--enc-font-family-sign);
+		font-size: var(--enc-font-size-phone-heading);
+		letter-spacing: var(--enc-font-tracking-display);
+		line-height: var(--enc-font-line-height-snug);
+		font-weight: var(--enc-font-weight-regular);
+		color: var(--enc-color-accent-primary-tube);
+		text-shadow: 0 0 var(--enc-glow-blur-text) var(--enc-color-accent-primary);
+	}
+	.nturn .st {
+		font-size: var(--enc-font-size-phone-body);
+	}
+	/* Up after this has no action of its own. */
+	.bact[hidden] {
+		display: none;
+	}
+	/* The first action full width (I'm ready, Start now, Try again); the others side by side under it. */
+	.bact.now {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.bact.now > :global(:first-child) {
+		grid-column: 1 / -1;
 	}
 </style>

@@ -46,6 +46,7 @@
 		tvOf
 	} from './from-party';
 	import { playheadSec } from '$lib/playhead';
+	import { upAfterLeft } from '$lib/client/now/now-turn';
 	import { pill as pillOf } from './pill';
 	import { cheerRefusal } from '$lib/client/cheer/useCheerCooldown.svelte';
 	import { buzzClap } from '$lib/client/turn/buzz.svelte';
@@ -220,9 +221,12 @@
 			(party.now?.singer.singerId === party.me?.singerId || party.me?.capabilities?.playback !== 'locked')
 	);
 
-	// NG-037's inputs. Your song in its intro counts down to its own start (D-37's `introUntil`). Your turn is never
-	// starting while another song still plays: the server starts it once that song ends, so `upAfter` stays unset.
-	// shortcut: no "You're up after this" until the server tells a turn's start before the song before it ends.
+	// NG-037's inputs. Your song in its intro counts down to its own start (D-37's `introUntil`). Your turn starting
+	// once the song playing ends is the server's `me.upAfter` (#6237), in that song's last seconds: its time left.
+	const upAfterSec = $derived(
+		(party.now && upAfterLeft(party.me?.upAfter, party.now, party.now.durationSec - playheadSec(party.now, nowMs))) ??
+			undefined
+	);
 	const mySong = $derived(mySongOf(me.place, party.lineOrder, party.turns, (id) => party.songView(id)?.title));
 	const yours = $derived(
 		!!party.now &&
@@ -270,6 +274,7 @@
 					mySong,
 					justSang,
 					...(startsInSec !== undefined ? { startsInSec } : {}),
+					...(upAfterSec !== undefined ? { upAfter: upAfterSec } : {}),
 					...(canPause ? { onpause: togglePause } : {}),
 					covered: !!page.state.singing,
 					party: partyName,

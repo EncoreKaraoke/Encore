@@ -1,6 +1,8 @@
 <!-- ENC-NGNOW-001 (next-gen now.md, layout B, NG-035): Now, the page the mini-player pushes. ⌄ top-left closes it (no
   grabber, no swipe-down: NG-023), then the song on stage as an unboxed block with its transport, and Key and Guide
-  (ENC-NGNOW-002). Until ENC-NGNOW-003 and -006 restyle them, today's reactions, The line and the Room row follow. -->
+  (ENC-NGNOW-002). Until ENC-NGNOW-003 and -006 restyle them, today's reactions, The line and the Room row follow.
+  ENC-NGNOW-004 (#5906): when you're next, up after this, up, or your song couldn't play, your turn leads (NowTurn). -->
+
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -11,6 +13,48 @@
 	import PartyNowCard from '$lib/client/drawer/PartyNowCard.svelte';
 	import PartyLine from '$lib/client/drawer/PartyLine.svelte';
 	import PartyRoom from '$lib/client/drawer/PartyRoom.svelte';
+	import { party } from '$lib/party/store.svelte';
+	import { resolveTurnScreen } from '$lib/client/turn/turnState';
+	import { isOut, mineIdsOf } from '$lib/client/drawer/line';
+	import { bandShapeOf } from '$lib/client/wide/band-shape';
+	import { playheadSec } from '$lib/playhead';
+	import { nowTurnCard, nowTurnOf, upAfterLeft } from './now-turn';
+	import NowTurn from './NowTurn.svelte';
+
+	// ENC-NGNOW-004 (#5906): your turn's state, as the band and /turn find it, and the server's up-after (#6237).
+	const screen = $derived(
+		resolveTurnScreen({
+			me: party.me?.singerId,
+			now: party.now,
+			turns: party.turns,
+			lineOrder: party.lineOrder,
+			people: party.people,
+			nextUp: party.nextUp,
+			myTurns: party.myTurns,
+			afterSong: false
+		})
+	);
+	// A tick a second while told, so the card turns "You're up after this" in the song's last seconds.
+	let nowMs = $state(party.serverNow());
+	$effect(() => {
+		if (!party.me?.upAfter) return;
+		const id = setInterval(() => (nowMs = party.serverNow()), 1_000);
+		return () => clearInterval(id);
+	});
+	const upAfterSec = $derived(
+		party.now ? upAfterLeft(party.me?.upAfter, party.now, party.now.durationSec - playheadSec(party.now, nowMs)) : null
+	);
+	const shape = $derived(
+		nowTurnOf(
+			bandShapeOf({
+				screen,
+				preparing: screen === 'deck' && party.turns.get(party.nextUp?.turnId ?? '')?.status === 'preparing',
+				justSang: false,
+				out: isOut(mineIdsOf(party.lineOrder, party.turns), party.turns)
+			}),
+			upAfterSec
+		)
+	);
 
 	function close() {
 		if (hasAppEntryBefore()) history.back();
@@ -23,7 +67,9 @@
 		<button type="button" class="close" aria-label={t.state.close} onclick={close}><Back aria-hidden="true" /></button>
 	</div>
 	<h1 class="vh" tabindex="-1">{t.drawer.nowPlayingVh}</h1>
-	<div data-region="song-card"><PartyNowCard page /></div>
+	<div class="lead" data-region="song-card">
+		{#if nowTurnCard(shape)}<NowTurn shape={shape} screen={screen} />{:else}<PartyNowCard page />{/if}
+	</div>
 	<div data-part="line"><PartyLine /></div>
 	<!-- The drawer's shallow `/now`, restored over this page on a reload, brings its own Room row and sheet; one sheet. -->
 	{#if !page.state.drawer}<PartyRoom />{/if}
@@ -36,6 +82,12 @@
 		align-content: start;
 		gap: var(--enc-space-lg);
 		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
+		min-width: 0;
+	}
+	/* Another song's row over your turn's card (now-b-upafter): `md` apart, as the prototype's. */
+	.lead {
+		display: grid;
+		gap: var(--enc-space-md);
 		min-width: 0;
 	}
 	.top {

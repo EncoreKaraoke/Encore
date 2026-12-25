@@ -209,6 +209,8 @@ export const STATES = {
 	'before-fail': 'before-fail',
 	/** G-23 on the phone's next turn: I'm ready said; a duet with Priya joined; an open duet nobody claimed. */
 	'deck-ready': 'deck-ready',
+	/** NG-037 (#5906): my next turn starts after the song on stage, 25 s from its end (`me.upAfter`, #6237). */
+	'up-after': 'up-after',
 	'deck-duet': 'deck-duet',
 	'deck-open': 'deck-open',
 	/** #4514: G-23 with the turn set two up, a key the box has made. */

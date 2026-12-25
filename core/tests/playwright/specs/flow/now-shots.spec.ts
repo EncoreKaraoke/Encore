@@ -26,12 +26,20 @@ for (const [w, h] of [
 		world
 	}) => {
 		const page = await world.openPhone('Sam');
+		// ENC-NGNOW-004 (#5906): You're up leads, its "starts in" count masked as it ticks.
+		const count = { mask: [page.locator('[data-now-turn] .st b')] };
 		await open(page, w, h, 'theo&state=youre-up');
-		await expect(page).toHaveScreenshot(`now-waiting-${w}.png`, { animations: 'disabled', fullPage: true });
+		await expect(page).toHaveScreenshot(`now-waiting-${w}.png`, { animations: 'disabled', fullPage: true, ...count });
 
 		await page.locator(SOUND).getByRole('button', { name: 'More guide levels' }).click();
 		await expect(page.locator(SOUND).getByRole('slider', { name: 'Guide level' })).toBeVisible();
-		await expect(page).toHaveScreenshot(`now-guide-open-${w}.png`, { animations: 'disabled', fullPage: true });
+		// The line's sticky Everyone and Mine: with the guide open, the pressed one's edge differs by some 20 pixels run
+		// to run (about 1 in 3), cause unknown (#6265). The shot is the guide's; the waiting shot has them whole.
+		await expect(page).toHaveScreenshot(`now-guide-open-${w}.png`, {
+			animations: 'disabled',
+			fullPage: true,
+			mask: [...count.mask, page.locator('[data-region="line"] .seg')]
+		});
 
 		await open(page, w, h, 'theo&state=lock-all');
 		await expect(page.locator(SOUND)).toContainText("Alex's controls");

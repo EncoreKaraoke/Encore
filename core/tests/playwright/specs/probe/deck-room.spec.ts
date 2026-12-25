@@ -4,13 +4,18 @@ import { test, expect, type World } from '../../world/fixtures';
 import { queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { toastSaying } from '../../world/toast';
+import { DEMO_LIBRARY } from '../../world/seed';
 import { en } from '$lib/copy/en';
 
 const DECK = '[data-turn-screen="deck"]';
+const SECS = 240;
+// The library's songs as long as the worker makes them: an 8 s song's last 30 s would make Sam up after Zed's from the
+// start (NG-037's You're up after this, #6237), with no Get ready.
+test.use({ demoLibrary: [DEMO_LIBRARY.map((t) => ({ ...t, seconds: SECS })), { scope: 'test' }] });
 
 async function room(world: World, guideMix = true) {
 	// Long songs, so Zed is still singing at the end of each test; made with a guide mix unless a test says not.
-	const worker = await startFakeWorker(world, { seconds: 240, guideMix });
+	const worker = await startFakeWorker(world, { seconds: SECS, guideMix });
 	const sam = await world.openPhone('Sam');
 	for (const q of ['caroline', 'prayer', 'bohemian']) await readySong(world, sam, q);
 	await queueReady(await world.openPhone('Zed'), 'caroline');

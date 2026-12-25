@@ -2,6 +2,17 @@
   one react op per tap; the singer's ripple; none of it when the room turned reactions off. The playback row (H-05):
   Pause/Resume, Restart and Skip as room capabilities with their toasts and Undo, End song on your own song behind
   its confirm, the "Only the singer" rule, a locked control opening C-24's sheet, and the compact card at The line. -->
+<script lang="ts" module>
+	import { NO_TARGET, observeShown, transportTarget, type TransportTarget } from '$lib/transport-target';
+
+	/* Feature 04, one skip per tap: for a second after the song on stage changes, Skip still names the one before, so
+	   the server refuses a second tap of a double tap rather than skipping the next singer (`$lib/transport-target`).
+	   One for every card, so a card mounted on the change keeps the window: on Now, the song after a skip can make your
+	   turn lead, and Now's row for the song (`slim`) takes over from the card the tap was on (#5906). Plain, not
+	   $state: only the tap reads it. */
+	let target: TransportTarget = NO_TARGET;
+</script>
+
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -22,7 +33,6 @@
 	import type { Reaction } from '$lib/client/cheer/ReactionsAccordion.svelte';
 	import { lockViewOf } from '$lib/client/host/lock';
 	import { openLocked } from '$lib/client/host/locked.svelte';
-	import { NO_TARGET, observeShown, transportTarget, type TransportTarget } from '$lib/transport-target';
 	import { staleNotice } from '$lib/phrasing/stale-phrasing';
 	import { capOf, cardCompact, skipActionOf } from './controls';
 	import NowCard from './NowCard.svelte';
@@ -41,8 +51,13 @@
 
 	/** ENC-NGNOW-001: on Now, the card is the page's unboxed block with Key and Guide (ENC-NGNOW-002). `ask`: Now in
 	 *  place on the canvas (ENC-NGW-003), where Restart asks under the transport first and `status` is your line under
-	 *  the byline. */
-	let { page: onNow = false, ask = false, status }: { page?: boolean; ask?: boolean; status?: string } = $props();
+	 *  the byline. `slim`: on Now, the song's one row over your turn's card (ENC-NGNOW-004). */
+	let {
+		page: onNow = false,
+		ask = false,
+		slim = false,
+		status
+	}: { page?: boolean; ask?: boolean; slim?: boolean; status?: string } = $props();
 
 	// One clock tick a second while visible, for the progress and the room's reaction window, on core's clock (#3586).
 	let nowMs = $state(party.serverNow());
@@ -60,9 +75,9 @@
 	// The song on stage is this phone's singer's or their duet partner's, even when it failed (G-25: your turn waits
 	// under Discover's plate): the card keeps your own song's cheers line (End song is `sings`), as the prototype's does, though
 	// your status reads not singing then (G-18).
-	const mine = $derived(
-		!!meId && !!party.now && (party.now.singer.singerId === meId || party.now.partner?.singerId === meId)
-	);
+	const onStage = (id: string | undefined) =>
+		!!id && !!party.now && (party.now.singer.singerId === id || party.now.partner?.singerId === id);
+	const mine = $derived(onStage(meId));
 	// End song and the transport are the singer's; a joined partner skips and pauses as the room does (DL-OWN-11, #5337).
 	const sings = $derived(!!meId && party.now?.singer.singerId === meId);
 	const part: TurnPart = $derived(sings ? 'singer' : mine ? 'partner' : null);
@@ -191,10 +206,6 @@
 	const endSheet = lazySheet('end-song', () => import('$lib/components/enc/sheet/Confirm.svelte'));
 
 	let endOpen = $state(false);
-	/* Feature 04, one skip per tap: for a second after the song on stage changes, Skip still names the one before, so
-	   the server refuses a second tap of a double tap rather than skipping the next singer (`$lib/transport-target`).
-	   Plain, not $state: only the tap reads it. */
-	let target: TransportTarget = NO_TARGET;
 	$effect(() => {
 		target = observeShown(target, party.now?.turnId ?? null, performance.now());
 	});
@@ -223,10 +234,11 @@
 					tv: t.notice.skip({ by: myName }),
 					// A skip that named the last song, in the old dock's words (`staleNotice`): "Tap again to skip this
 					// one", and nothing when it lands on your own new turn (IN-02; "You're up" says the rest). A rule that
-					// changed under the tap is the rule's own toast, Turns and all (#5311).
+					// changed under the tap is the rule's own toast, Turns and all (#5311). Read off the store as the reply
+					// lands: the card tapped may be gone by then, as Now's row for a song is once your turn leads (#5906).
 					refusalCopy: (code) =>
 						code === 'stale'
-							? staleNotice('skip', { ownTurn: mine, idle: !party.now })
+							? staleNotice('skip', { ownTurn: onStage(party.me?.singerId), idle: !party.now })
 							: code === 'not_yours'
 								? (skipRule(), null)
 								: undefined
@@ -324,6 +336,7 @@
 		onexpand={expand}
 		strip={strip}
 		page={onNow}
+		slim={slim}
 		sound={onNow ? sound : undefined}
 		recentCheers={party.me?.recentCheers}
 		oncheer={onNow ? sendCheer : undefined}
