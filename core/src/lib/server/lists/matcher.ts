@@ -6,7 +6,7 @@ import { ulid, type Media } from '../../contract';
 import type { EncoreApp } from '../app';
 import { resultToMedia, type SearchResult } from '../media/resolver';
 import { originKey } from '../media/online-search';
-import { SAME_SONG_SECONDS, artistOf, songKey, titleOf } from '../media/same-song';
+import { SAME_SONG_SECONDS, artistOf, foldLatin, songKey, titleOf } from '../media/same-song';
 import { sameBilling, takesOf, titleKeys } from './aliases';
 import type { TrackMatches } from './track-matches-repository';
 import type { ExternalTrack } from './types';
@@ -36,8 +36,8 @@ export const trackKey = (t: ExternalTrack): string =>
  *  matches through the billing; the title and length must match too. */
 function sameArtist(a: string, b: string): boolean {
 	const [x, y] = [songKey(a), songKey(b)];
-	// Accents folded as songKey folds them, punctuation kept, so "AC/DC" still never starts with "AC ".
-	const [p, q] = [a, b].map((s) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().trim());
+	// Latin accents folded as songKey folds them, punctuation kept, so "AC/DC" still never starts with "AC ".
+	const [p, q] = [a, b].map((s) => foldLatin(s).toLowerCase().trim());
 	return !!x && !!y && (x === y || p!.startsWith(`${q} `) || q!.startsWith(`${p} `) || sameBilling(a, b));
 }
 

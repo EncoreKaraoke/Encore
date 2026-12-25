@@ -4,6 +4,7 @@ import { test, expect } from 'bun:test';
 import { billedArtists, romanizeHangul, takesOf, titleKeys } from '$lib/server/lists/aliases';
 import { hitMatches } from '$lib/server/lists/matcher';
 import type { SearchResult } from '$lib/server/media/resolver';
+import { songKey } from '$lib/server/media/same-song';
 
 const hit = (artist: string, title: string, durationSec: number): SearchResult => ({
 	source: 'youtube',
@@ -39,7 +40,7 @@ test('a title keeps its spellings: release tail dropped, both sides of a bilingu
 
 test('a credit bills its artists first-billed first, each with its bracket alias', () => {
 	expect(billedArtists('V with Park Hyo Shin')).toEqual([['v'], ['parkhyoshin']]);
-	expect(billedArtists('정국 (Jung Kook)')[0]).toEqual(['정국'.normalize('NFKD'), 'jeongguk', 'jungkook']);
+	expect(billedArtists('정국 (Jung Kook)')[0]).toEqual(['정국', 'jeongguk', 'jungkook']);
 	expect(billedArtists('RM & 조유진').map((n) => n.at(-1))).toEqual(['rm', 'joyujin']);
 	// "and" and "x" are inside band names.
 	expect(billedArtists('Florence and the Machine')).toHaveLength(1);
@@ -87,6 +88,17 @@ test('a take named on both sides is one take; a bracket that names no take is th
 test('the artist prefix folds accents and still stops at a real space', () => {
 	expect(hitMatches(hit('Beyonce Knowles', 'Halo', 261), track('Beyoncé', 'Halo', 261))).toBe(true);
 	expect(hitMatches(hit('AC', 'Thunderstruck', 292), track('AC/DC', 'Thunderstruck', 292))).toBe(false);
+	// Only Latin accents fold: a voiced kana is another letter, in the prefix and in songKey.
+	expect(hitMatches(hit('カクト Band', 'Ai', 200), track('ガクト', 'Ai', 200))).toBe(false);
+	expect(hitMatches(hit('カクト', 'Ai', 200), track('ガクト', 'Ai', 200))).toBe(false);
+	expect(songKey('ガクト')).not.toBe(songKey('カクト'));
+	expect(songKey('Beyoncé')).toBe('beyonce');
+});
+
+test('full-width and lenticular brackets name takes too', () => {
+	expect(takesOf('七里香（Live）')).toBe('live');
+	expect(takesOf('七里香【Live】')).toBe('live');
+	expect(hitMatches(hit('周杰倫', '七里香（Live）', 300), track('周杰倫', '七里香', 299))).toBe(false);
 });
 
 test('still refused: another artist, another take, another length, another script with no shared spelling', () => {
