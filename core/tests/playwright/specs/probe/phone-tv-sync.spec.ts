@@ -96,6 +96,8 @@ test('the singer’s phone keeps within 0.5 s of the TV’s audio through play, 
 		await readySong(world, theo, 'anthem');
 		await queueReady(theo, 'anthem');
 		await expect(tv.locator(STAGE)).toBeVisible({ timeout: 60_000 });
+		// The phone shows the You're up banner, not a move to `/turn` (ENC-NGSH-003); the banner may be gone by now.
+		await theo.goto('/turn');
 		await expect(theo.locator(SINGING)).toBeVisible({ timeout: 30_000 });
 		const tvAt = async () => (await playedMedia(tv))[0] ?? null;
 		await expect.poll(async () => (await tvAt())?.currentTime ?? 0, { timeout: 30_000 }).toBeGreaterThan(1);

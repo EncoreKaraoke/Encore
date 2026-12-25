@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/flow-room';
 import type { World } from '../../world/fixtures';
 import { en } from '$lib/copy/en';
+import { openTurnFromBanner } from '../../world/actors';
 
 test.use({ madeSongs: 4, madeArtists: ['ABBA', 'ABBA', 'ABBA', 'Queen'], madeUnready: [1] });
 
@@ -36,8 +37,9 @@ test('AT-SR-11: Go to the artist pushes their songs, ready ones first, and adds 
 	await sam.getByRole('button', { name: en.nav.back }).click();
 	await expect(sam).toHaveURL(/\/search\/song\/01MADE00000000$/);
 	await sam.goForward();
-	// Sam is alone in the line, so the random ready one is his turn at once.
+	// Sam is alone in the line, so the random ready one is Sam's turn at once: the You're up banner opens it.
 	await p.getByRole('button', { name: en.song.artistList.random }).click();
+	await openTurnFromBanner(sam, { timeout: 10_000 });
 	await expect(sam.getByRole('heading', { name: en.turn.up.title('Sam') })).toBeVisible({ timeout: 10_000 });
 	await expect(sam.getByText(/^ABBA - Song [02]$/)).toBeVisible();
 });

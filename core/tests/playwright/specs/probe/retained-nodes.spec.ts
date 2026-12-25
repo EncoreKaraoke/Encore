@@ -1,12 +1,12 @@
 // #5290, #5291: a phone that sings turn after turn holds no more of the pages it left. After a forced GC, its
 // retained Nodes after 10 own turns of 8 s songs stay within a budget of where they stood after its first one.
 // Each turn, Bo sings first, so Ana's Add on Search shows a toast and mounts sonner's Toaster in the (client) layout;
-// her song then takes her to /turn, in the (moment) layout, and her next Add takes her back. Before #5290's fix each
+// her song's You're up banner then takes her to /turn, in the (moment) layout, and her next Add takes her back. Before #5290's fix each
 // trip kept the layout it left, through the Toaster's color-scheme listener and the Now bar's pull handler.
 // No soak runs in CI (#5291); this is its few-minute stand-in.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
-import { queueReady, readySong } from '../../world/actors';
+import { openTurnFromBanner, queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 
 const TURNS = 10;
@@ -29,10 +29,10 @@ const after = (phone: Page) => expect(phone.locator('[data-turn-screen="after"]'
 /** One round: Bo's song, then Ana's, with her Add made while Bo sings. Ends on Ana's after-song screen. */
 async function round(bo: Page, ana: Page, k: number): Promise<void> {
 	await queueReady(bo, 'bohemian');
-	await bo.waitForURL((u) => u.pathname === '/turn', { timeout: 30_000 });
+	await openTurnFromBanner(bo, { timeout: 30_000 });
 	await queueReady(ana, k % 2 ? 'caroline' : 'livin');
 	await after(bo);
-	await ana.waitForURL((u) => u.pathname === '/turn', { timeout: 30_000 });
+	await openTurnFromBanner(ana, { timeout: 30_000 });
 	await after(ana);
 }
 

@@ -2244,8 +2244,8 @@ over it, on the load's own entry (AR-32).
   and "More crates" leaves it out, dropping the row when nothing is left (the default on a pending design answer).
 - **Add** is one `line.add` through the ops queue with a client-minted `turnId`: the tick at once, then a toast that
   names your place ("Added Valerie. You're 3rd, about 10 min."), the prep sentence, or "Added … to your songs", with
-  Undo removing that turn. An Add that starts your song (an empty room) has no toast: the phone goes to You're up,
-  which says so. Tapping a song that's already yours says "Already in your songs" and sends nothing.
+  Undo removing that turn. An Add that starts your song (an empty room) has no toast: the You're up banner
+  says so. Tapping a song that's already yours says "Already in your songs" and sends nothing.
   Offline, the Add waits on the phone and goes once on reconnect.
 - **Surprise me** sits in the heading row when the page's load says enough songs qualify (`/api/room/surprise`,
   D-36's `song: null` hides it), so it never flashes, and opens G-11's sheet.
@@ -3401,12 +3401,17 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
   keeps Clap. Each screen's bottom padding and sticky actions sit above the bar's `--dock-h`.
 
 - **Getting there:** `turn.you-up` reaches only the turn's singer and joined partner (D-37). `connectParty`'s
-  `onYouUp` buzzes and replaces the current entry with `/turn`, from any page, an open sheet or the drawer included
-  (AR-30). AR-31's guard keeps `/turn` only for a phone with a turn queued or on stage. That redirect is the only
-  one, once per start: mid-song the singer may go to Search and stay there (#2966). A phone that redials during its
-  intro is told again as a `turn.you-up` event (#4628); the tab acts on each turn's first telling only, kept in
-  `sessionStorage` (`you-up-told.ts`), so a reload or a typed address in the same intro stays where it is, and a tab
-  that slept through the start still opens `/turn` (#4761).
+  `onYouUp` buzzes once and, on a phone, shows the You're up banner (ENC-NGSH-003, `UpBanner.svelte` in the (client)
+  layout, its timer in `up-banner.ts`) over whatever tab you're on, with no move: a `role="status"` bar under the
+  status bar, "You're up" in the sign face and the song with its intro count, above the sheets and the dock. It goes
+  after 5 s (`UP_BANNER_MS`), or at once on a tap, which opens `/turn`'s You're up (its name says so: "Open your
+  turn"), or when `/turn` opens any other way. That tap, and the mini-player's
+  row in your intro or failed state, open `/turn` until Now has the turn states (#5906). On the wide canvas the band
+  is the turn, so there's no banner (ENC-NGW-004). AR-31's guard keeps `/turn` only for a phone with a turn queued or
+  on stage. The banner shows once per start: a phone that redials during its intro is told again as a `turn.you-up`
+  event (#4628); the tab acts on each turn's first telling only, kept in `sessionStorage` (`you-up-told.ts`), so a
+  reload in the same intro shows nothing (#4761). The server tells a turn only once it is on stage, so the banner
+  can't show while another song plays, and there's no "You're up after this" yet (#6237).
 - **You're up** (`YoureUp.svelte`): the bloom, your chip (and a joined partner's), "You're up, Sam!", the song (no artist line
   for a song with none and no partner; "with Priya" alone when only the partner is known), and what's set
   ("Key +2 (D) · guide full"), only when the key isn't 0 or the stage's guide (`now.guideLevel`) isn't the room's
@@ -3434,7 +3439,7 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
   with reduced motion. At 64em and up Start never rises.
 - **Singing** (`Singing.svelte`, the pure parts in `singing.ts`; #5495, DL-BLD-202): a full-screen sheet over the
   app. The head is its drag handle (`SheetDrag`, as C9's): a grab, your chip, "Paused by …" while paused, ⋯ and ✕.
-  Your turn's start opens it once on `/turn` (`youUp`), where ✕, the grab or a swipe down replace the entry with
+  On `/turn` (the banner's tap) your turn's start opens it once, where ✕, the grab or a swipe down replace the entry with
   home, the sheet falling in a view transition over the navigation (`shell/sheet-move.ts`). The bar opens it again
   as an overlay of the (client) page it is on (#5515: `SingingOverlay` in the layout, on the shallow `singing`
   entry; the page and the bar's pill under it are inert): the real page is under it the whole time, a swipe shows

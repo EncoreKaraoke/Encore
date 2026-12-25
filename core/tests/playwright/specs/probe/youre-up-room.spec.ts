@@ -3,7 +3,7 @@
 // a TV that says it shows the intro (D-37, as tv-intro-live.spec.ts).
 import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
-import { queueReady, readySong, transportTap } from '../../world/actors';
+import { openTurnFromBanner, queueReady, readySong, transportTap, UP_BANNER } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { TV_VIEWPORT } from '../../world/tv';
 import { soundOn } from '../../world/tv-room';
@@ -31,7 +31,7 @@ async function follow(page: Page, href: string): Promise<void> {
 }
 
 test.describe('previewed', () => {
-	test('G-24-AT-04: you-up on Discover replaces it with /turn; after the song, Find a song is Discover and Back is /search, never /turn', async ({
+	test('G-24-AT-04, AT-SH-05: you-up on Discover shows the banner there with no move; its tap opens /turn; after the song, Find a song is Discover and Back is never /turn', async ({
 		world,
 		browser
 	}) => {
@@ -53,10 +53,13 @@ test.describe('previewed', () => {
 			await follow(sam, '/');
 			const length = await sam.evaluate(() => history.length);
 			await transportTap(zed, 'skip');
-			await sam.waitForURL((u) => u.pathname === '/turn', { timeout: 20_000 });
+			// ENC-NGSH-003: the banner over Discover, which stays, with no entry of its own.
+			await expect(sam.locator(UP_BANNER)).toBeVisible({ timeout: 20_000 });
+			expect(new URL(sam.url()).pathname).toBe('/');
+			expect(await sam.evaluate(() => history.length), 'you-up kept Discover').toBe(length);
+			await openTurnFromBanner(sam);
 			const up = sam.locator(UP);
 			await expect(up).toBeVisible();
-			expect(await sam.evaluate(() => history.length), 'you-up replaced Discover').toBe(length);
 			await up.getByRole('button', { name: en.turn.up.start, exact: true }).click();
 			const singing = sam.locator(SINGING);
 			await expect(singing).toBeVisible({ timeout: 15_000 });
@@ -67,8 +70,10 @@ test.describe('previewed', () => {
 			// The spec's "Find another song" is Find a song in the copy.
 			await after.getByRole('button', { name: en.line.findSong }).click();
 			await sam.waitForURL((u) => u.pathname === '/');
+			// Back is the Discover the banner showed over (the tap pushed `/turn`, Find a song took its place), never /turn.
 			await sam.goBack();
-			await sam.waitForURL((u) => u.pathname === '/search');
+			await sam.waitForLoadState();
+			expect(new URL(sam.url()).pathname).toBe('/');
 		} finally {
 			await tv.close();
 			await worker.stop();
@@ -100,6 +105,9 @@ test.describe('previewed', () => {
 			await two.goto('/turn');
 			await one.goto('/search');
 			await queueReady(one, 'caroline');
+			// Each phone is told by the banner where it is (ENC-NGSH-003: one on /search, two sent home by /turn with no turn
+			// yet); its tap opens You're up.
+			await Promise.all([one, two].map((p) => openTurnFromBanner(p, { timeout: 20_000 })));
 			for (const p of [one, two]) await expect(p.locator(UP)).toBeVisible({ timeout: 20_000 });
 			gate.hold();
 			await one.locator(UP).getByRole('button', { name: en.turn.up.start, exact: true }).click();
