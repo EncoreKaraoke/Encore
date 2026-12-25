@@ -2573,6 +2573,11 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
   Everyone's row says Host or Away).
 - **In the line:** their songs, as singer or partner, in the line's order: art, title, then artist and place ("Toto ·
   1st", the place being where the turn stands in `lineOrder`). Nothing in line, no group. Read only.
+- **"Sam can"** (the host only, on anyone else's page; #6222): a group of two switches, **Skip** and **Key and
+  guide** (C-23's labels), that let this person through those locks (`putGrants`, the whole set each time). They
+  are optimistic, as C-23's: a refusal rolls the switch back and the row says Couldn't save. A grant does nothing
+  while its control is open. The host's state carries everyone's grants (`HostState.grants`); the server says which
+  ([Per-person grants](SERVER.md#per-person-grants)).
 - **Actions** (anyone else), flat rows, no sheet or alert (NG-069):
   - The host's **Make host** sends the D-02 invite and stays on the page. While that person's invite is out, the row
     is the in-row pending "Asked Sam to host" with **Undo**, which takes the invite back (`cancelInvite`). The server
@@ -2585,8 +2590,6 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
     for C-10 with `history.back()` when C-10 is the page before, else by replacing this entry, so Back never finds
     the removed person. A `not_found` / `stale` (already gone) toasts "That person has left the room." and goes to
     C-10 with nothing put back (#5121); `locked` opens C-24, anything else says Couldn't save.
-  - shortcut: the spec's "Sam can" switches (Skip, Key and guide) need per-person grants on the server; they land
-    with #6222.
 - **You:** your own page has no Actions; one flat group holds C-01 §4's Host row, as on the hub (`hostRowOf`): Take
   host, Host controls, or "{Name} is the host" (kept, RoT §3.1.6). Host controls opens `/room/host`; the other two open
   C-22 over the page.

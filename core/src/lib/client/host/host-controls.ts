@@ -3,7 +3,9 @@
 // offline. See docs/FRONTEND.md#c-23-host-controls.
 import { api, type ApiResult } from '$lib/party/api';
 import {
+	GRANTABLE_CONTROLS,
 	ROOM_CONTROLS,
+	type GrantableControl,
 	type HostInvite,
 	type HostRestore,
 	type HostState,
@@ -44,6 +46,24 @@ export async function putLocks(locks: RoomControl[], all: boolean, put: Send = a
 	const res = await put<{ host: HostState }>('/api/room/host/locks', { locks, all });
 	if (!res.ok) throw res;
 	return res.data.host;
+}
+
+/** #6222 C-11 "Sam can": the person's grants with `c` turned on or off, in GRANTABLE_CONTROLS order. */
+export function withGrant(held: readonly GrantableControl[], c: GrantableControl, on: boolean): GrantableControl[] {
+	return GRANTABLE_CONTROLS.filter((x) => (x === c ? on : held.includes(x)));
+}
+
+/** The whole set for one person, idempotent like {@link putLocks}. Throws on a refusal: the switch rolls back. */
+export async function putGrants(
+	singerId: string,
+	controls: GrantableControl[],
+	put: Send = api.put
+): Promise<GrantableControl[]> {
+	const res = await put<{ controls: GrantableControl[] }>(`/api/room/people/${encodeURIComponent(singerId)}/grants`, {
+		controls
+	});
+	if (!res.ok) throw res;
+	return res.data.controls;
 }
 
 /** Hand over to one person here; the server replaces an older invite (D-02). `gone`: they left meanwhile

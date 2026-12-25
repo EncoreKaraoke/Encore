@@ -17,7 +17,9 @@
 	import { openSheet } from '$lib/client/shell/history.svelte';
 	import { pressOnLoad } from '$lib/client/shell/press-on-load.svelte';
 	import { openLocked } from '$lib/client/host/locked.svelte';
-	import { cancelInvite, handOver } from '$lib/client/host/host-controls';
+	import { untrack } from 'svelte';
+	import { GRANTABLE_CONTROLS, type GrantableControl } from '$lib/party/phone-view';
+	import { cancelInvite, handOver, putGrants, withGrant } from '$lib/client/host/host-controls';
 	import RoomShell from '$lib/client/room/RoomShell.svelte';
 	import { hostStateOf } from '$lib/client/drawer/controls';
 	import { hostRowOf, locksOf } from '$lib/client/room/hub';
@@ -136,6 +138,36 @@
 	async function undoInvite(): Promise<void> {
 		if (invite && !(await cancelInvite(invite.id))) toast.fail(t.state.couldntSave);
 	}
+
+	// #6222 "Sam can": the host lets this person through a lock on Skip, or Key and guide. Optimistic, as C-23's
+	// switches: each tap sends the whole set built on the last one sent; a refusal throws, so the row rolls back and
+	// says Couldn't save.
+	const granted = $derived(host?.grants?.[id] ?? []);
+	let sentGrants = $state<GrantableControl[] | null>(null);
+	let grantSeq = 0;
+	let grantsInFlight = 0;
+	$effect(() => {
+		void granted;
+		untrack(() => {
+			if (grantsInFlight === 0) sentGrants = null;
+		});
+	});
+	async function setGrant(c: GrantableControl, on: boolean): Promise<void> {
+		const mine = ++grantSeq;
+		const next = withGrant(sentGrants ?? granted, c, on);
+		sentGrants = next;
+		grantsInFlight++;
+		try {
+			const saved = await putGrants(id, next);
+			if (mine === grantSeq) sentGrants = saved;
+		} catch (e) {
+			if (mine === grantSeq) sentGrants = null;
+			throw e;
+		} finally {
+			grantsInFlight--;
+		}
+	}
+	const holds = (c: GrantableControl) => (sentGrants ?? granted).includes(c);
 </script>
 
 <RoomShell title={person?.name ?? ''} back={PEOPLE} control="people" screen="C-11">
@@ -169,6 +201,18 @@
 					/>
 				</SettingsGroup>
 			{:else}
+				{#if iAmHost}
+					<div data-region="person-grants">
+						<SettingsGroup title={k.can(person.firstName)}>
+							{#each GRANTABLE_CONTROLS as c (c)}
+								<SettingsRow
+									label={t.host.control[c].label}
+									control={{ kind: 'toggle', checked: holds(c), onchange: (v) => setGrant(c, v) }}
+								/>
+							{/each}
+						</SettingsGroup>
+					</div>
+				{/if}
 				<div data-region="person-actions">
 					<SettingsGroup flat>
 						{#if iAmHost && invite}

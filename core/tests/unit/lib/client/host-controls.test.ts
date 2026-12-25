@@ -8,9 +8,11 @@ import {
 	cancelInvite,
 	handOver,
 	lineLock,
+	putGrants,
 	putLocks,
 	restoreHost,
 	stopHost,
+	withGrant,
 	withLock
 } from '$lib/client/host/host-controls';
 import { buildFixture } from '$lib/server/dev/fixtures';
@@ -68,6 +70,17 @@ test('C-23 §7: PUT …/locks sends { locks, all } and answers the host; a refus
 	expect(ok.seen).toEqual([['/api/room/host/locks', { locks: ['line'], all: true }]]);
 	const refused = fake({ ok: false, code: 'forbidden', retryable: false });
 	expect(putLocks(['line'], false, refused.send)).rejects.toMatchObject({ code: 'forbidden' });
+});
+
+test('#6222 C-11 Sam can: a switch sends the person whole set; a refusal throws so the row rolls back', async () => {
+	expect(withGrant([], 'sound', true)).toEqual(['sound']);
+	expect(withGrant(['sound'], 'skip', true)).toEqual(['skip', 'sound']);
+	expect(withGrant(['skip', 'sound'], 'skip', false)).toEqual(['sound']);
+	const ok = fake({ ok: true, data: { controls: ['skip'] } });
+	expect(await putGrants('sam 1', ['skip'], ok.send)).toEqual(['skip']);
+	expect(ok.seen).toEqual([['/api/room/people/sam%201/grants', { controls: ['skip'] }]]);
+	const refused = fake({ ok: false, code: 'forbidden', retryable: false });
+	expect(putGrants('sam', [], refused.send)).rejects.toMatchObject({ code: 'forbidden' });
 });
 
 test('C-23 §7: hand over posts { to }; cancel deletes that invite; a failure is null or false, one gone "gone"', async () => {

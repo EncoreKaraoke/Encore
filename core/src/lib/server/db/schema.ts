@@ -71,6 +71,18 @@ export const roomLocks = sqliteTable(
 	(t) => ({ pk: primaryKey({ columns: [t.roomId, t.control] }) })
 );
 
+// #6222: one row per control the host lets one person use through a lock (`skip`, `sound`). They end with the host
+// (a stop, a hand-over, a take-over) and with the person (Leave, a removal, their delete).
+export const roomGrants = sqliteTable(
+	'room_grants',
+	{
+		roomId: roomRef('room_id').notNull(),
+		singerId: participantRef('singer_id', 'cascade').notNull(),
+		control: text('control').notNull()
+	},
+	(t) => ({ pk: primaryKey({ columns: [t.roomId, t.singerId, t.control] }) })
+);
+
 // D-13/D-14: who hid a check for the room tonight ("Skip for tonight"), and who asked the admin about it. `*_by` is the
 // participant, null for nobody (their delete blanks it); `*_at` alone says the stamp is there. A row goes when its check
 // reports ready, so a problem that clears and comes back shows again.
