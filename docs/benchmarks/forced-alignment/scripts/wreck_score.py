@@ -48,9 +48,13 @@ def reclock_of(truth: Mapping[str, Any]) -> dict[int, float]:
     lines = range(len(truth.get("lines") or []))
     if "spans" not in clock:
         return {i: float(clock.get("shift_sec", 0.0)) for i in lines}
-    return {
-        i: float(s["shift_sec"]) for s in clock["spans"] for i in lines if s["lines"][0] <= i <= s["lines"][1]
-    }
+    shift: dict[int, float] = {}
+    for span in clock["spans"]:
+        for i in (i for i in lines if span["lines"][0] <= i <= span["lines"][1]):
+            if i in shift:
+                raise ValueError(f"line {i} is in two re-clocked spans")
+            shift[i] = float(span["shift_sec"])
+    return shift
 
 
 def _wrong(errs: Sequence[float], lines: int) -> bool:
@@ -67,8 +71,9 @@ def classify(
 ) -> dict[str, Any]:
     """One song's class and counts. `shift[i]` is subtracted from line i's error (the truth moved by it).
     A truth sheet for another cut (`another_cut`) is `no-truth` unless its audio-grounded lines show it
-    wrong."""
-    shift = shift or {}
+    wrong: any one past `GROSS_SEC`, or the share rule on at least `MIN_AUDIO_LINES` of them."""
+    cut = (truth or {}).get("another_cut")
+    shift = {} if cut is not None else (shift or {})  # the cut branch rebuilds the published time from raw
     errs = {
         int(e[0]): (e[1] - shift.get(int(e[0]), 0.0) if e[1] is not None else None)
         for e in row["line_errors"]
@@ -77,7 +82,6 @@ def classify(
     placed = [abs(e) for i in sung if (e := errs.get(i)) is not None]
     missing = len(sung) - len(placed)
     shows = row["outcome"] in ("published", "line-sync")
-    cut = (truth or {}).get("another_cut")
     if cut is not None:  # scored only against the audio, on the lines it grounds
         starts = [ln["start"] for ln in (truth or {}).get("lines") or []]
         audio = {int(i): t for i, t in cut.get("audio_lines", {}).items() if int(i) not in unsung}
@@ -87,7 +91,8 @@ def classify(
     if not shows:
         cls = "no-timing"
     elif cut is not None:
-        cls = "wrong" if len(sung) >= MIN_AUDIO_LINES and _wrong(placed, len(sung)) else "no-truth"
+        gross = max(placed, default=0.0) > GROSS_SEC  # one grounded line is decisive, however few there are
+        cls = "wrong" if gross or (len(sung) >= MIN_AUDIO_LINES and _wrong(placed, len(sung))) else "no-truth"
     elif _wrong(placed, len(sung)):
         cls = "wrong"
     elif missing:
