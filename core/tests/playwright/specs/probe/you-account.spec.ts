@@ -55,7 +55,9 @@ test.describe('previewed', () => {
 			const opts = width >= 1024 ? { encoreAllowed: ['Encore'] } : {};
 			expect(await quality(page, opts), String(width)).toEqual([]);
 		}
-		// AT-05 default: the state plate, the password row disabled, no footnote (R5-42), no Sign out.
+		// AT-05 default: the state plate, the password row disabled, no footnote (R5-42), no Sign out. At 390, as the
+		// canvas says "this device" (AT-W-29, probe/device-words.spec.ts).
+		await page.setViewportSize({ width: 390, height: 844 });
 		await expect(plate(page)).toHaveText(tonight);
 		const pw = pwRow(page);
 		await expect(pw).toHaveAttribute('aria-disabled', 'true');
@@ -64,7 +66,6 @@ test.describe('previewed', () => {
 		// aria-disabled control, which is the tap P3 answers.
 		await expect(pw).toHaveAccessibleDescription(new RegExp(a.keepFirst));
 		await expect(pw).not.toContainText(a.keepFirst);
-		await page.setViewportSize({ width: 390, height: 844 });
 		await pw.click({ force: true });
 		await expect(page.locator('[data-sonner-toaster]').getByText(a.keepFirst)).toBeVisible();
 		await expect(page.locator('[data-sonner-toast]').filter({ hasText: a.keepFirst })).toHaveCSS('opacity', '1');

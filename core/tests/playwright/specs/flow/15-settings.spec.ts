@@ -18,6 +18,7 @@ import { TEST_HOST_KEY } from '../../world/core';
 import { goOffline, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { en } from '$lib/copy/en';
+import { deviceWords } from '$lib/components/enc/device-words';
 import { t as adminEn } from '$lib/copy/en-admin';
 
 const SIZES = [
@@ -69,7 +70,10 @@ const NIGHTS: MeNights = {
 };
 const json = (data: unknown) => ({ contentType: 'application/json', body: JSON.stringify({ ok: true, data }) });
 
-const door = (page: Page, name: string) => page.locator(YOU).getByRole('link', { name: new RegExp(`^${name}`) });
+/** AT-W-29: a string about this device, as the page's shell says it ("this device" on the canvas, from 600 px). */
+const said = (page: Page, s: string) => (page.viewportSize()!.width >= 600 ? deviceWords(s) : s);
+const door = (page: Page, name: string) =>
+	page.locator(YOU).getByRole('link', { name: new RegExp(`^${said(page, name)}`) });
 const SKIP = 'Who can skip a song';
 
 for (const size of SIZES)
@@ -83,8 +87,8 @@ for (const size of SIZES)
 		async function confirmThenCancel(page: Page, c: { title: string; yes: string }) {
 			if (size.width > 600) {
 				const pair = page.locator('[data-region="confirm-pair"]');
-				await expect(pair).toContainText(c.title);
-				await expect(pair.locator('[data-confirm]')).toHaveText(c.yes);
+				await expect(pair).toContainText(said(page, c.title));
+				await expect(pair.locator('[data-confirm]')).toHaveText(said(page, c.yes));
 				await pair.locator('[data-cancel]').click();
 				await expect(pair).toHaveCount(0);
 				return;
@@ -139,7 +143,7 @@ for (const size of SIZES)
 					await page.goto('/you');
 					await page
 						.locator(YOU)
-						.getByRole('button', { name: new RegExp(`^${row}`) })
+						.getByRole('button', { name: new RegExp(`^${said(page, row)}`) })
 						.click({ timeout: 10_000 });
 					await confirmThenCancel(page, c);
 				}
@@ -178,7 +182,7 @@ for (const size of SIZES)
 				await expectScreen(page, 'G-31');
 				await page
 					.locator('[data-screen="G-31"]')
-					.getByRole('link', { name: new RegExp(`^${en.you.account.loginElsewhere}`) })
+					.getByRole('link', { name: new RegExp(`^${said(page, en.you.account.loginElsewhere)}`) })
 					.click();
 				await expect(page).toHaveURL(/\/you\/account\/password$/);
 				await expectScreen(page, 'G-32');
@@ -316,11 +320,11 @@ for (const size of SIZES)
 			const page = await phone(world, 'Sam');
 			await page.goto('/you/account');
 			await expectScreen(page, 'G-31');
-			const keep = page.locator('[data-screen="G-31"]').getByRole('switch', { name: en.you.account.keep });
+			const keep = page.locator('[data-screen="G-31"]').getByRole('switch', { name: said(page, en.you.account.keep) });
 			await keep.click();
 			await expect(keep).toHaveAttribute('aria-checked', 'true');
 			await expect(page.locator('[data-screen="G-31"] [data-region="account-state"]')).toHaveText(
-				en.you.account.stateKept
+				said(page, en.you.account.stateKept)
 			);
 		});
 
@@ -336,7 +340,7 @@ for (const size of SIZES)
 			});
 			await page.goto('/you/account');
 			await expectScreen(page, 'G-31');
-			const keep = page.locator('[data-screen="G-31"]').getByRole('switch', { name: en.you.account.keep });
+			const keep = page.locator('[data-screen="G-31"]').getByRole('switch', { name: said(page, en.you.account.keep) });
 			// Hydrated (G-31 focuses its heading on mount): a click before that sends nothing (#4092).
 			await expect(page.locator('[data-screen="G-31"] h1')).toBeFocused({ timeout: 15_000 });
 			await keep.click();

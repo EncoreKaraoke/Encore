@@ -23,6 +23,7 @@
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 	import TabHeader from '$lib/client/nav/TabHeader.svelte';
 	import DiscoverBack from '$lib/client/wide/DiscoverBack.svelte';
+	import { here, hereAll } from '$lib/client/wide/here';
 	import { layout } from '$lib/client/layout.svelte';
 	import { loadNights, nightsCount, nightsDeleted } from './nights';
 	import { leaveOutcome } from './leave';
@@ -45,7 +46,7 @@
 
 	/** ENC-NGSH-001: Profile, pushed from the avatar, shows these rows until ENC-NGSET-011 builds its own page. */
 	let { profile = false }: { profile?: boolean } = $props();
-	const h = t.you.home;
+	const h = $derived(hereAll(t.you.home));
 	const me = $derived(party.me ? party.personView(party.me.singerId) : null);
 	const online = $derived(party.connection === 'online');
 
@@ -69,9 +70,9 @@
 
 	/** A G-37 confirm's copy as Confirm's props; one open when the phone goes offline waits, saying why (S-06). */
 	const confirmOf = (c: { title: string; body: string; yes: string }, icon: Component = Close) => ({
-		title: c.title,
-		body: c.body,
-		confirmLabel: c.yes,
+		title: here(c.title),
+		body: here(c.body),
+		confirmLabel: here(c.yes),
 		// The prototype's icon on the danger button: `close`, or `user` for Log out (02 C9).
 		icon,
 		// §3: danger rows, a red icon and label and no chevron (C-SET-06).
@@ -127,7 +128,7 @@
 		// This phone forgets you: your playlists' copies go, no Log out row, and Account reads Tonight (§5).
 		forgetThisPhone();
 		party.applyDelta({ type: 'me.patch', patch: { kept: false, hasLogin: false } });
-		afterConfirm(() => toast.info(t.toast.you.loggedOut, { icon: Check }));
+		afterConfirm(() => toast.info(here(t.toast.you.loggedOut), { icon: Check }));
 	}
 	async function deleteHistory(): Promise<void> {
 		if (!(await post(() => api.delete('/api/me/history', {})))) return;
@@ -211,8 +212,9 @@
 	</div>
 
 	<div data-region="group-phone">
-		<SettingsGroup title={h.groupPhone} level={2}>
-			<SettingsRow label={t.you.phone.title} icon={Settings} control={{ kind: 'navigate', href: '/you/phone' }} />
+		<!-- AT-W-29: on the canvas the group is r6's App, as its row is now This device. -->
+		<SettingsGroup title={layout.canvas ? t.wide.app : h.groupPhone} level={2}>
+			<SettingsRow label={here(t.you.phone.title)} icon={Settings} control={{ kind: 'navigate', href: '/you/phone' }} />
 			<SettingsRow label={t.you.help.title} icon={Info} control={{ kind: 'navigate', href: '/you/help' }} />
 			<!-- AT-W-30: on the canvas, the home's shelf options (its home has no cog). -->
 			{#if layout.canvas}

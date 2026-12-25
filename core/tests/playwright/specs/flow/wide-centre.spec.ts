@@ -7,6 +7,7 @@ import { queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { toast } from '../../world/toast';
 import { en } from '$lib/copy/en';
+import { deviceWords } from '$lib/components/enc/device-words';
 
 const WIDE = { width: 1180, height: 820 };
 const CENTRE = '.enc-shell-page';
@@ -36,7 +37,8 @@ test('AT-W-04: a phone link to a pushed page opens it in the centre column, with
 		[en.you.name.title, '/you/name'],
 		[en.you.account.title, '/you/account'],
 		[en.you.nights.title, '/you/nights'],
-		[en.you.phone.title, '/you/phone'],
+		// AT-W-29: This device on the canvas.
+		[deviceWords(en.you.phone.title), '/you/phone'],
 		[en.you.help.title, '/you/help']
 	] as const)
 		await test.step(`You → ${name}`, async () => {

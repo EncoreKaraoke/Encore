@@ -8,6 +8,7 @@
 	import { t } from '$lib/copy';
 	import { toast } from '$lib/ui/toast';
 	import MomentShell from '$lib/client/moment/MomentShell.svelte';
+	import { here } from '$lib/client/wide/here';
 	import { forgetRemoved, removedWaiting, restoreCheck } from '$lib/client/moment/restored';
 	import { Button } from '$lib/components/ui/button';
 	import People from '$lib/components/enc/icons/People.svelte';
@@ -54,7 +55,7 @@
 	});
 </script>
 
-<MomentShell screen="S-08" icon={People} title={title} text={t.state.removed.body}>
+<MomentShell screen="S-08" icon={People} title={title} text={here(t.state.removed.body)}>
 	{#snippet actions()}
 		<Button variant="primary" size="action" block href={resolve('/join')} data-sveltekit-replacestate
 			><Back />{t.state.removed.start}</Button

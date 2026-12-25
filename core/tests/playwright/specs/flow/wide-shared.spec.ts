@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/flow-room';
 import { toast } from '../../world/toast';
 import { en } from '$lib/copy/en';
+import { deviceWords } from '$lib/components/enc/device-words';
 
 const BAND = '[data-region="nowbar"]';
 const box = async (page: Page, sel: string) => (await page.locator(sel).first().boundingBox())!;
@@ -56,7 +57,7 @@ test('AT-W-05: one ask at a time; a second row’s ask puts the first row back',
 	await expect(pair).toContainText(en.confirm.leave.title);
 	await logout.click();
 	await expect(pair).toHaveCount(1);
-	await expect(pair).toContainText(en.confirm.logout.title);
+	await expect(pair).toContainText(deviceWords(en.confirm.logout.title));
 	await expect(leave).toBeVisible();
 	await expect(pair.locator('[data-cancel]')).toBeFocused();
 });
