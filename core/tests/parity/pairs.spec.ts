@@ -1184,7 +1184,7 @@ const PART_MARKS: { part: string; why: string; runs: [string, (keyof typeof VIEW
 		why: FLAT_NGSET_007,
 		runs: [
 			['C-11 You', ['p390']],
-			['C-11 Confirm', ['p390', 'p320']]
+			['C-11 Confirm', ['p390', 'p320', 'w1440']]
 		]
 	}
 ];
