@@ -1,6 +1,8 @@
-// ENC-ROOM-411 (C-11): Person at /room/people/{id} on a real build, previewed (DL-BLD-58), in a real room of real
-// phones. shortcut: AT-04's parity and AT-10's `?at=theo` form need the fixture build; this runs AT-10 on the real
-// room, whose unknown id is the same server 404.
+// ENC-ROOM-411 (C-11) and ENC-NGSET-007 a person (settings-person, -asked, -remove; AT-SET-20): /room/people/{id} on a
+// real build, in a real room of real phones. In the line, Make host asked in its row with Undo, Remove asked in its
+// row (no sheet, no alert: NG-069). shortcut: the "Sam can" switches wait on per-person grants (#6222). AT-04's parity
+// and AT-10's `?at=theo` form need the fixture build; this runs AT-10 on the real room, whose unknown id is the same
+// server 404.
 import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { queueReady, readySong } from '../../world/actors';
@@ -9,13 +11,16 @@ import { startFakeWorker } from '../../world/workers';
 import { en } from '$lib/copy/en';
 import { quality, watchQuality } from '../../../parity/quality';
 import { roomPageNamed } from '../../world/room-page';
+import { toastSaying } from '../../world/toast';
 
 const k = en.room.person;
+const ask = en.confirm.inRow;
 const PAGE = '[data-screen="C-11"]';
-const removeRow = (p: Page) => p.locator(PAGE).getByRole('button', { name: new RegExp(`^${k.remove}`) });
-/** The sheet on the phone; on the canvas the row asks in place (ENC-NGW-002). */
-const confirm = (p: Page) => p.getByRole('alertdialog').or(p.locator('[data-region="confirm-pair"]'));
-const TOAST = '[data-sonner-toast][data-removed="false"]';
+const removeRow = (p: Page) => p.locator(PAGE).getByRole('button', { name: k.remove, exact: true });
+/** Remove asked in its row: the question and its two answers, a group named by the question. */
+const confirm = (p: Page) => p.locator(`${PAGE} [data-confirm-row="open"]`);
+const removeAct = (p: Page) => confirm(p).getByRole('button', { name: ask.remove('Priya').act, exact: true });
+const SHOTS = process.env.C11_SHOTS;
 
 type Row = { id: string; displayName: string; songs: number };
 /** Everyone in the room, here or away (a page load can leave a phone away for a moment). */
@@ -32,7 +37,7 @@ async function openPerson(p: Page, id: string, name: string): Promise<void> {
 	await expect(roomPageNamed(p, name)).toBeVisible();
 }
 
-/** Enter on Remove opens the confirm; a tap before hydration opens nothing, so it is retried until it shows. */
+/** A tap before hydration opens nothing, so it is retried until the question shows. */
 async function askRemove(p: Page): Promise<void> {
 	await expect(async () => {
 		await removeRow(p).click();
@@ -55,7 +60,7 @@ async function priyaWithTurns(world: World, sam: Page): Promise<Page> {
 }
 
 test.describe('previewed', () => {
-	test('C-11-AT-05, AT-09: Enter on Remove opens Confirm on its title, Esc returns; Remove: the toast, the line, S-08 on her phone, and Undo brings her back', async ({
+	test('C-11-AT-05, AT-09: In the line; Remove asks in its row, Cancel and Esc put it back; Remove: the toast, the line, S-08 on her phone, and Undo brings her back', async ({
 		world
 	}) => {
 		test.setTimeout(150_000);
@@ -65,27 +70,32 @@ test.describe('previewed', () => {
 		const id = await idOf(sam, 'Priya');
 		expect((await people(sam)).find((x) => x.id === id)?.songs).toBe(2);
 		await openPerson(sam, id, 'Priya');
+		// Her two songs, in the line's order, with each one's place.
+		const line = sam.locator(`${PAGE} [data-region="person-line"]`);
+		await expect(line.getByText(en.search.row.inLine, { exact: true })).toBeVisible();
+		await expect(line.locator('[data-turn]')).toHaveCount(2);
+		if (SHOTS) await sam.screenshot({ path: `${SHOTS}/c11-line-390.png` });
 
 		await askRemove(sam);
-		await sam.keyboard.press('Escape');
-		await expect(confirm(sam)).toBeHidden();
-		await removeRow(sam).focus();
-		await sam.keyboard.press('Enter');
-		await expect(confirm(sam).getByRole('heading', { name: k.confirmTitle('Priya') })).toBeFocused();
-		await expect(confirm(sam)).toContainText(k.confirmBody('Priya'));
+		await expect(confirm(sam)).toHaveAccessibleName(ask.remove('Priya').ask);
+		await expect(confirm(sam).getByRole('button', { name: en.state.cancel })).toBeFocused();
 		await sam.keyboard.press('Escape');
 		await expect(confirm(sam)).toBeHidden();
 		await expect(removeRow(sam)).toBeFocused();
+		await askRemove(sam);
+		await confirm(sam).getByRole('button', { name: en.state.cancel }).click();
+		await expect(removeRow(sam)).toBeFocused();
+		await expect(sam.getByRole('alertdialog')).toHaveCount(0);
 
 		await askRemove(sam);
-		await confirm(sam).getByRole('button', { name: en.line.menuRemove, exact: true }).click();
+		await removeAct(sam).click();
 		await expect(sam).toHaveURL(/\/room\/people$/);
-		await expect(sam.locator(TOAST)).toContainText(k.toastRemoved('Priya'));
+		await expect(toastSaying(sam, k.toastRemoved('Priya'))).toBeVisible();
 		await expect(sam.locator('[data-screen="C-10"] [data-person]').filter({ hasText: 'Priya' })).toHaveCount(0);
 		await expect(priya).toHaveURL(/\/removed$/, { timeout: 10_000 });
 		expect((await people(sam)).some((x) => x.id === id)).toBe(false);
 
-		await sam.locator(TOAST).getByRole('button', { name: 'Undo' }).click();
+		await toastSaying(sam, k.toastRemoved('Priya')).getByRole('button', { name: en.toast.undo }).click();
 		await expect(sam.locator('[data-screen="C-10"] [data-person]').filter({ hasText: 'Priya' })).toHaveCount(1, {
 			timeout: 10_000
 		});
@@ -105,7 +115,7 @@ test.describe('previewed', () => {
 		await sam.locator(`[data-person="${id}"] a`).click();
 		await expect(sam).toHaveURL(new RegExp(`/room/people/${id}$`));
 		await askRemove(sam);
-		await confirm(sam).getByRole('button', { name: en.line.menuRemove, exact: true }).click();
+		await removeAct(sam).click();
 		await expect(sam).toHaveURL(/\/room\/people$/);
 		await sam.goBack();
 		await expect(sam).toHaveURL(/\/room$/);
@@ -116,7 +126,7 @@ test.describe('previewed', () => {
 		await expect(sam).toHaveURL(/\/room\/people$/);
 	});
 
-	test('C-11-AT-06: as host, Make host sends the invite, toasts and lands on /room/host; back on Priya it waits', async ({
+	test('AT-SET-20: as host, Make host waits in its row as "Asked Priya to host" with Undo, which takes the invite back', async ({
 		world
 	}) => {
 		const sam = await world.openPhone('Sam');
@@ -124,63 +134,52 @@ test.describe('previewed', () => {
 		expect((await sam.request.post('/api/room/host')).status()).toBe(200);
 		const id = await idOf(sam, 'Priya');
 		await openPerson(sam, id, 'Priya');
-		// Disabled, the row is an `a` with no href, so not a link role.
-		const make = sam.locator(`${PAGE} a`, { hasText: k.makeHost });
+		await expect(sam.locator(`${PAGE} [data-region="person-actions"]`)).toContainText(k.remove);
+		if (SHOTS) await sam.screenshot({ path: `${SHOTS}/c11-person-390.png` });
+		const make = sam.locator(PAGE).getByRole('button', { name: k.makeHost, exact: true });
+		const pending = sam.locator(`${PAGE} [data-pending-row]`);
 		await expect(async () => {
 			await make.click();
-			await expect(sam).toHaveURL(/\/room\/host$/, { timeout: 2_000 });
+			await expect(pending).toBeVisible({ timeout: 2_000 });
 		}).toPass({ timeout: 15_000 });
-		await expect(sam.locator(TOAST)).toContainText(en.toast.host.inviteSent('Priya'));
-		await sam.goBack();
+		await expect(pending).toContainText(ask.askedHost('Priya'));
+		// It waits here: no sheet, no Host controls page.
 		await expect(sam).toHaveURL(new RegExp(`/room/people/${id}$`));
-		await expect(make).toHaveAttribute('aria-disabled', 'true');
-		await expect(make).toContainText(en.host.ctl.handWaiting);
-		const shots = process.env.C11_SHOTS;
-		if (shots) await sam.screenshot({ path: `${shots}/c11-host-waiting-390.png` });
+		await expect(sam.getByRole('dialog')).toHaveCount(0);
+		// The invite is the server's: a reload still shows it waiting.
+		await sam.reload();
+		await expect(pending).toContainText(ask.askedHost('Priya'), { timeout: 10_000 });
+		if (SHOTS) await sam.screenshot({ path: `${SHOTS}/c11-asked-390.png` });
+
+		await pending.getByRole('button', { name: en.toast.undo }).click();
+		await expect(make).toBeVisible();
+		await sam.reload();
+		await expect(make).toBeVisible({ timeout: 10_000 });
+		await expect(pending).toHaveCount(0);
 	});
 
-	test('C-11-AT-07: your own page has no Remove; the You group offers Take host', async ({ world }) => {
+	test('C-11-AT-07: your own page has no Remove; its Host row offers Take host', async ({ world }) => {
 		const sam = await world.openPhone('Sam');
 		await openPerson(sam, await idOf(sam, 'Sam'), 'Sam');
 		await expect(removeRow(sam)).toHaveCount(0);
-		await expect(sam.locator(PAGE)).toContainText(k.here);
-		// The prototype's chip and its one Host row: Take host with no hint (lean), no card.
-		await expect(sam.locator(`${PAGE} [data-region="person-head"]`)).toContainText('Sam (you)');
+		await expect(sam.locator(`${PAGE} [data-pending-row]`)).toHaveCount(0);
 		const take = sam.locator(PAGE).getByRole('link', { name: new RegExp(en.host.take.yes) });
 		await expect(take).toBeVisible();
-		const shots = process.env.C11_SHOTS;
-		if (shots) await sam.screenshot({ path: `${shots}/c11-you-390.png` });
 		// It opens C-22 over the page, as the hub's row does.
 		await take.click();
 		await expect(sam.getByRole('dialog')).toBeVisible();
 		await expect(sam).toHaveURL(/\/room\/people\//);
 	});
 
-	test('C-11 §4: the host’s own page says HOST once, on the name chip; the Host row has no badge', async ({
-		world
-	}) => {
+	test('C-11 §4: the host’s own page has its Host controls row and no Make host', async ({ world }) => {
 		const sam = await world.openPhone('Sam');
 		expect((await sam.request.post('/api/room/host')).status()).toBe(200);
 		await openPerson(sam, await idOf(sam, 'Sam'), 'Sam');
-		const head = sam.locator(`${PAGE} [data-region="person-head"]`);
-		await expect(head.getByText(en.singer.host, { exact: true })).toBeVisible();
-		// (The split view's hidden area list has a Host heading of its own; only what's on screen counts.)
-		await expect(sam.locator(PAGE).getByText(en.singer.host, { exact: true }).filter({ visible: true })).toHaveCount(1);
-		// The row is there (its helper reads the lock count), with no HOST tag of its own.
 		await expect(sam.locator(PAGE).getByRole('link', { name: new RegExp(en.host.ctl.title) })).toBeVisible();
-		await expect(sam.locator(PAGE).getByText(en.host.badge, { exact: true }).filter({ visible: true })).toHaveCount(0);
-		const shots = process.env.C11_SHOTS;
-		if (shots)
-			for (const width of [320, 390]) {
-				await sam.setViewportSize({ width, height: 640 });
-				await sam.waitForTimeout(300);
-				await sam.screenshot({ path: `${shots}/c11-host-you-${width}.png` });
-			}
+		await expect(sam.locator(PAGE).getByRole('button', { name: k.makeHost })).toHaveCount(0);
 	});
 
-	test('C-11-AT-08: locked by Alex, the plate and Remove disabled; offline, Remove disabled and S-01', async ({
-		world
-	}) => {
+	test('C-11-AT-08: locked by Alex, the plate and Remove off; offline, Remove off and S-01', async ({ world }) => {
 		const alex = await world.openPhone('Alex');
 		const sam = await world.openPhone('Sam');
 		await world.openPhone('Priya');
@@ -192,6 +191,8 @@ test.describe('previewed', () => {
 		await openPerson(sam, id, 'Priya');
 		await expect(sam.locator(`${PAGE} [data-region="lock-plate"]`)).toContainText('Alex is the host');
 		await expect(removeRow(sam)).toBeDisabled();
+		// Not the host: no Make host.
+		await expect(sam.locator(PAGE).getByRole('button', { name: k.makeHost })).toHaveCount(0);
 
 		expect((await alex.request.put('/api/room/host/locks', { data: { locks: [], all: false } })).ok()).toBe(true);
 		await expect(removeRow(sam)).toBeEnabled();
@@ -221,17 +222,14 @@ test.describe('previewed', () => {
 		const row = (await removeRow(sam).boundingBox())!;
 		const bar = (await sam.locator('[data-region="nowbar"]').boundingBox())!;
 		expect(row.y + row.height, 'Remove from the room ends above the Now bar').toBeLessThanOrEqual(bar.y);
-		const shots = process.env.C11_SHOTS;
-		if (shots) await sam.screenshot({ path: `${shots}/c11-at01-p320.png` });
 	});
 
-	test('C-11-AT-02: quality() on the page and Confirm at every size', async ({ world }) => {
+	test('C-11-AT-02: quality() on the page and Remove asked, at every size', async ({ world }) => {
 		test.setTimeout(150_000);
 		const sam = await world.openPhone('Sam');
 		await world.openPhone('Priya');
 		const id = await idOf(sam, 'Priya');
 		await watchQuality(sam);
-		const shots = process.env.C11_SHOTS;
 		for (const [width, height] of [
 			[320, 640],
 			[390, 844],
@@ -244,12 +242,11 @@ test.describe('previewed', () => {
 			// The wide shell's own brand, as G-36's.
 			const opts = width >= 1024 ? { encoreAllowed: ['Encore'] } : {};
 			expect(await quality(sam, opts), `${at}, page`).toEqual([]);
-			if (shots) await sam.screenshot({ path: `${shots}/c11-${width}.png` });
 			await askRemove(sam);
 			await sam.waitForTimeout(400);
-			expect(await quality(sam, opts), `${at}, Confirm`).toEqual([]);
-			if (shots) await sam.screenshot({ path: `${shots}/c11-confirm-${width}.png` });
-			await sam.keyboard.press('Escape');
+			expect(await quality(sam, opts), `${at}, asked`).toEqual([]);
+			if (SHOTS) await sam.screenshot({ path: `${SHOTS}/c11-remove-${width}.png` });
+			await confirm(sam).getByRole('button', { name: en.state.cancel }).click();
 			await expect(confirm(sam)).toBeHidden();
 		}
 	});

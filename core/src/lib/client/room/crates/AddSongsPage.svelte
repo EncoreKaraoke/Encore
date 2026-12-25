@@ -170,6 +170,7 @@
 								song={songViewOf(s)}
 								added={added.includes(s.id)}
 								busy={adding === s.id}
+								waiting={adding !== null && adding !== s.id}
 								query={typing ? q : ''}
 								onadd={() => void add(s)}
 							/>

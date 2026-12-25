@@ -11,14 +11,14 @@ async function whileShowing(room: FlowRoom, state: string, check: () => Promise<
 	await check();
 }
 
-test('C-10 Only you: people-empty shows the empty card with Show the join code, and Here (1)', async ({ room }) => {
+test('C-10 Only you: people-empty shows the empty card with Show the join code, and your one row', async ({ room }) => {
 	const { guest } = await room.open('theo', { guest: '/room/people', host: '/room', tv: '/tv' });
 	const page = guest.page;
 	await whileShowing(room, 'people-empty', async () => {
 		const empty = page.locator('[data-screen="C-10"] [data-region="people-empty"]');
 		await expect(empty).toContainText(en.room.people.emptyTitle);
 		await expect(page.getByRole('button', { name: en.room.people.showCode })).toBeVisible();
-		await expect(page.locator('[data-screen="C-10"]')).toContainText(en.room.people.here(1));
+		await expect(page.locator('[data-screen="C-10"] [data-person]')).toHaveCount(1);
 		// DL-BLD-156: the empty room's bar, as nobody is on stage.
 		await expect(page.locator('[data-region="nowbar"]')).toContainText(en.nowbar.nobody);
 	});
