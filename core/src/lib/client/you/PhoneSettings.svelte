@@ -14,6 +14,7 @@
 	import { hasAppEntryBefore } from '$lib/client/shell/back';
 	import { t } from '$lib/copy';
 	import { device } from '$lib/client/device.svelte';
+	import { hereAll } from '$lib/client/wide/here';
 	import { focusPageHeading } from '$lib/components/enc/page-heading';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -22,7 +23,8 @@
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import LyricPreview from './LyricPreview.svelte';
 
-	const p = t.you.phone;
+	// AT-W-29: This device on the canvas.
+	const p = $derived(hereAll(t.you.phone));
 
 	// The server renders it buzzing; the phone says whether it can once it is up. A fixture build's `?state=no-buzz`
 	// draws a phone that can't (§5).

@@ -6,6 +6,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { en } from '$lib/copy/en';
+import { deviceWords } from '$lib/components/enc/device-words';
 import { quality, watchQuality } from '../../../parity/quality';
 import { returningData } from '../../world/join';
 import { toastSaying } from '../../world/toast';
@@ -53,7 +54,8 @@ test.describe('previewed', () => {
 		] as const) {
 			await page.setViewportSize({ width, height });
 			await page.goto('/you/account');
-			await openSheet(page, a.loginElsewhere);
+			// AT-W-29: "Log in on other devices" on the canvas.
+			await openSheet(page, width >= 600 ? deviceWords(a.loginElsewhere) : a.loginElsewhere);
 			if (width === 320) {
 				await expect(sheet(page).getByRole('button', { name: p.save })).toBeInViewport({ ratio: 1 });
 				await page.screenshot({ path: test.info().outputPath('g32-set-p320.png') });

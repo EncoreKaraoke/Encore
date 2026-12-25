@@ -5,6 +5,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { en } from '$lib/copy/en';
+import { deviceWords } from '$lib/components/enc/device-words';
 import { quality, watchQuality } from '../../../parity/quality';
 
 const p = en.you.phone;
@@ -26,7 +27,8 @@ test.describe('previewed', () => {
 		] as const) {
 			await page.setViewportSize({ width, height });
 			await page.goto('/you/phone');
-			await expect(page.locator(`${G35} h1`)).toHaveText(p.title);
+			// AT-W-29: This device on the canvas.
+			await expect(page.locator(`${G35} h1`)).toHaveText(width >= 600 ? deviceWords(p.title) : p.title);
 			if (width === 320) {
 				await expect(sw(page, p.buzzLabel)).toBeInViewport({ ratio: 1 });
 				await expect(sw(page, p.rmLabel)).toBeInViewport({ ratio: 1 });

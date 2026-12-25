@@ -21,6 +21,7 @@
 	import { openPlaylistName } from '$lib/client/shell/history.svelte';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 	import DiscoverBack from '$lib/client/wide/DiscoverBack.svelte';
+	import { here } from '$lib/client/wide/here';
 	import { focusOnArrival } from '$lib/client/shell/focus';
 
 	const p = t.playlist.list;
@@ -95,7 +96,7 @@
 		</div>
 		{#if list !== null}
 			<div class="foot" data-region="footnote">
-				<p>{!online ? t.line.offlineMine : kept ? p.kept : p.tonight}</p>
+				<p>{!online ? here(t.line.offlineMine) : kept ? p.kept : p.tonight}</p>
 				{#if online && !kept}
 					<Button variant="quiet" size="action" block href={resolve('/you/account')}
 						><Star aria-hidden="true" />{p.keepCta}</Button
