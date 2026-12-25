@@ -1644,6 +1644,12 @@ wide.md's r6 shots.
   no key is doubled. Profile's This device and Help group is r6's App there. "Every phone" in the room keeps its word.
   `probe/device-words.spec.ts` covers it. shortcut: the server paints the phone's words and the canvas swaps them on
   hydration, as other width-led parts do; the host's Room checks still say "Hidden on your phone".
+- **Home shelves** (AT-W-30, F-12, `wide/HomeShelves.svelte`, `/profile/shelves`): the canvas's Discover has no crate
+  ⋯, so a shelf's options are a Home shelves row in Profile, on the canvas only. Each shelf in `HOME_SHELVES` has
+  Show on home ("Just on this device"), `device.hiddenShelves` in `enc-device`, which `discoverBlocks` leaves out,
+  its crate or playlist tiles too. The two crate shelves also have Feature on every phone (Host), which opens Crates
+  (C-12), where featuring and its lock live. The room can only feature a crate, so the built-in shelves have no
+  Feature row. Under 64em the ⋯ stays and Profile has no such row. `probe/home-shelves.spec.ts` covers both.
 
 - **The rail** is `fixed` on the left at the page's full height, as wide as `--enc-rail-w`, which the layout sets:
   `size.rail` (224 px) from 80em with "Encore" and the party's name, and `size.rail-icon` (72 px)

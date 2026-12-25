@@ -35,6 +35,7 @@
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import Close from '$lib/components/enc/icons/Close.svelte';
 	import Heart from '$lib/components/enc/icons/Heart.svelte';
+	import Home from '$lib/components/enc/icons/Home.svelte';
 	import Info from '$lib/components/enc/icons/Info.svelte';
 	import Mic from '$lib/components/enc/icons/Mic.svelte';
 	import Moon from '$lib/components/enc/icons/Moon.svelte';
@@ -215,6 +216,14 @@
 		<SettingsGroup title={layout.canvas ? t.wide.app : h.groupPhone} level={2}>
 			<SettingsRow label={here(t.you.phone.title)} icon={Settings} control={{ kind: 'navigate', href: '/you/phone' }} />
 			<SettingsRow label={t.you.help.title} icon={Info} control={{ kind: 'navigate', href: '/you/help' }} />
+			<!-- AT-W-30: on the canvas, the home's shelf options (its home has no cog). -->
+			{#if layout.canvas}
+				<SettingsRow
+					label={t.wide.shelves.title}
+					icon={Home}
+					control={{ kind: 'navigate', href: '/profile/shelves' }}
+				/>
+			{/if}
 		</SettingsGroup>
 	</div>
 

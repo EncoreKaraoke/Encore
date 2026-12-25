@@ -32,6 +32,7 @@
 	import Shelf from '$lib/components/enc/shelf/Shelf.svelte';
 	import ShelfError from '$lib/components/enc/shelf/ShelfError.svelte';
 	import { layout } from '$lib/client/layout.svelte';
+	import { device } from '$lib/client/device.svelte';
 	import SongCard from '$lib/components/enc/song-card/SongCard.svelte';
 	import BrowseTile from '$lib/components/enc/browse-tile/BrowseTile.svelte';
 	import Host from '$lib/components/enc/icons/Host.svelte';
@@ -171,8 +172,14 @@
 			.map(songViewOf)
 	);
 	const blocks = $derived(
-		loaded?.shelves ? discoverBlocks(loaded.shelves, moreCrates.length > 0, !!loaded.playlists?.length) : []
+		loaded?.shelves
+			? discoverBlocks(loaded.shelves, moreCrates.length > 0, !!loaded.playlists?.length, (id) =>
+					device.hiddenShelves.has(id)
+				)
+			: []
 	);
+	// AT-W-30: the canvas's home has no cog; its shelf options are Home shelves, in Profile.
+	const cog = $derived(!layout.canvas);
 
 	// H-10 §3 (a): which crate ⋯ is open, the lead shelf's or More crates'. Closing gives focus back to its ⋯ (§6).
 	let menuAt = $state<'lead' | 'more' | null>(null);
@@ -261,10 +268,12 @@
 			<h2>{moreCratesTitle(crates, (id) => party.people.get(id)?.firstName)}</h2>
 			<span class="acts">
 				<a href={resolve('/crates')}>{d.seeAll}</a>
-				{@render moreButton(
-					'more',
-					moreCratesTitle(crates, (id) => party.people.get(id)?.firstName)
-				)}
+				{#if cog}
+					{@render moreButton(
+						'more',
+						moreCratesTitle(crates, (id) => party.people.get(id)?.firstName)
+					)}
+				{/if}
 			</span>
 		</div>
 		{#if menuAt === 'more'}{@render menuOf(crates)}{/if}
@@ -415,8 +424,8 @@
 								songs={shownSongs(shelf).map(songViewOf)}
 								seeAll={href ? { href, label: t.discover.seeAll } : undefined}
 								layout={shelfLayout}
-								menu={isLead && lead ? leadMenu : undefined}
-								panel={isLead && lead && menuAt === 'lead' ? leadPanel : undefined}
+								menu={cog && isLead && lead ? leadMenu : undefined}
+								panel={cog && isLead && lead && menuAt === 'lead' ? leadPanel : undefined}
 							>
 								{#snippet card(song)}
 									<SongCard
