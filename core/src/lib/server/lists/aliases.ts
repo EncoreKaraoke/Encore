@@ -43,8 +43,10 @@ export function titleKeys(title: string): Set<string> {
 
 /** A tag in brackets or after " - " that names another recording: a remix, a live take, an acoustic one, or a
  *  language version ("English Ver.", "Eng. Ver."). Whole words only: "Lively", "Liverpool" and "Remixes" are not
- *  takes. `songKey` drops brackets, so without this "(English Ver.)" was the original. */
-const TAKE = /\b(?:(remix|live|acoustic)|([a-z]+)\.?\s+ver(?:sion)?)\b/gi;
+ *  takes. `songKey` drops brackets, so without this "(English Ver.)" was the original. Word edges are any Latin
+ *  letter's, not ASCII `\b`'s: "ñeng Ver." is not "eng Ver.", and "Live版" is still live. */
+const TAKE =
+	/(?<![\p{Script=Latin}\p{N}])(?:(remix|live|acoustic)|([a-z]+)\.?\s+ver(?:sion)?)(?![\p{Script=Latin}\p{N}])/giu;
 /** A language version's word or its short form, to one code: "Eng. Ver." and "English Version" are one take. */
 const LANG: Record<string, string> = Object.fromEntries(
 	Object.entries({
@@ -60,9 +62,9 @@ const LANG: Record<string, string> = Object.fromEntries(
 
 /** The takes a title names, as one comparable string: "" for the original. */
 export function takesOf(title: string): string {
-	// NFKC turns full-width （） into (); 【】 has no half-width form.
+	// NFKC turns full-width （） into (); 【】 and 「」 have no half-width form.
 	const s = title.normalize('NFKC');
-	const tags = [...s.matchAll(/[([【]([^)\]】]*)[)\]】]/g)].map((m) => m[1]!).concat(s.split(/\s+-\s+/).slice(1));
+	const tags = [...s.matchAll(/[([【「]([^)\]】」]*)[)\]】」]/g)].map((m) => m[1]!).concat(s.split(/\s+-\s+/).slice(1));
 	const found = tags.flatMap((t) =>
 		[...t.matchAll(TAKE)].flatMap((m) => {
 			const lang = m[2] && LANG[m[2].toLowerCase()];
