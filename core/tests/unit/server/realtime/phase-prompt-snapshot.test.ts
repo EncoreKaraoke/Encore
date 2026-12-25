@@ -54,10 +54,16 @@ test('RoomView.phasePending never names the person asked, on any phone or the TV
 
 test('the asked person’s MeView.phasePrompt carries askedOf, so a reload rebuilds their prompt; nobody else has one', () => {
 	expect(snap('maya', phase).me.phasePrompt).toEqual(ask);
-	expect(snap('theo', phase).me.phasePrompt).toBeUndefined();
+	// Null, not absent, on every other singer: a resume merges `me`, so a missing key would keep an answered prompt.
+	expect(snap('theo', phase).me.phasePrompt).toBeNull();
 	expect(snap(undefined, phase).me.phasePrompt).toBeUndefined();
-	expect(snap('maya', { ...phase, pending: null }).me.phasePrompt).toBeUndefined();
+	expect(snap('maya', { ...phase, pending: null }).me.phasePrompt).toBeNull();
 	expect(snap('maya', { ...phase, pending: null }).room.phasePending).toBeNull();
+});
+
+test('a resume after the prompt is answered carries phasePrompt: null in its me', () => {
+	const me = snap('maya', { ...phase, pending: null }).me;
+	expect('phasePrompt' in me && me.phasePrompt).toBeNull();
 });
 
 test('DL-BLD-66: a room with no phase facts yet reads as warm-up', () => {

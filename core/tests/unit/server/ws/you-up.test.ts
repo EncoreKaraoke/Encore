@@ -223,3 +223,47 @@ test("#6237: the next turn's phone is told it's up after the song playing, again
 	handlePlayerCommand({ cmd: 'skip', entryId: 't5' }, deps);
 	await until(() => upAfter('cy').at(-1) === null, 'Cy was never untold once t6 came on stage');
 });
+
+test('#6237: a phone that resumes from its rev after the stage moved on is untold, not left with the old one', async () => {
+	const deps = room.depsFor(anaSide!);
+	const row = (id: string, singerId: string, seq: number) =>
+		({ id, mediaId: 'm1', singerId, status: 'queued', rotationSeq: seq, addedAt: seq + 30 }) as const;
+	deps.state.hydrate([row('t7', singers.ana.id, 0), row('t8', singers.cy.id, 1)], null);
+	deps.state.setPlayback({ currentEntryId: null, isPlaying: false });
+	type Seen = { t?: string; epoch?: string; rev?: number; d?: Delta[] };
+	const last = (who: Who) => (heard[who] as Seen[]).findLast((f) => f.t === 'delta' && f.rev !== undefined);
+	const told = () =>
+		(heard.cy as Seen[]).some((f) =>
+			(f.d ?? []).some((d) => d.type === 'me.patch' && d.patch.upAfter?.turnId === 't8')
+		);
+	const until = async (ok: () => boolean, what: string) => {
+		const deadline = Date.now() + 2_000;
+		while (!ok()) {
+			if (Date.now() > deadline) throw new Error(what);
+			await Bun.sleep(10);
+		}
+	};
+	handlePlayerCommand({ cmd: 'play' }, deps);
+	handleTelemetry({ entryId: 't7', positionSec: 1, playing: true }, deps);
+	await until(told, 'Cy was never told t8 is up after t7');
+	const { epoch, rev } = last('cy')!;
+	// The phone drops off, holding t8's "up after this"; meanwhile t7 ends and t8 takes the stage.
+	handlePlayerCommand({ cmd: 'skip', entryId: 't7' }, deps);
+	await until(() => deps.state.playback.currentEntryId === 't8', 't8 never came on stage');
+	await until(() => (last('ana')?.rev ?? 0) > rev!, 'the room never moved past the dropped rev');
+	const back = new WebSocket(`ws://127.0.0.1:${server.port}/ws?as=cy`);
+	clients.push(back);
+	const answer = new Promise<Seen>((resolve) => {
+		back.onmessage = (m) => {
+			const f = JSON.parse(String(m.data)) as Seen;
+			if (f.t === 'delta' || f.t === 'snapshot') resolve(f);
+		};
+	});
+	await new Promise<void>((resolve) => (back.onopen = () => resolve()));
+	back.send(JSON.stringify({ t: 'hello', epoch, rev, viewer: singers.cy.id }));
+	const f = await answer;
+	// A replay, its `me` last: the key is there, null, so the phone's merge drops the old one.
+	expect(f.t).toBe('delta');
+	const me = f.d?.findLast((d) => d.type === 'me.patch');
+	expect(me && 'upAfter' in me.patch && me.patch.upAfter).toBeNull();
+});

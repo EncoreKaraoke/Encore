@@ -19,6 +19,8 @@ const SINGERS: PublicSinger[] = ['maya', 'theo', 'ana'].map((id, i) => ({
 }));
 const sync: Sync = { type: 'queue:sync', rev: 1, entries: [], singers: SINGERS, media: [], online: ['maya', 'theo'] };
 const up = { turnId: 't2', afterTurnId: 't1', to: ['maya', 'theo'] };
+// Not a literal, so it fits phoneRoomOf's options on main and on nextgen/wide, whose options also take `joined`.
+const VIEW = { endHeld: false, joined: true };
 const snap = (viewer: string | undefined, upAfter: RoomFacts['upAfter']) =>
 	phoneRoomOf(
 		buildRoomSnapshot(
@@ -39,15 +41,16 @@ const snap = (viewer: string | undefined, upAfter: RoomFacts['upAfter']) =>
 				upAfter
 			})
 		),
-		{ endHeld: false }
+		VIEW
 	);
 
 test('only the phones told have me.upAfter, without the list of who', () => {
 	expect(snap('maya', up).me.upAfter).toEqual({ turnId: 't2', afterTurnId: 't1' });
 	expect(snap('theo', up).me.upAfter).toEqual({ turnId: 't2', afterTurnId: 't1' });
-	expect(snap('ana', up).me.upAfter).toBeUndefined();
+	// Null, not absent, on every other singer: a resume merges `me`, so a missing key would keep a stale one.
+	expect(snap('ana', up).me.upAfter).toBeNull();
 	expect(snap(undefined, up).me.upAfter).toBeUndefined();
-	expect(snap('maya', null).me.upAfter).toBeUndefined();
+	expect(snap('maya', null).me.upAfter).toBeNull();
 });
 
 test('it comes as a me.patch, and goes as one with null', () => {

@@ -186,11 +186,13 @@ function meOf(sync: Sync, facts: RoomFacts): MeView {
 	const singer = viewer ? sync.singers?.find((s) => s.id === viewer) : undefined;
 	const tonight = singer ? facts.tonight(singer.id) : [];
 	const me = meViewOf(singer, facts.host, facts.now, facts.handover, tonight);
-	// #6237: the told phones' own "You're up after this", so a reconnect's snapshot has it again.
+	// #6237: the told phones' own "You're up after this", so a reconnect's snapshot has it again. Every singer gets the
+	// key, null when not told: a resume merges `me`, so a missing key would keep the last one.
 	const up = facts.upAfter;
-	if (singer && up?.to.includes(singer.id)) me.upAfter = { turnId: up.turnId, afterTurnId: up.afterTurnId };
-	// D-22: the asked person's own prompt, so a reload rebuilds it (DL-BLD-67).
+	if (singer) me.upAfter = up?.to.includes(singer.id) ? { turnId: up.turnId, afterTurnId: up.afterTurnId } : null;
+	// D-22: the asked person's own prompt, so a reload rebuilds it (DL-BLD-67); null for the others, as upAfter.
 	const ask = facts.phase.pending;
+	if (singer) me.phasePrompt = null;
 	if (singer && ask?.askedOf.singerId === singer.id) me.phasePrompt = { ...ask };
 	// D-34: a session's singer is kept when it is linked (Keep re-mints the session on the phone that kept it).
 	const account = singer ? facts.account(singer.id) : undefined;

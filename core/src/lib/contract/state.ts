@@ -276,8 +276,9 @@ export interface MeView {
 	 *  server's next playable turn, so a song still being made is not it. Its time left is `now`'s. Absent or null:
 	 *  not so, and never while you sing the song on stage. */
 	upAfter?: { turnId: string; afterTurnId: string } | null;
-	/** D-22, DL-BLD-67: the phase prompt asking this person, so a reload rebuilds it; absent on everyone else's. */
-	phasePrompt?: PhasePending;
+	/** D-22, DL-BLD-67: the phase prompt asking this person, so a reload rebuilds it; null on every other singer's
+	 *  (a resume merges `me`), absent with no singer. */
+	phasePrompt?: PhasePending | null;
 	tonight: MyPerformanceTonight[];
 }
 
