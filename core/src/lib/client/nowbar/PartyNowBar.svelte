@@ -195,7 +195,12 @@
 		if (me.kind === 'singing' && from === 'row') return void openSinging();
 		// ENC-NGNOW-001 (AT-NOW-01): on a phone the pill's row pushes Now. The handle and the pull-up still open the
 		// drawer, so the line keeps its place until it moves onto Now (ENC-NGNOW-003).
-		if (from === 'row' && !layout.canvas && !onTurn) return pushTo(resolve('/now'));
+		// ENC-NGSH-003: your turn no longer moves the phone to `/turn`, so your intro and a song that didn't play open its
+		// screen, where Start and a duet's asks are, until Now has those states (ENC-NGNOW-004, #5906).
+		if (from === 'row' && !layout.canvas && !onTurn) {
+			if (yours && (party.now?.state === 'intro' || party.now?.state === 'failed')) return void goto(resolve('/turn'));
+			return pushTo(resolve('/now'));
+		}
 		const at = opensAt(me, !!party.me?.isHost);
 		if (!onTurn) openDrawer(at);
 		else void goto(at === 'line' ? resolve('/line') : resolve('/now'));
