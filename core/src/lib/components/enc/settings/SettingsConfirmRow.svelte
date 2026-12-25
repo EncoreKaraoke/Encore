@@ -131,7 +131,9 @@
 		flex: 1;
 		min-width: 0;
 	}
+	/* A flex box, so the switch (an inline span) takes its own size, as SettingsRow's end slot. */
 	.end {
+		display: flex;
 		flex: none;
 		padding-inline-start: var(--enc-space-sm);
 	}
