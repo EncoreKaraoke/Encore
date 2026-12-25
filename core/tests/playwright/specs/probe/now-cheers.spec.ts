@@ -11,9 +11,10 @@ const ROW = '[data-region="cheers-row"]';
 test('AT-NOW-13 and AT-BE-10: Love from the row reaches the TV; 🎉 from the picker returns to Now and leads the row', async ({
 	world
 }) => {
-	const { worker, fans, told } = await stage(world, 1);
+	// Fan 2 has no turn: Fan 1's is next, and your next turn leads Now (ENC-NGNOW-004), with no cheers row.
+	const { worker, fans, told } = await stage(world, 2);
 	try {
-		const fan = fans[0];
+		const fan = fans[1];
 		await fan.setViewportSize({ width: 390, height: 844 });
 		await fan.goto('/now');
 		const row = fan.locator(ROW);
