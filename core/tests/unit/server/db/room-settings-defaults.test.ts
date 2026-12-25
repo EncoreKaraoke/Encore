@@ -36,7 +36,11 @@ test('every room_settings column default equals its contract default', () => {
 		}
 		const got = col.default;
 		// A contract `null` against a column with no `.default()` is the same absence spelled two ways.
-		const agrees = got === want || (want === null && got === undefined);
+		// A JSON column (`list_shelves`) holds its contract default as JSON.
+		const agrees =
+			got === want ||
+			(want === null && got === undefined) ||
+			(typeof want === 'object' && want !== null && got === JSON.stringify(want));
 		if (!agrees) mismatches.push(`${field}: column=${JSON.stringify(got)} contract=${JSON.stringify(want)}`);
 	}
 	expect(

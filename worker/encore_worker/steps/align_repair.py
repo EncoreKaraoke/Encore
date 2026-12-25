@@ -258,7 +258,9 @@ class RepairSteps(StepCore):
             not on_stem and not mix_both_gates and "h3-mix-envelope" in self._cfg.align_experiments
         )
         mix_floor_gates = not on_stem and not mix_envelope_only
-        refuses = lift_band is lexical.Band.REFUSE and (on_stem or mix_floor_gates)
+        # A sheet this audio's own transcript heard (`TextRef.witnessed`) is graded under the floor, not
+        # refused: the doubt band below (docs/arch/04-alignment.md §3).
+        refuses = lift_band is lexical.Band.REFUSE and (on_stem or mix_floor_gates) and not req.text.witnessed
         # Why nothing vouches for this pin's words: a wrong-text gate would have refused them, and a person
         # chose them.
         unvouched: str | None = None
@@ -297,7 +299,7 @@ class RepairSteps(StepCore):
         if refuses:
             assert lifted is not None  # `refuses` reads a band, which only a measured lift has
             why = (
-                f"lexical gate refused: {lifted.why()}, below {floor} on the {target_name}: the audio does "
+                f"{lexical.WRONG_WORDS}: {lifted.why()}, below {floor} on the {target_name}: the audio does "
                 "not sing these words, in this order or any other"
             )
             if pin_of(req.job) is None:

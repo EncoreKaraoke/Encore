@@ -8,12 +8,15 @@ that decides whether a placement was ambiguous enough to grade down. Design: doc
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
-from typing import Any, Literal
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING, Any, Literal
 
 from encore_worker.adapters.ports import InfraFault
 from encore_worker.domain.document import Segment
 from encore_worker.domain.lyrics import units
+
+if TYPE_CHECKING:
+    from encore_worker.domain.lyrics.generate import Generated
 
 #: WHY the placement-ambiguity rule said nothing, one name per reason, because the reasons lead to DIFFERENT
 #: next steps and all of them used to print one sentence: `arm`, `uncalibrated`, `already-low`, `fault` and
@@ -139,3 +142,61 @@ def _claims_as_served(segments: Sequence[Segment]) -> _Claims:
         if written is not None and written > first:
             ends_given.add(index)
     return _Claims(starts=starts, windows=windows, ends_given=ends_given)
+
+
+#: Claimed starts closer than this are one instant: a sheet stacking lines on one stamp.
+_STACK_SEC = 0.05
+
+
+#: A stack this tall or taller is lines the sheet gives no time, not a duet's two lines shown at once.
+_STACK_MIN = 3
+
+
+def _stacked_claims(starts: dict[int, float]) -> dict[int, str]:
+    """Every line but the last of a run of `_STACK_MIN`+ lines claimed at one instant, with why: lines the
+    sheet gives no time, which forced through the emissions take their neighbours' frames (extraedit's
+    inserted verse, #6113). Design: docs/arch/04-alignment.md §4."""
+    out: dict[int, str] = {}
+    run: list[int] = []
+    for index in [*sorted(starts), None]:
+        if index is not None and run and abs(starts[index] - starts[run[-1]]) < _STACK_SEC:
+            run.append(index)
+            continue
+        if len(run) >= _STACK_MIN:
+            others = len(run) - 1
+            out.update({at: f"stacked with {others} other line(s) at {starts[at]:.2f}s" for at in run[:-1]})
+        run = [] if index is None else [index]
+    return out
+
+
+def _past_end_claims(starts: dict[int, float], duration_sec: float) -> frozenset[int]:
+    """The lines claimed at or after the audio's end: a cut shorter than the sheet's (lactroi's outro, #6113).
+    Binned from the published document only; the decode keeps them, so the anchors every repair reads off it
+    are the ones it always had. Design: docs/arch/04-alignment.md §4."""
+    return frozenset(at for at, s in starts.items() if duration_sec > 0 and s >= duration_sec)
+
+
+def _bin_stacked(starts: dict[int, float], texts: list[str], dropped: list[str]) -> bool:
+    """Blank `texts` at `_stacked_claims`' lines and name each in `dropped`; True if any was binned, so the
+    caller re-decodes. Never every line still active. Design: docs/arch/04-alignment.md §4."""
+    unheld = {at: why for at, why in _stacked_claims(starts).items() if at < len(texts) and texts[at]}
+    if not unheld or len(unheld) >= sum(1 for text in texts if text):
+        return False
+    for at in sorted(unheld):
+        dropped.append(f"[{at}] {texts[at][:40]!r} ({unheld[at]})")
+        texts[at] = ""
+    return True
+
+
+def _without_past_end(
+    generated: Generated, starts: dict[int, float], duration_sec: float, repairs: list[str]
+) -> Generated:
+    """`generated` less `_past_end_claims`' lines, named in `repairs`; unchanged if none or every line would
+    go. Design: docs/arch/04-alignment.md §4."""
+    past_end = _past_end_claims(starts, duration_sec)
+    inside = tuple(line for line in generated.lines if line.index not in past_end)
+    if not past_end or not inside or len(inside) == len(generated.lines):
+        return generated
+    gone, named = len(generated.lines) - len(inside), " ".join(f"[{at}]" for at in sorted(past_end))
+    repairs.append(f"left {gone} line(s) untimed, claimed past the audio's end: {named}")
+    return replace(generated, lines=inside)

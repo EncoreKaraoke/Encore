@@ -15,6 +15,8 @@ async function save(phone: Page, tvLyrics: Record<string, unknown>) {
 	expect(res.status(), `PUT /api/room/settings ${JSON.stringify(tvLyrics)}`).toBe(200);
 }
 
+// Polled: the sung row is replaced at each line change, and one read between resolve and evaluate gets a removed
+// row's empty style (#6106).
 const look = (tv: Page) =>
 	tv.locator(`${LY}[data-role="cur"]`).evaluate((el) => {
 		const s = getComputedStyle(el);
@@ -44,7 +46,7 @@ test.describe(() => {
 			await queueReady(theo, 'caroline');
 			await expect(tv.locator(`${LY}[data-role="cur"]`)).toBeVisible({ timeout: 60_000 });
 			// Bigger is 48 px at 960, so Huge is 125 % of it.
-			expect(await look(tv)).toEqual({ size: 60, plain: true, caps: 'uppercase', live: false });
+			await expect.poll(() => look(tv)).toEqual({ size: 60, plain: true, caps: 'uppercase', live: false });
 			await expect(tv.locator(LY)).toHaveCount(1);
 		} finally {
 			await ctx.close();
@@ -64,7 +66,7 @@ test.describe(() => {
 			await queueReady(theo, 'caroline');
 			await expect(tv.locator(`${LY}[data-role="cur"]`)).toBeVisible({ timeout: 60_000 });
 			// The defaults: Bigger, Sign, as written, one line each side, the word wipe.
-			expect(await look(tv)).toEqual({ size: 48, plain: false, caps: 'none', live: true });
+			await expect.poll(() => look(tv)).toEqual({ size: 48, plain: false, caps: 'none', live: true });
 			await save(theo, { size: 'big' });
 			await expect.poll(async () => (await look(tv)).size).toBe(38.4);
 		} finally {

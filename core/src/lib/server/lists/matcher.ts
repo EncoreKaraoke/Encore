@@ -6,7 +6,8 @@ import { ulid, type Media } from '../../contract';
 import type { EncoreApp } from '../app';
 import { resultToMedia, type SearchResult } from '../media/resolver';
 import { originKey } from '../media/online-search';
-import { SAME_SONG_SECONDS, artistOf, songKey, titleOf } from '../media/same-song';
+import { SAME_SONG_SECONDS, artistOf, foldLatin, songKey, titleOf } from '../media/same-song';
+import { sameBilling, takesOf, titleKeys } from './aliases';
 import type { TrackMatches } from './track-matches-repository';
 import type { ExternalTrack } from './types';
 
@@ -29,15 +30,26 @@ export const trackKey = (t: ExternalTrack): string =>
 		)
 		.digest('hex');
 
-/** "Artist" matches "Artist & Guest" (a billing joined in full on one side), never another artist. */
+/** The same credit; one that goes on after a space ("Lionel Hampton Orchestra", "Harris Jayaraj - Topic"); or the same
+ *  billing (`aliases.ts`). Never a piece of a band's own name ("AC" in "AC/DC", "Fire" in "Earth, Wind & Fire").
+ *  shortcut: a band whose first word is another artist's whole name ("Earth" and "Earth, Wind & Fire") still
+ *  matches through the billing; the title and length must match too. */
 function sameArtist(a: string, b: string): boolean {
 	const [x, y] = [songKey(a), songKey(b)];
-	return !!x && !!y && (x === y || x.startsWith(`${y} `) || y.startsWith(`${x} `));
+	// Latin accents folded as songKey folds them, punctuation kept, so "AC/DC" still never starts with "AC ".
+	const [p, q] = [a, b].map((s) => foldLatin(s).toLowerCase().trim());
+	return !!x && !!y && (x === y || p!.startsWith(`${q} `) || q!.startsWith(`${p} `) || sameBilling(a, b));
+}
+
+/** One spelling of the title in common (`titleKeys`), never a near one, naming the same takes (`takesOf`). */
+function sameTitle(a: string, b: string): boolean {
+	const theirs = titleKeys(b);
+	return takesOf(a) === takesOf(b) && [...titleKeys(a)].some((k) => theirs.has(k));
 }
 
 /** Same title, same artist, and lengths within SAME_SONG_SECONDS when both are known. */
 function same(title: string, artist: string | null | undefined, sec: number | undefined, t: ExternalTrack): boolean {
-	if (!songKey(title) || songKey(title) !== songKey(t.title)) return false;
+	if (!sameTitle(title, t.title)) return false;
 	if (!artist || !sameArtist(artist, t.artist)) return false;
 	return !sec || !t.durationSec || Math.abs(sec - t.durationSec) <= SAME_SONG_SECONDS;
 }

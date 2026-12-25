@@ -1,7 +1,16 @@
 // Outside lists as the routes see them (#6103): which providers are on (a server-admin setting, every one off until
 // an admin turns it on), their lists, and a list's tracks matched to songs. The providers only parse; this file and
 // `host.ts` do the rest for all of them. See docs/SERVER.md#outside-lists.
-import type { AdminListProvider, ListDetail, ListKind, ListRef, ListTrack } from '../../contract/lists';
+import {
+	LIST_KINDS,
+	type AdminListProvider,
+	type ListDetail,
+	type ListOptions,
+	type ListRef,
+	type ListShelf,
+	type ListShelves,
+	type ListTrack
+} from '../../contract/lists';
 import type { EncoreApp } from '../app';
 import { perApp } from '../per-app';
 import { libraryFor, songIn, type CatalogDeps } from '../songs/catalog';
@@ -13,8 +22,6 @@ import { ProviderError, type BrowseQuery, type ExternalTrack, type ListProvider,
 /** What the service reads of the app: the catalog's view of songs, the settings row, the match cache and lookup. */
 export type ListsDeps = CatalogDeps & Pick<EncoreApp, 'media' | 'settings' | 'trackMatches' | 'ytmusic'>;
 
-const KINDS: readonly ListKind[] = ['editorial', 'chart', 'community', 'generated', 'tag'];
-export const isKind = (k: unknown): k is ListKind => KINDS.includes(k as ListKind);
 /** `<provider>:<key>`, as a phone sends it back. */
 const LIST_ID = /^([a-z][a-z0-9-]{1,23}):(.{1,80})$/s;
 
@@ -99,9 +106,20 @@ export class ListsService {
 		};
 	}
 
+	/** Whether `p` can answer `q` at all: a country or tag asks only a provider that makes lists by them. */
+	#answers(p: ListProvider, q: BrowseQuery & { provider?: string }): boolean {
+		const can = p.info.capabilities;
+		return (
+			(!q.provider || q.provider === p.info.id) &&
+			(!q.kind || can.kinds.includes(q.kind)) &&
+			(!q.region || can.byRegion) &&
+			(!q.tag || can.byTag)
+		);
+	}
+
 	/** Every usable provider's lists for a query, or one provider's. A provider that fails is left out, not fatal. */
 	async browse(q: BrowseQuery & { provider?: string }): Promise<ListRef[]> {
-		const asked = this.#providers.filter((p) => this.#usable(p) && (!q.provider || q.provider === p.info.id));
+		const asked = this.#providers.filter((p) => this.#usable(p) && this.#answers(p, q));
 		const each = await Promise.all(
 			asked.map(async (p) => {
 				const key = `b:${JSON.stringify([q.kind ?? '', q.region ?? '', q.tag ?? '', q.limit])}`;
@@ -120,6 +138,49 @@ export class ListsService {
 			})
 		);
 		return each.flat();
+	}
+
+	/** What the usable providers can make, read off their `ProviderInfo`: the party setting offers only these. A kind
+	 *  an optional key unlocks (ListenBrainz's tags) counts only with that key set. */
+	options(): ListOptions {
+		const providers = this.#providers
+			.filter((p) => this.#usable(p))
+			.map(({ info }) => {
+				const c = info.capabilities;
+				const locked = this.#host.keySet(info) ? [] : (info.auth.unlocks ?? []);
+				return {
+					id: info.id,
+					name: info.name,
+					kinds: c.kinds.filter((k) => !locked.includes(k)),
+					byRegion: c.byRegion,
+					byTag: c.byTag && !locked.includes('tag')
+				};
+			});
+		return {
+			kinds: LIST_KINDS.filter((k) => providers.some((p) => p.kinds.includes(k))),
+			byRegion: providers.some((p) => p.byRegion),
+			byTag: providers.some((p) => p.byTag),
+			providers
+		};
+	}
+
+	/** Discover's outside shelves for the room's pick, in its order: each kind, country and tag a usable provider
+	 *  answers, holding only lists of that kind, country or tag. A pick nobody answers, or an empty shelf, is left out. */
+	async shelves(picked: ListShelves, limit: number): Promise<ListShelf[]> {
+		type Ask = [ListShelf['by'], string, Omit<BrowseQuery, 'limit'>];
+		const asks: Ask[] = [
+			...picked.kinds.map((kind): Ask => ['kind', kind, { kind }]),
+			...picked.regions.map((region): Ask => ['region', region, { region }]),
+			...picked.tags.map((tag): Ask => ['tag', tag, { tag }])
+		];
+		const each = await Promise.all(
+			asks.map(async ([by, value, q]) => ({
+				by,
+				value,
+				lists: (await this.browse({ ...q, limit })).filter((r) => r[by] === value)
+			}))
+		);
+		return each.filter((s) => s.lists.length > 0);
 	}
 
 	/** One list with its tracks matched for `viewer`; null for no such list (or its provider is off); `down` when the

@@ -1475,7 +1475,13 @@ async function openPanel(page: Page, proto: Page): Promise<void> {
 	if (at) {
 		await page.keyboard.press('Escape');
 		await modal.waitFor({ state: 'detached', timeout: SETTLE_MS });
-		// A cold sheet's close can navigate (G-36's lands on Discover): wait until the address holds still.
+		// The sheet leaves before its close has navigated. A cold one's close is a `goto` home (closeOverlay), and its route
+		// resolution and load take as long as the server does (#6202: 347 ms in a nightly); the re-entry below, racing it,
+		// lands on Discover with no sheet. The router rewrites the entry when that navigation commits, and a warm close's
+		// Back leaves it: wait until the sheet's entry is no longer the current one, then until the address holds still.
+		await page.waitForFunction((was) => JSON.stringify(history.state) !== was, JSON.stringify(at[1]), {
+			timeout: SETTLE_MS
+		});
 		let href = '';
 		await expect.poll(async () => href === (href = page.url()), { intervals: [250], timeout: SETTLE_MS }).toBe(true);
 	}

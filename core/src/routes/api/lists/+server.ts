@@ -3,7 +3,8 @@
 // See docs/SERVER.md#outside-lists.
 import type { RequestHandler } from '@sveltejs/kit';
 import { asCaller, fail, ok, takeSearch } from '$lib/server/songs/http';
-import { isKind, listsOf } from '$lib/server/lists/service';
+import { isListKind } from '$lib/contract/lists';
+import { listsOf } from '$lib/server/lists/service';
 
 const LIMIT_MAX = 50;
 
@@ -17,7 +18,7 @@ export const GET: RequestHandler = (event) =>
 		const tag = p.get('tag')?.trim() || undefined;
 		const provider = p.get('provider') ?? undefined;
 		if (
-			(kind !== null && !isKind(kind)) ||
+			(kind !== null && !isListKind(kind)) ||
 			!Number.isInteger(limit) ||
 			limit < 1 ||
 			limit > LIMIT_MAX ||

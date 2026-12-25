@@ -251,6 +251,13 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   intro, or while it plays or is paused (`startedId` is the song on stage, #5347), gets it as a `turn.you-up` event
   after the answer, once per socket (`youUpFor`), since the delta went to the socket it had then (#4628). The ring
   logs neither.
+- **You're up after this (#6237, `upAfterOf`).** While a song is on stage, the phones of the room's next playable turn
+  (`onDeckOf`: a song still being made is passed over, as the player passes it), its singer and joined partner, have
+  `me.upAfter: { turnId, afterTurnId }`, the song on stage being `afterTurnId`. It is state, not an event: a hello's
+  or resync's snapshot has it again, and a line change, a song made or the stage moving on takes it back with a
+  `me.patch` of `upAfter: null`. Every other singer's `me` has `upAfter: null`, never no key, so a resume's replay
+  (whose `me.patch` is the whole `me`) clears a phone that was told before it dropped. Not while the song on stage is the night's last (`endAfter`, D-39) or the night is
+  ending (D-23), and not to whoever sings the song on stage. The time left is `now`'s, which every phone has.
 - **The intro and Start (D-37, `player-transport.ts`).** A phone that shows Start says so in its `hello` (`start: true`), and so
   does the new TV, which shows the intro (T-03). A song whose singer or joined partner holds such a phone, in a room
   with such a TV, waits, paused at 0, in its intro (`playback.introUntil`,
@@ -1716,7 +1723,7 @@ every 10 s and whenever the stage changes.
   (`?tz=`, #2346), else the latest joined phone's; before any phone has, the core's own clock, which is UTC in a container. A due phase asks the host, else whoever
   last turned auto on, with `event phase.prompt` to that person only and `phasePending` (`to`, `askedAt`,
   `switchesAt`, never whom it asks) for everyone; the asked person's `MeView.phasePrompt` adds `askedOf`, so a reload
-  rebuilds their prompt (DL-BLD-67); with nobody to
+  rebuilds their prompt (DL-BLD-67), and every other singer's is `null`, so a resume clears an answered one; with nobody to
   ask it just switches. No answer in 1 min switches. "Switch now" (`POST /api/room/phase/pending/switch`) switches
   once no song is on, and "Not yet" (`POST /api/room/phase/pending/not-yet`) holds it 20 min; each answers
   `ApiOk<PhaseState>`. The clock suggests at the room's own times (D-43, `times` in `realtime/phases.ts`). shortcut: D-22's energy
@@ -2833,21 +2840,39 @@ song the box can make. The code is `src/lib/server/lists/`; the wire types are `
   drops everything kept from it.
 - **One matcher** (`lists/matcher.ts`). The library first, by MBID, then by parsed title, artist and a length within
   5 s. Only `youtube` and `local` songs count, since a Spotify row is metadata only. Then one YouTube Music lookup
-  per track, at most 2 at once. Only the top hit can match, and only with the same title, artist and length. A
-  match becomes a `media` row, as `part=online` does. The answer, matched or miss, is kept 30 days in
-  `track_matches` by a SHA-256 of artist, title and a 5 s length bucket, so no provider's names are copied to disk
-  (Deezer allows no local copy). A lookup that fails is not stored. A miss is shown and
-  never addable: it carries no `song`.
+  per track, at most 2 at once. Only the top hit can match, and only with the same title, artist and length.
+  "Same" takes only the spellings catalogues use for one song (`lists/aliases.ts`): a release tail ("Explicit Ver.",
+  "2006 Remaster"), either side of a bilingual title, Hangul in Revised Romanization, and a credit billing the
+  other's first-billed artist, bracket alias included. A credit splits at feat, ft, featuring and with, a comma, and
+  a spaced `&` or `/` ("AC/DC" stays one name). Both must bill the same first artist; a second-billed one counts only
+  on a two-name credit, so "Fire" never matches "Earth, Wind & Fire". Both titles name the same takes, bracketed or
+  not: "(English Ver.)", "(Live)" or "(Remix)" on one side only is another recording. No similarity score. A match
+  becomes a `media` row, as `part=online` does. The answer, matched or miss, is kept 30 days in `track_matches` by a
+  SHA-256 of artist, title and a 5 s length bucket, so no provider's names are copied to disk (Deezer allows no local
+  copy). A lookup that fails is not stored. A miss is shown and never addable: it carries no `song`.
 - **`GET /api/admin/lists`** (admin): every provider with `on`, `keySet` (never the key), `keyRequired`, `keyEnv`,
   `kinds`, `termsUrl` and its last failure as `health`. **`PUT /api/admin/lists`** takes exactly
   `{ id: string, on: boolean }` and answers the same list. An unknown id is `404`.
-- **`GET /api/lists?provider=&kind=&region=&tag=&limit=`** (joined): `ListRef[]` from every provider that is on. A
-  provider that fails is left out. `limit` is 1–50 (default 20), `region` two letters, `tag` at most 40 characters.
+- **`GET /api/lists?provider=&kind=&region=&tag=&limit=`** (joined): `ListRef[]` from every provider that is on and
+  can answer the query: a kind only it makes, a country only `byRegion`, a tag only `byTag`. A provider that fails is
+  left out. `limit` is 1–50 (default 20), `region` two letters, `tag` at most 40 characters.
+- **The party setting** is `RoomSettings.listShelves` (`room_settings.list_shelves`, JSON): the kinds, up to 6
+  countries and up to 8 tags Discover shows, open to everyone like every room setting (`PUT /api/room/settings`,
+  replaced whole, `isListShelves`). Editorial and chart by default. **`GET /api/lists/options`** (joined) is what
+  the providers that are on can make, from their `ProviderInfo` alone (a kind an unset optional key unlocks is left
+  out), so the setting offers only those. A pick no provider answers today is kept and not shown.
+- **`GET /api/lists/shelves?limit=`** (joined): Discover's read, `ListShelf[]`, one per pick a provider that is on
+  answers, holding only lists of that kind, country or tag, in the setting's order; an empty one is left out.
+  `limit` is 1–20 (default 10).
+- **The probes' provider.** A fixture build with `ENCORE_FIXTURES=1` also offers `fixture`
+  (`dev/fixture-list-provider.ts`), which answers with no network. A plain build has no such module.
 - **`GET /api/lists/{provider}:{key}`** (joined): `ListDetail`, each track `matched` (with `song`), `miss` or
   `pending`. `matching` says lookups are still running, so ask again. An unknown list, or one whose provider is off,
   is `404`; a provider that didn't answer is `503 provider_down` with `Retry-After: 30`.
-- Both guest routes count against song search's online limit (20 in 10 s per singer, `429 rate_limited`).
-- **Not yet:** the Discover shelves and the admin switches (UI, behind the design flow), and the party setting.
+- The guest routes that may ask a provider (browse, shelves, a list) count against song search's online limit (20 in
+  10 s per singer, `429 rate_limited`).
+- **Not yet:** the Discover shelves, the party setting's controls and the admin switches (UI, behind the design flow).
+  The interface is explained in [`arch/06-lists.md`](arch/06-lists.md).
 
 ### Banned songs
 

@@ -13,6 +13,7 @@ import {
 	songOverdueOf,
 	tonightOf,
 	nextHoldWake,
+	upAfterOf,
 	waitingTurnOf,
 	youUpMissedOf,
 	youUpPeople,
@@ -163,6 +164,28 @@ test("a missed You're up: to the turn's singer or partner, once per start, never
 	expect(youUpMissedOf([turn], intro, { singerId: 'maya', role: 'tv' })).toBeUndefined();
 	expect(youUpMissedOf([turn], intro, { singerId: 'ana', role: 'phone' })).toBeUndefined();
 	expect(youUpMissedOf([turn], playback({ currentEntryId: 't1' }), { singerId: 'maya' })).toBeUndefined();
+});
+
+test("#6237: You're up after this goes to the next turn's singer and partner, not whoever sings now", () => {
+	const zombie = entry('t1', 'ana', { status: 'playing' });
+	const next = entry('t2', 'maya', { partnerId: 'theo' });
+	const stage = playback({ currentEntryId: 't1' });
+	const night = { lastTurnId: null, ending: false };
+	expect(upAfterOf([zombie, next], stage, 't2', night)).toEqual({
+		turnId: 't2',
+		afterTurnId: 't1',
+		to: ['maya', 'theo']
+	});
+	// Nothing on stage, nothing next, or the night ends after this song (D-39) or is ending (D-23): no one.
+	expect(upAfterOf([zombie, next], playback(), 't2', night)).toBeNull();
+	expect(upAfterOf([zombie, next], stage, null, night)).toBeNull();
+	expect(upAfterOf([zombie, next], stage, 't2', { lastTurnId: 't1', ending: false })).toBeNull();
+	expect(upAfterOf([zombie, next], stage, 't2', { lastTurnId: 't2', ending: false })?.turnId).toBe('t2');
+	expect(upAfterOf([zombie, next], stage, 't2', { lastTurnId: null, ending: true })).toBeNull();
+	// Back to back: Ana sings now and is next too, so only a partner who isn't on stage is told.
+	const again = entry('t2', 'ana', { partnerId: 'theo' });
+	expect(upAfterOf([zombie, again], stage, 't2', night)?.to).toEqual(['theo']);
+	expect(upAfterOf([zombie, { ...again, partnerId: undefined }], stage, 't2', night)).toBeNull();
 });
 
 test("a song's remembered key is its newest finished turn; a notice names the person once kept", () => {

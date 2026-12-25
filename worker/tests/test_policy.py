@@ -27,6 +27,7 @@ from encore_worker.domain.lyrics.policy import (
     asr_is_mandatory,
     corroboration,
     decide,
+    heard_pairs,
     improves,
     normalised_words,
     offers,
@@ -34,6 +35,15 @@ from encore_worker.domain.lyrics.policy import (
     witness_of,
 )
 from encore_worker.domain.lyrics.report import Engine, TimingReport
+
+
+def test_heard_pairs_counts_the_sheets_adjacent_word_pairs_the_transcript_says() -> None:
+    sheet = ["Uno dos tres", "cuatro cinco"]
+    assert heard_pairs(sheet, ["uno DOS tres cuatro cinco"]) == (1.0, 4)
+    assert heard_pairs(sheet, ["uno dos", "gracias", "tres cuatro"]) == (0.5, 2)
+    assert heard_pairs(sheet, ["gracias", "uno", "tres", "cinco"]) == (0.0, 0), "words alone are no pair"
+    assert heard_pairs(sheet, ["cinco cuatro tres dos uno"]) == (0.0, 0), "nor the same words backwards"
+    assert heard_pairs(["uno"], ["uno"]) == (0.0, 0)
 
 
 def ok(**over: object) -> TimingReport:

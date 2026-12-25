@@ -567,6 +567,7 @@ CREATE TABLE `room_settings` (
 	`audio_output` text DEFAULT 'tv' NOT NULL,
 	`phase_peak_at` integer DEFAULT 1320 NOT NULL,
 	`phase_late_at` integer DEFAULT 1470 NOT NULL,
+	`list_shelves` text DEFAULT '{"kinds":["editorial","chart"],"regions":[],"tags":[]}' NOT NULL,
 	FOREIGN KEY (`room_id`) REFERENCES `rooms`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint

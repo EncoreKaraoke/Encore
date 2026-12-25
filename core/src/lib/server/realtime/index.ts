@@ -44,6 +44,7 @@ export {
 	sameMembership,
 	songOverdueOf,
 	tonightOf,
+	upAfterOf,
 	waitingTurnOf,
 	youUpMissedOf,
 	youUpPeople,
