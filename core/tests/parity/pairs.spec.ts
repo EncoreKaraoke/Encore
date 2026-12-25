@@ -1839,6 +1839,8 @@ const NO_STRIP = "skipped in the Dec 15 nightly: the prototype's moment has no N
 const ONE_PAGE_WIDE = "unmarked: ENC-NGSET-003's mark is the phone's; at 1024 and 1280 the pair passes on #6189's CI";
 const NGSH_WIDE =
 	"unmarked: ENC-NGSH-004's mark is the phone's; from 37.5em the state is the canvas's solo column (ENC-NGW-011)";
+const NGSH_BANNER_WIDE =
+	"unmarked: ENC-NGSH-004's slim-line banner mark is the phone's; beside the panel it is the same line, with no wide style";
 const W1440 = ['@w1440'];
 const W1440_ALL = ['@w1440', '@w1440 panel'];
 const WIDE_ALL = ['@w1024 panel', '@w1280 panel', ...W1440_ALL];
@@ -1848,7 +1850,13 @@ const PANEL_ALL = ['@w1024 panel', '@w1280 panel', '@w1440 panel'];
 const MATRIX_UNMARKED: [string, string, string[]][] = [
 	['C-11 Unknown', NGSH_WIDE, W1440],
 	['C-13 Not found', NGSH_WIDE, W1440],
-	['G-34 Not found', NGSH_WIDE, W1440_ALL],
+	['G-34 Not found', NGSH_WIDE, WIDE_ALL],
+	['S-01 Join, offline', NGSH_BANNER_WIDE, PANEL_ALL],
+	['S-01 Discover, browsing', NGSH_BANNER_WIDE, PANEL_ALL],
+	['S-01 Waiting', NGSH_BANNER_WIDE, PANEL_ALL],
+	['S-01 You / settings pages', NGSH_BANNER_WIDE, PANEL_ALL],
+	['S-01 You / settings pages 2', NGSH_BANNER_WIDE, PANEL_ALL],
+	['S-01 Wide', NGSH_BANNER_WIDE, PANEL_ALL],
 	['H-09 Night saved (ender)', NGSH_WIDE, W1440],
 	["S-07 Party's over, you didn't sing", NGSH_WIDE, W1440],
 	['S-08-AT-05: S-08 Removed by Alex', NGSH_WIDE, W1440],
