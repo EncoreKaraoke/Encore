@@ -115,6 +115,14 @@
 	.rail :global(.tile .add[data-kind='mine']) {
 		box-shadow: inset 0 0 0 var(--enc-border-line) var(--enc-color-status-ok-fg);
 	}
+	/* A corner ＋ stays a circle: "✓ Added" as a pill would leave the tile (its label still says Added). */
+	.rail :global(.tile .add[data-pill]) {
+		padding: 0;
+		justify-content: center;
+	}
+	.rail :global(.tile .add[data-pill] .word) {
+		display: none;
+	}
 	/* Add's press shrink would shrink the tap area with it, and a tap near its edge would end outside and add nothing:
 	   the corner ＋ dims instead. */
 	.rail :global(.tile .add:active) {

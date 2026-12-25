@@ -342,7 +342,7 @@
 		<div class="rhero">
 			<EncHero>
 				<div class="hero" data-region="room-hero">
-					<TabHeader title={greeting} actions={gear} />
+					<TabHeader title={greeting} actions={gear} held={heldChip} />
 					<p class="mut" data-region="discover-status">
 						<!-- #4918: the headcount comes with the socket's snapshot, so it waits for it rather than read "0 here". -->
 						<span class="ph" data-phase={phase}>{d.sign[phase]}</span>{#if party.room}{SEP}<span class="live"
