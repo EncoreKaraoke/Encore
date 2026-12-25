@@ -6,6 +6,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { en } from '$lib/copy/en';
 import { deviceWords } from '$lib/components/enc/device-words';
+import { toastSaying } from '../../world/toast';
 import { quality, watchQuality } from '../../../parity/quality';
 
 const p = en.you.phone;
@@ -77,7 +78,6 @@ test.describe('previewed', () => {
 		const page = await world.openPhone('Sam');
 		await page.setViewportSize({ width: 1180, height: 820 });
 		await page.goto('/profile');
-		await expect(page.locator('[data-region="top-band"]')).toBeVisible({ timeout: 15_000 });
 		const profile = page.locator('[data-screen="profile"]');
 		const row = profile.getByRole('button', { name: /^Leave / });
 		await expect(row).toBeEnabled({ timeout: 15_000 });
@@ -97,7 +97,7 @@ test.describe('previewed', () => {
 		await row.click();
 		await ask.getByRole('button', { name: IN_ROW.act, exact: true }).click();
 		await expect(page).toHaveURL(/\/join$/);
-		await expect(page.getByText(en.toast.you.left)).toBeVisible();
+		await expect(toastSaying(page, en.toast.you.left)).toBeVisible();
 	});
 
 	test('1736 nits: the hero avatar is an outline ring in your colour; no hairline under a group’s last row', async ({

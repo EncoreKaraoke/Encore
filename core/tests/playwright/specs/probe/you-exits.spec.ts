@@ -7,15 +7,18 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
-import { toast } from '../../world/toast';
+import { toast, toastSaying } from '../../world/toast';
 import { accountRow, ask, leaveRow } from '../../world/exits';
 import { en } from '$lib/copy/en';
+import { splitDots } from '$lib/copy/sep';
 import { deviceWords } from '$lib/components/enc/device-words';
 import { quality, watchQuality } from '../../../parity/quality';
 
 const DIALOG = ':is([role="dialog"], [role="alertdialog"])';
 const IR = en.confirm.inRow;
 const ACCOUNT = '[data-screen="G-31"]';
+/** The state plate's Tonight line, read as its DotLine draws it (the dots are `::before`). */
+const TONIGHT = splitDots(en.you.account.stateTonight).join('');
 type Exit = 'leave' | 'logout' | 'delhist';
 const EXITS: Record<Exit, { path: string; act: string; keep: string }> = {
 	leave: { path: '/profile', act: IR.leave('').act, keep: IR.leave('').keep },
@@ -160,12 +163,12 @@ test.describe('previewed', () => {
 		await expect(row(page, 'logout')).toHaveCount(0);
 		await expect(row(page, 'delhist')).toHaveCount(0);
 		await expect(page.locator(`${ACCOUNT} h1`)).toBeFocused();
-		await expect(page.locator('[data-region="account-state"]')).toContainText(en.you.account.stateTonight);
+		await expect(page.locator('[data-region="account-state"]')).toContainText(TONIGHT);
 		await expect(page).toHaveURL(/\/you\/account$/);
 		await shot(page, 'logged-out');
 		// The room's own view agrees after a reload: this phone is not kept.
 		await page.reload();
-		await expect(page.locator('[data-region="account-state"]')).toContainText(en.you.account.stateTonight);
+		await expect(page.locator('[data-region="account-state"]')).toContainText(TONIGHT);
 		await expect(row(page, 'logout')).toHaveCount(0);
 	});
 
@@ -192,9 +195,10 @@ test.describe('previewed', () => {
 		await expect(toast(page).getByText(en.toast.you.historyDeleted)).toBeVisible();
 		await expect(ask(page)).toHaveCount(0);
 		await shot(page, 'delhist-toast');
-		await page.goBack();
-		await expect(nightsRow).toContainText('0');
+		// The real count now: the history is gone on the server.
 		await page.unroute('**/api/me/nights?*');
+		await page.goto('/you');
+		await expect(nightsRow).toContainText('0');
 		await nightsRow.click();
 		await expect(page.locator('[data-screen="G-33"] [data-region="nights-empty"]')).toContainText(
 			en.you.nights.emptyTitle
@@ -267,7 +271,7 @@ test.describe('previewed', () => {
 		);
 		await open(page, 'leave');
 		await answer(page, EXITS.leave.act).click();
-		await expect(toast(page).getByText(en.state.couldntSave)).toBeVisible();
+		await expect(toastSaying(page, en.state.couldntSave)).toBeVisible();
 		await expect(page).toHaveURL(/\/profile$/);
 		await shot(page, 'leave-error');
 		await page.unroute('**/api/room/leave');

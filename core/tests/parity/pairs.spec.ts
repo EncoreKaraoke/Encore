@@ -630,6 +630,9 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'A-17 with a host:': { p390: A17_ORDER, t768: A17_ORDER, w1024: A17_ORDER, w1280: A17_ORDER },
 	'A-12 With 1 report': { p390: `${ROW_VALUE} (Move all the words)` },
 	'A-12 No report': { p390: `${ROW_VALUE} (Move all the words)` },
+	// ENC-NGSET-011 (settings.md `account`, AT-SET-27): a kept phone's Account ends in Log out on this phone and Delete
+	// your history, asked in their rows; the prototype keeps them on You.
+	'G-31 kept': { p390: "Account's Log out and Delete your history rows (ENC-NGSET-011)" },
 	// The rows that fit at 320 and no wider phone: "Away 12 min" and "Here since 21:10" beside Tonight, and Account's
 	// "Tonight". Each passes at 390, where the prototype keeps them beside too.
 	'C-11 Someone else, no host': { p320: ROW_VALUE },

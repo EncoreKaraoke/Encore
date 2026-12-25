@@ -92,7 +92,8 @@ test.describe('previewed', () => {
 				const d = document.documentElement;
 				return { rows: heights, row: px, wide: d.scrollWidth > d.clientWidth };
 			}, YOU);
-			expect(rows.length, at).toBeGreaterThan(5);
+			// About you's five (ENC-NGSET-011 moved the exits to Profile and Account).
+			expect(rows.length, at).toBe(5);
 			for (const r of rows) expect(r, `${at}: a row under size.row`).toBeGreaterThanOrEqual(row - 0.5);
 			expect(wide, `${at}: sideways scroll`).toBe(false);
 			// The chip's colour comes with its name.

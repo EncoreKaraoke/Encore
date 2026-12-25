@@ -23,7 +23,8 @@ test('AT-W-05: a confirm asks in its row, Cancel and yes share one top and heigh
 	// destructive row's pair.
 	await page.setViewportSize({ width: 1180, height: 820 });
 	await page.goto('/you/account?at=theo&state=login');
-	await expect(page.locator('[data-region="top-band"]')).toBeVisible({ timeout: 15_000 });
+	// A pushed page in the centre, no top band; hydrated once its heading has focus.
+	await expect(page.locator('[data-screen="G-31"] h1')).toBeFocused({ timeout: 15_000 });
 	// The row, not the pair's yes.
 	const row = page.locator('button.setr', { hasText: deviceWords(en.you.account.signOut) });
 	await row.click();
@@ -53,7 +54,7 @@ test('AT-W-05: one ask at a time; a second row’s ask puts the first row back',
 	// Theo's world with a login (kept), so Account shows Log out and Delete your history (ENC-NGSET-011).
 	await page.setViewportSize({ width: 1180, height: 820 });
 	await page.goto('/you/account?at=theo&state=login');
-	await expect(page.locator('[data-region="top-band"]')).toBeVisible({ timeout: 15_000 });
+	await expect(page.locator('[data-screen="G-31"] h1')).toBeFocused({ timeout: 15_000 });
 	const logout = page.locator('button[data-confirm-row]', { hasText: deviceWords(en.you.home.logout) });
 	const delhist = page.locator('button[data-confirm-row]', { hasText: en.you.home.delhist });
 	const ask = page.locator('[data-confirm-row="open"]');

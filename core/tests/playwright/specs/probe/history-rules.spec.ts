@@ -106,12 +106,13 @@ test('AR-33: opening the drawer pushes its entry, and Back closes it', async ({ 
 test('AR-34: a confirm adds no history entry, and Back closes it without leaving the page', async ({ world }) => {
 	test.setTimeout(120_000);
 	const { page, worker } = await withTurn(world, 'Di', { waiting: true });
+	// ENC-NGSET-011: Leave asks in its row now; Account's Keep me off is a confirm sheet, on a kept phone (kept before
+	// the load, so the page knows it).
+	expect((await page.request.post('/api/me/keep', { data: {} })).ok()).toBe(true);
 	// Reached in the app, as a phone reaches any page: the entry under it is the app's own, so Back is the app's.
 	await page.goto('/you');
 	await follow(page, '/turn');
 	await expect(page.locator('[data-region="turn"], [data-stand-in="turn"]').first()).toBeVisible();
-	// ENC-NGSET-011: Leave asks in its row now; Account's Keep me off is a confirm sheet, on a kept phone.
-	expect((await page.request.post('/api/me/keep', { data: {} })).ok()).toBe(true);
 	await follow(page, '/you/account');
 	await expect(page.locator(`${ACCOUNT} h1`)).toBeFocused({ timeout: 15_000 });
 	await worker.stop();
