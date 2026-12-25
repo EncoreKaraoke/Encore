@@ -2739,6 +2739,28 @@ and the countdown and answers are `become-host.ts`.
 - shortcut: the dot's drawer row that reopens the sheet is G-20's, and the toast's Host controls is C-23's
   `/room/host` (#2066).
 
+### This box (C-01)
+
+`src/routes/(client)/room/box/+page.svelte` (ENC-NGSET-010); the reads and the doors are
+`src/lib/client/room/this-box.ts`. The handoff pins no screen ID of its own for This box, so it carries its parent's,
+C-01 Room settings.
+
+- **The Server admin's only.** Room settings ends with a quiet group holding one row, This box, when
+  `MeView.isAdmin` is true (the phone's own admin session, #5274). A host or a guest has no row, and
+  `+page.server.ts` answers 404 when `locals.caller.isAdmin` is false. The admin routes it reads check the session
+  again. On the wide canvas the row opens This box on the right, lit like any other row (AT-SET-33).
+- **Two rows save in place**, through A-16's `PUT /api/admin/rules`:
+  - Processing at once is the `boxSteps` stepper. It stops at the room's Songs in queue, and the minus says why
+    (AT-SET-03, NG-071 (5)).
+  - Remake songs at higher quality is a switch.
+- **Every other row is a door into its admin page.** The models, Lyric timing and Quality ceiling open A-09. Audio
+  source opens A-15, Workers A-07, Join address A-14, Library A-11, Accounts A-17 and Processing stats A-23. Song
+  logs opens A-23's failed songs, each of which opens its A-24 log.
+- **Values only once their read is in:** Quality ceiling from the rules, Workers ("2 connected") and Join address
+  from the admin snapshot.
+- Storage, ports and worker devices reads "Set on the box", which is read only. Sign out everywhere is confirmed in
+  its row, then goes back to Room settings.
+
 ### My playlists (G-12)
 
 `src/lib/client/playlists/MyPlaylists.svelte` at `/playlists` (ENC-PL-112), replacing the stand-in.
