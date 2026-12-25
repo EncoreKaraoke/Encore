@@ -32,7 +32,7 @@ test('AT-W-04: a phone link to a pushed page opens it in the centre column, with
 	const page = await world.openPhone('Sam');
 	await page.setViewportSize(WIDE);
 	const you = page.locator('[data-screen="G-29"]');
-	// ENC-NGSET-011: Help and about is Profile's door (Profile wears G-29 too).
+	// ENC-NGSET-011: Help and about is Profile's door. Profile wears G-29 too, and is a centre page itself.
 	for (const [from, name, path] of [
 		['/you', en.you.name.title, '/you/name'],
 		['/you', en.you.account.title, '/you/account'],
@@ -41,12 +41,13 @@ test('AT-W-04: a phone link to a pushed page opens it in the centre column, with
 	] as const)
 		await test.step(`${from} → ${name}`, async () => {
 			await page.goto(from);
-			await expect(topBand(page)).toBeVisible({ timeout: 15_000 });
+			await expect(you).toBeVisible({ timeout: 15_000 });
+			if (from === '/you') await expect(topBand(page)).toBeVisible();
 			await you.getByRole('link', { name: new RegExp(`^${name}`) }).click();
 			await centrePage(page, path);
 			await page.locator(CENTRE).getByRole('button', { name: en.nav.back }).first().click();
 			await expect(page).toHaveURL(new RegExp(`${from}$`));
-			await expect(topBand(page)).toBeVisible();
+			await expect(from === '/you' ? topBand(page) : you).toBeVisible();
 		});
 	await test.step('Room settings → Turns', async () => {
 		await page.goto('/room');
