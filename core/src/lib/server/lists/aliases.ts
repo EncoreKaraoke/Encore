@@ -41,6 +41,18 @@ export function titleKeys(title: string): Set<string> {
 	return new Set(forms.flatMap((f) => [tight(f), tight(romanizeHangul(f))]).filter(Boolean));
 }
 
+/** A tag in brackets or after " - " that names another recording: a remix, a live take, an acoustic one, or a
+ *  language version ("English Ver."). `songKey` drops brackets, so without this "(English Ver.)" was the original. */
+const TAKE =
+	/\b(remix|live|acoustic|(?:english|japanese|korean|chinese|mandarin|cantonese|spanish|thai|jp|kr|eng)\s+ver)/gi;
+
+/** The takes a title names, as one comparable string: "" for the original. */
+export function takesOf(title: string): string {
+	const tags = [...title.matchAll(/[([]([^)\]]*)[)\]]/g)].map((m) => m[1]!).concat(title.split(/\s+-\s+/).slice(1));
+	const found = tags.flatMap((t) => [...t.matchAll(TAKE)].map((m) => m[1]!.toLowerCase().replace(/\s+/g, ' ')));
+	return [...new Set(found)].sort().join(',');
+}
+
 /** The artists a credit bills, first-billed first, each with its alias in brackets ("정국 (Jung Kook)"). */
 export function billedArtists(credit: string): string[][] {
 	return credit

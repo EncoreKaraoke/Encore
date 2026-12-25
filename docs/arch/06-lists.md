@@ -66,11 +66,19 @@ within 5 s), then one strict YouTube Music lookup where only the top hit can mat
 spellings catalogues themselves use for one song (`aliases.ts`): a release tail such as " - Explicit Ver." or
 " - 2006 Remaster" (never a remix, live take, edit or language version), either side of a bilingual "原題 - Title",
 a Hangul title in Revised Romanization, and a credit that bills the other's first-billed artist ("V with Park Hyo
-Shin" and "V & Park Hyo Shin"; "정국 (Jung Kook)" carries its alias). A band's own name is not a billing: "AC/DC"
-(no spaces) stays whole, and a second-billed name counts only on a two-name credit, so "Fire" never matches
-"Earth, Wind & Fire". There
-is no similarity score. The answer is kept 30 days by a hash of artist, title and length bucket, never the
-provider's names. **A miss carries no `song`**, so nothing can add it.
+Shin" and "V & Park Hyo Shin"; "정국 (Jung Kook)" carries its alias). Both titles must name the same takes, in
+brackets as after " - ": "(English Ver.)", "(Live)" or "(Remix)" on one side only is another recording. A band's
+own name is not a billing: "AC/DC" (no spaces) stays whole, and a second-billed name counts only on a two-name
+credit, so "Fire" never matches "Earth, Wind & Fire". There is no similarity score. The answer is kept 30 days by
+a hash of artist, title and length bucket, never the provider's names. **A miss carries no `song`**, so nothing
+can add it.
+
+**Measured on lists 1-7** (6 Deezer, 1 ListenBrainz; 350 tracks; the tracks themselves are not kept in the
+repo): 324 of 350 matched (92.6%). A hand check of 100 distinct matches, spread evenly over the 7 lists, found
+**0 wrong**. The first pass found 1 wrong, a bracketed language version, which led to the take rule above. That
+rule costs 2 matches where only one side names the take. Only 1 of the 100 has a CJK title, so **the bar's "at
+least 40 CJK" part and the 70% bar for each CJK list are still pending lists 8-20**, which need the Last.fm and
+ListenBrainz keys.
 
 ## 6. The party setting comes from capabilities
 
@@ -87,6 +95,7 @@ provider's unrelated charts. A pick no provider answers today is kept, and comes
 | A provider is one module; nothing else names it                            | adding or dropping one must not touch routes or settings | `service.test.ts` "a fourth provider is one module"   |
 | An adapter reaches only its own `hosts`, over https                        | list ids come from phones                                | `host.test.ts`                                        |
 | Nothing of a `persist: false` provider is written to disk                  | Deezer and Last.fm allow no local copy                   | `service.test.ts` (`track_matches` holds hashes only) |
+| One provider's 429 backs it off alone; the others keep answering           | one provider's limit must not empty Discover             | `service.test.ts` "429", `host.test.ts`               |
 | No art where `images` is false; attribution on every list                  | Last.fm's terms                                          | `service.test.ts`                                     |
 | A miss or a pending track carries no `song`                                | a wrong song on a list is worse than a gap               | `service.test.ts`, probe `lists-miss.spec.ts`         |
 | With no network, lists are empty or `503`, never a hang, and the room runs | a box is often offline                                   | probe `lists-no-network.spec.ts`                      |

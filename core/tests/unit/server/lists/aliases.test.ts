@@ -1,7 +1,7 @@
 // #6103: the matcher's names for one song across catalogues. Each positive is a miss from the lists 1-7 run on
 // #6103 (the track as the list has it, YouTube Music's top hit as it came back); each negative must still refuse.
 import { test, expect } from 'bun:test';
-import { billedArtists, romanizeHangul, titleKeys } from '$lib/server/lists/aliases';
+import { billedArtists, romanizeHangul, takesOf, titleKeys } from '$lib/server/lists/aliases';
 import { hitMatches } from '$lib/server/lists/matcher';
 import type { SearchResult } from '$lib/server/media/resolver';
 
@@ -68,6 +68,14 @@ test('the misses from lists 1-7 now match', () => {
 	for (const [t, h] of cases) expect(hitMatches(h, t), `${t.artist} - ${t.title}`).toBe(true);
 });
 
+test('a take named on both sides is one take; a bracket that names no take is the title', () => {
+	expect(takesOf('Seven (Live at the Hall) - Remix')).toBe('live,remix');
+	expect(takesOf('Seven (feat. Latto)')).toBe('');
+	expect(takesOf('Live Forever')).toBe('');
+	expect(hitMatches(hit('Jung Kook', 'Seven (Live)', 185), track('Jung Kook', 'Seven (Live)', 184))).toBe(true);
+	expect(hitMatches(hit('Jung Kook', 'Seven (Vocal)', 185), track('Jung Kook', 'Seven', 184))).toBe(true);
+});
+
 test('still refused: another artist, another take, another length, another script with no shared spelling', () => {
 	const cases: [ReturnType<typeof track>, SearchResult][] = [
 		// Another artist, even billed beside the first-billed one elsewhere.
@@ -82,6 +90,10 @@ test('still refused: another artist, another take, another length, another scrip
 		// Another take or version of the title.
 		[track('Jay Wheeler', 'De Lejitos', 207), hit('Jay Wheeler & Omar Courtz', 'De Lejitos - Remix', 207)],
 		[track('ATEEZ', 'Wonderland', 201), hit('ATEEZ', 'Wonderland - Japanese Ver.', 201)],
+		// In brackets too, either side: the take is named, not dropped with the brackets.
+		[track('Jung Kook', 'Seven', 184), hit('Jung Kook', 'Seven (English Ver.)', 185)],
+		[track('Jung Kook', 'Seven (Live)', 184), hit('Jung Kook', 'Seven', 185)],
+		[track('Jung Kook', 'Seven (Remix)', 184), hit('Jung Kook', 'Seven (Live)', 185)],
 		// A release tail doesn't excuse another length.
 		[
 			track('Wizzard', 'I Wish It Could Be Christmas Everyday', 278),

@@ -322,6 +322,44 @@ test('a fourth provider is one module: found by the registry, switched by admin,
 	expect(() => providersFrom({ a: {} })).toThrow('exports no provider');
 });
 
+test('a persist: false list never reaches disk: its titles and artists are in no table, only the lookup hash', async () => {
+	// No library song and no top hit: the lookup is a miss, which is still kept (by hash) 30 days.
+	const { app, lists, looked } = box({ providers: [fourth.provider] });
+	lists.setOn('fourth', true);
+	await lists.detail('fourth:mix:1', 'maya');
+	await lists.matched();
+	const d = await lists.detail('fourth:mix:1', 'maya');
+	if (!d || d === 'down') throw new Error('no detail');
+	expect(d.tracks.map((t) => t.state)).toEqual(['miss']);
+	expect(looked).toHaveLength(1);
+	const sqlite = (app.db as unknown as { $client: { query(s: string): { all(): Record<string, unknown>[] } } }).$client;
+	const tables = sqlite.query("SELECT name FROM sqlite_master WHERE type = 'table'").all();
+	const disk = JSON.stringify(tables.map((t) => sqlite.query(`SELECT * FROM "${String(t.name)}"`).all()));
+	for (const s of ['Fourth mix', 'Plastic Love', 'Mariya Takeuchi', 'fourth.test']) expect(disk).not.toContain(s);
+	expect(app.db.select().from(trackMatches).all()).toHaveLength(1);
+});
+
+test("one provider's 429 leaves the others answering while it backs off, not asked again", async () => {
+	const { lists, asked } = box({
+		providers: [deezer, fourth.provider],
+		fetchReply: (u) =>
+			u.hostname === 'api.deezer.com' ? new Response('', { status: 429, headers: { 'retry-after': '60' } }) : replies(u)
+	});
+	lists.setOn('deezer', true);
+	lists.setOn('fourth', true);
+	expect((await lists.browse({ limit: 10 })).map((l) => l.provider)).toEqual(['fourth']);
+	expect(lists.admin().find((p) => p.id === 'deezer')).toMatchObject({ health: 'rate_limited' });
+	expect(lists.admin().find((p) => p.id === 'fourth')?.health).toBeUndefined();
+	const deezerAsked = () => asked.filter((u) => new URL(u).hostname === 'api.deezer.com').length;
+	const before = deezerAsked();
+	// While Deezer backs off it is not asked again, and Fourth's list still comes in full.
+	const d = await lists.detail('fourth:mix:1', 'maya');
+	if (!d || d === 'down') throw new Error('no detail');
+	expect(d.tracks).toHaveLength(1);
+	await lists.browse({ limit: 10 });
+	expect(deezerAsked()).toBe(before);
+});
+
 test('options come from the providers that are on, a kind an unset optional key unlocks left out', () => {
 	const { lists } = box({ env: { LASTFM_API_KEY: 'k' } });
 	expect(lists.options()).toEqual({ kinds: [], byRegion: false, byTag: false, providers: [] });

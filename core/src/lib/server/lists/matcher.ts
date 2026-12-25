@@ -7,7 +7,7 @@ import type { EncoreApp } from '../app';
 import { resultToMedia, type SearchResult } from '../media/resolver';
 import { originKey } from '../media/online-search';
 import { SAME_SONG_SECONDS, artistOf, songKey, titleOf } from '../media/same-song';
-import { sameBilling, titleKeys } from './aliases';
+import { sameBilling, takesOf, titleKeys } from './aliases';
 import type { TrackMatches } from './track-matches-repository';
 import type { ExternalTrack } from './types';
 
@@ -40,10 +40,10 @@ function sameArtist(a: string, b: string): boolean {
 	return !!x && !!y && (x === y || p!.startsWith(`${q} `) || q!.startsWith(`${p} `) || sameBilling(a, b));
 }
 
-/** One spelling of the title in common (`titleKeys`), never a near one. */
+/** One spelling of the title in common (`titleKeys`), never a near one, naming the same takes (`takesOf`). */
 function sameTitle(a: string, b: string): boolean {
 	const theirs = titleKeys(b);
-	return [...titleKeys(a)].some((k) => theirs.has(k));
+	return takesOf(a) === takesOf(b) && [...titleKeys(a)].some((k) => theirs.has(k));
 }
 
 /** Same title, same artist, and lengths within SAME_SONG_SECONDS when both are known. */
