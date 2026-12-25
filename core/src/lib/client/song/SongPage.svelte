@@ -234,6 +234,14 @@
 		color: var(--enc-color-text-secondary);
 		text-wrap: pretty;
 	}
+	/* #6227: DotLine hides a line's first dot by clipping it at the line's start edge, so centred text would show it.
+	  The line is centred as a block, shrunk to its text, and stays start-aligned inside. */
+	.when :global(.dl) {
+		inline-size: fit-content;
+		max-inline-size: 100%;
+		margin-inline: auto;
+		text-align: start;
+	}
 	/* #6174's box line, as the sheet's: plain secondary text under the place line. */
 	.full {
 		order: 2;
