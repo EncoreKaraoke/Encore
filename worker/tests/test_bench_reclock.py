@@ -3,7 +3,8 @@
 Hermetic: the envelopes are synthesised, so no audio and no model is read. What matters is that the map comes
 from the stem (the first onset after silence, and a scale where the energy rises), that it refuses rather than
 guesses where the stem gives no anchor or the scale sits on the band's edge, and that lines keep their text.
-LOG.md, "rap-god: a sheet on another clock".
+`--free` fits both where the stem is never silent. LOG.md, "rap-god: a sheet on another clock" and
+"Line-sync wrecks were sheets on another clock".
 """
 
 from __future__ import annotations
@@ -70,6 +71,24 @@ def test_no_silence_before_the_first_line_is_no_anchor() -> None:
 def test_a_scale_outside_the_band_is_refused() -> None:
     truth = [2.0 + (t - 2.0) * 1.006 for t in SHEET]  # past the band: the fit runs to its edge
     assert isinstance(reclock.fit(_envelope(truth, 220.0), SHEET, HOP), str)
+
+
+#: Irregular line starts (2.5-4.5 s apart), so only the true map lands them all.
+IRREGULAR = list(np.cumsum(np.random.default_rng(7).uniform(2.5, 4.5, 50)) + 5.0)
+
+
+def test_free_reads_offset_and_scale_with_no_silence_first() -> None:
+    truth = [IRREGULAR[0] - 1.0 + (t - IRREGULAR[0]) * 0.99 for t in IRREGULAR]  # -1 s and 1% faster
+    clock = reclock.fit_free(_envelope(truth, 220.0, floor=0.3), IRREGULAR, HOP)
+    assert not isinstance(clock, str) and clock.free
+    assert clock.scale == pytest.approx(0.99, abs=0.0005)
+    assert clock.at(IRREGULAR[-1]) == pytest.approx(truth[-1], abs=0.05)
+    assert clock.as_json()["band"] == list(reclock.FREE_BAND)
+
+
+def test_free_refuses_a_sheet_whose_phrases_repeat() -> None:
+    """Every 3 s a line: shifted a whole line, every map lands as many starts, so no clock is clear."""
+    assert isinstance(reclock.fit_free(_envelope(SHEET, 200.0, floor=0.3), SHEET, HOP), str)
 
 
 def test_apply_writes_the_committed_map_without_a_stem(

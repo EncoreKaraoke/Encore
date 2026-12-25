@@ -7,5 +7,23 @@
   "scale": 1.0023,
   "band": [0.998, 1.004],
   "doc": "docs/benchmarks/forced-alignment/LOG.md, rap-god: a sheet on another clock"
+ },
+ "amll-hi-palpal": {
+  "method": "offset + scale fitted on stem onsets after a breath (no decode)",
+  "first_start": 33.02,
+  "anchor": 32.055,
+  "offset": -0.965,
+  "scale": 0.99008,
+  "band": [0.98, 1.02],
+  "doc": "docs/benchmarks/forced-alignment/LOG.md, Line-sync wrecks were sheets on another clock"
+ },
+ "wc-hi-tumhiho": {
+  "method": "offset + scale fitted on stem onsets after a breath (no decode)",
+  "first_start": 11.2,
+  "anchor": 11.293,
+  "offset": 0.093,
+  "scale": 1.01131,
+  "band": [0.98, 1.02],
+  "doc": "docs/benchmarks/forced-alignment/LOG.md, Line-sync wrecks were sheets on another clock"
  }
 }
