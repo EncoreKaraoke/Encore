@@ -173,6 +173,7 @@ export const confirm = {
 	// screen, Add) reuse it.
 	inRow: {
 		endAct: 'End',
+		stopAct: 'Stop',
 		leave: (room: string) => ({ row: `Leave ${room}`, ask: `Leave ${room}?`, keep: 'Stay', act: 'Leave' }),
 		remove: (name: string) => ({ ask: `Remove ${name} from the room?`, act: 'Remove' }),
 		asked: (host: string) => `Asked ${host}`,

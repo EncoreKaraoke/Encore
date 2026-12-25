@@ -38,6 +38,8 @@ export const host = {
 		// R5-61: a switch says what it stops; C-24's sheet titles keep the control's own label.
 		lockLabel: (control: string): string | undefined =>
 			({ line: 'Editing the line', people: 'Removing people' })[control],
+		// ENC-NGSET-008 Who can do what: the two rows not named by their control's label.
+		whoLabel: (row: string): string | undefined => ({ settings: 'Change settings', people: 'Remove people' })[row],
 		locksNote: (me: string) =>
 			`Guests still see a locked control, with a lock and “Ask ${me}”. It's a friendly “please don't touch”, not a password.`,
 		waiting: (n: number) => `${n} waiting`,
@@ -67,6 +69,8 @@ export const host = {
 	},
 	// C-24 Locked by the host (C13 `lock`, C1d, C6)
 	locked: {
+		// ENC-NGSET-008 (AT-SET-23): a locked control's tap, in place of C-24's sheet.
+		toast: (host: string) => `${host} locked this`,
 		title: (label: string) => `${label} is locked`,
 		// Not on C-24's sheet (R5-68). The refused-op toast and the hub's and Screens' own locked sheets still say it.
 		body: (host: string) => `${host} locked it. Your own songs still work.`,
