@@ -2,6 +2,7 @@
 // rule is unit-tested once. The page reads the party store and hands these their inputs.
 import { t } from '$lib/copy';
 import type { CrateSummary, Phase, PlaylistSummary, Shelf, Song } from '$lib/contract';
+import type { ShelfId } from '$lib/contract/shelves';
 
 /** The load's `depends` key: a phase or featured-crate change refetches the lists (D-09, D-10). */
 export const DISCOVER_LISTS = 'enc:discover-lists';
@@ -35,17 +36,39 @@ export const shownSongs = (shelf: Shelf): Song[] => shelf.songs.slice(0, SHOWN[s
  *  is and your playlists where `your-playlists` is (§3.10, before You sang last time). With no marker each goes after
  *  the song shelves. */
 export type DiscoverBlock = { kind: 'shelf'; shelf: Shelf } | { kind: 'crates' } | { kind: 'playlists' };
-export function discoverBlocks(shelves: Shelf[], hasCrates: boolean, hasPlaylists = false): DiscoverBlock[] {
+/** `hidden`: AT-W-30, a shelf this phone turned off in Home shelves draws nothing, its crate or playlist tiles too. */
+export function discoverBlocks(
+	shelves: Shelf[],
+	hasCrates: boolean,
+	hasPlaylists = false,
+	hidden: (id: ShelfId) => boolean = () => false
+): DiscoverBlock[] {
+	const crates = hasCrates && !hidden('crates');
+	const lists = hasPlaylists && !hidden('your-playlists');
 	const out: DiscoverBlock[] = [];
 	for (const s of shelves) {
+		if (hidden(s.id)) continue;
 		if (s.songs.length > 0) out.push({ kind: 'shelf', shelf: s });
-		else if (s.id === 'crates' && hasCrates) out.push({ kind: 'crates' });
-		else if (s.id === 'your-playlists' && hasPlaylists) out.push({ kind: 'playlists' });
+		else if (s.id === 'crates' && crates) out.push({ kind: 'crates' });
+		else if (s.id === 'your-playlists' && lists) out.push({ kind: 'playlists' });
 	}
-	if (hasCrates && !out.some((b) => b.kind === 'crates')) out.push({ kind: 'crates' });
-	if (hasPlaylists && !out.some((b) => b.kind === 'playlists')) out.push({ kind: 'playlists' });
+	if (crates && !out.some((b) => b.kind === 'crates')) out.push({ kind: 'crates' });
+	if (lists && !out.some((b) => b.kind === 'playlists')) out.push({ kind: 'playlists' });
 	return out;
 }
+
+/** AT-W-30: Home shelves' list, in the r6 order. The crate shelves are the ones a host can feature on every phone. */
+export const HOME_SHELVES = [
+	'featured-crate',
+	'room-loves',
+	'ready-tonight',
+	'you-sang-last-time',
+	'sung-tonight',
+	'your-playlists',
+	'crates'
+] as const satisfies readonly ShelfId[];
+export const isShelfId = (v: unknown): v is ShelfId => (HOME_SHELVES as readonly unknown[]).includes(v);
+export const featurable = (id: ShelfId): boolean => id === 'featured-crate' || id === 'crates';
 
 /** The crate the lead shelf shows, as the server picks it (the featured crate, else the room phase's first crate),
  *  and only when its name is the shelf's title: the browse list leaves out a crate under 3 ready songs. */
