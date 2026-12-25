@@ -82,7 +82,8 @@ export const song = {
 export const discover = {
 	seeAll: 'See all',
 	shelfMore: (title: string) => `More for ${title}`,
-	error: "Some ideas didn't load.",
+	// ENC-NGSH-004 (room-loading): the line before its Try again; ShelfError puts the dot between them.
+	error: "Couldn't load",
 	// ── G-05 Discover (§8); its search door is `browse.search` ──
 	youChip: (name: string) => `You: ${name}. Change your name or colour`,
 	/** "What'll you sing, Sam?": the name part is its own span, folded away at 320. */

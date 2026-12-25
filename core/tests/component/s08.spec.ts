@@ -12,7 +12,7 @@ const SHOTS = process.env.S08_SHOTS;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 const REMOVED = '/removed?at=theo&state=removed';
 const S08 = '[data-screen="S-08"]';
-const start = (page: Page) => page.getByRole('link', { name: en.state.removed.start });
+const start = (page: Page) => page.getByRole('link', { name: en.state.removed.joinAnother });
 const again = (page: Page) => page.getByRole('link', { name: en.state.removed.joinAgain });
 const VIEWPORTS = {
 	p320: { width: 320, height: 640 },
@@ -48,28 +48,31 @@ async function open(page: Page, url = REMOVED): Promise<void> {
 	await expect(page.locator(`${S08} h1`)).toBeFocused();
 }
 
-test('S-08-AT-06: the copy names Alex; a cold load says Someone and Join again goes to /join', async ({ page }) => {
+test('S-08-AT-06: the copy names Alex; a cold load says The host and Join again goes to /join', async ({ page }) => {
 	await page.setViewportSize(VIEWPORTS.p390);
 	await open(page);
-	await expect(page.locator(`${S08} h1`)).toHaveText(en.state.removed.title('Alex'));
-	await expect(page.locator(S08)).toContainText(en.state.removed.body);
+	await expect(page.locator(`${S08} h1`)).toHaveText(en.state.removed.title);
+	await expect(page.locator(S08)).toContainText(en.state.removed.body('Alex'));
 	await expect(start(page)).toBeVisible();
 	await expect(again(page)).toBeVisible();
 	await expect(page.locator('[data-region="nowbar"]')).toHaveCount(0);
+	// ENC-NGSH-004 (removed): the title and line alone, no disc.
+	await expect(page.locator(`${S08} [data-region="moment-head"] .disc`)).toHaveCount(0);
 	await open(page, '/removed?at=duet&state=removed');
-	await expect(page.locator(`${S08} h1`)).toHaveText(en.state.removed.title('Alex'));
+	await expect(page.locator(S08)).toContainText(en.state.removed.body('Alex'));
 	await open(page, '/removed');
-	await expect(page.locator(`${S08} h1`)).toHaveText(en.state.removed.title(en.state.someone));
+	await expect(page.locator(S08)).toContainText(en.state.removed.body());
+	await expect(page.locator(S08)).toContainText('The host removed you.');
 	await expect(again(page)).toHaveAttribute('href', '/join');
 });
 
-test('S-08-AT-01: at 320 × 640, Back to the start is in the viewport', async ({ page }) => {
+test('S-08-AT-01: at 320 × 640, Join another room is in the viewport', async ({ page }) => {
 	await page.setViewportSize(VIEWPORTS.p320);
 	await open(page);
 	await expect(start(page)).toBeInViewport({ ratio: 1 });
 });
 
-test('S-08-AT-07: focus is on the heading; Tab reaches Back to the start, then Join again, which opens G-01 at /join/PINE42', async ({
+test('S-08-AT-07: focus is on the heading; Tab reaches Join another room, then Join again, which opens G-01 at /join/PINE42', async ({
 	page
 }) => {
 	await page.setViewportSize(VIEWPORTS.p390);
@@ -87,7 +90,7 @@ test('S-08-AT-07: focus is on the heading; Tab reaches Back to the start, then J
 	expect(await page.evaluate(() => history.length), 'Join again replaces /removed').toBe(before);
 });
 
-test('Back to the start replaces /removed with G-02 at /join (S-08 §6)', async ({ page }) => {
+test('Join another room replaces /removed with G-02 at /join (S-08 §6)', async ({ page }) => {
 	await page.setViewportSize(VIEWPORTS.p390);
 	await open(page);
 	const before = await page.evaluate(() => history.length);

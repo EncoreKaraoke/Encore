@@ -1,5 +1,5 @@
-<!-- S-08 Removed from the room (D-24): who took you out, what happened to your songs, and the way back. Back to the
-  start is the main way out, Join again the quiet one; both replace this entry (S-08 §6). -->
+<!-- S-08 Removed from the room (D-24): what happened, what happened to your songs, and the way back. Join another
+  room is the main way out, Join again the quiet one; both replace this entry (S-08 §6). -->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -11,14 +11,11 @@
 	import { here } from '$lib/client/wide/here';
 	import { forgetRemoved, removedWaiting, restoreCheck } from '$lib/client/moment/restored';
 	import { Button } from '$lib/components/ui/button';
-	import People from '$lib/components/enc/icons/People.svelte';
-	import Back from '$lib/components/enc/icons/Back.svelte';
 
 	let { data } = $props();
 
 	/** What the removal's navigation carried; a dev fixture's `?state=removed` stands in for it. A cold load has none. */
 	const removed = $derived(page.state.removed ?? data.fixture);
-	const title = $derived(t.state.removed.title(removed?.name || t.state.someone));
 	const again = $derived(removed?.code ? `${resolve('/join')}/${encodeURIComponent(removed.code)}` : resolve('/join'));
 
 	const ASK_EVERY_MS = 1_000;
@@ -55,10 +52,11 @@
 	});
 </script>
 
-<MomentShell screen="S-08" icon={People} title={title} text={here(t.state.removed.body)}>
+<!-- ENC-NGSH-004 (removed): the title and line alone, no disc; the main way out is "Join another room". -->
+<MomentShell screen="S-08" title={t.state.removed.title} text={here(t.state.removed.body(removed?.name))}>
 	{#snippet actions()}
 		<Button variant="primary" size="action" block href={resolve('/join')} data-sveltekit-replacestate
-			><Back />{t.state.removed.start}</Button
+			>{t.state.removed.joinAnother}</Button
 		>
 		<Button variant="quiet" size="action" block href={again} data-sveltekit-replacestate
 			>{t.state.removed.joinAgain}</Button

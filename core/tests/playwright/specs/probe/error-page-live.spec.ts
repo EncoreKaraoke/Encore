@@ -11,7 +11,7 @@ test('a 404 outside /tv and /admin is S-03, from the server and from the router'
 	const ctx = await browser.newContext({ baseURL: world.baseURL });
 	const page = await ctx.newPage();
 	expect((await page.goto('/no-such-page'))?.status()).toBe(404);
-	await expect(page.locator(MOMENT).getByRole('heading', { name: "That doesn't exist" })).toBeVisible();
+	await expect(page.locator(MOMENT).getByRole('heading', { name: 'Nothing here', exact: true })).toBeVisible();
 	// The router's own 404: a link followed on a live page draws the page on the client.
 	await page.goto('/?at=theo');
 	await page.evaluate(() => {
@@ -19,7 +19,7 @@ test('a 404 outside /tv and /admin is S-03, from the server and from the router'
 		document.body.append(a);
 	});
 	await page.getByRole('link', { name: 'nowhere' }).click();
-	await expect(page.locator(MOMENT).getByRole('heading', { name: "That doesn't exist" })).toBeVisible();
+	await expect(page.locator(MOMENT).getByRole('heading', { name: 'Nothing here', exact: true })).toBeVisible();
 	await ctx.close();
 });
 
@@ -27,7 +27,7 @@ test('a failed load outside /tv and /admin is S-02', async ({ world, browser }) 
 	const ctx = await browser.newContext({ baseURL: world.baseURL });
 	const page = await ctx.newPage();
 	expect((await page.goto('/?at=theo&state=error'))?.status()).toBe(500);
-	await expect(page.locator(MOMENT).getByRole('heading', { name: 'Something broke' })).toBeVisible();
+	await expect(page.locator(MOMENT).getByRole('heading', { name: 'Something went wrong' })).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Back to the room' })).toBeVisible();
 	await ctx.close();
 });

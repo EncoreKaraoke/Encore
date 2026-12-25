@@ -94,8 +94,8 @@ test("AR-27: a caller's headers survive in every HeadersInit shape, and its own 
 test('AR-27: an unknown or missing code reads as the internal error, never a throw', () => {
 	const unknown = { ok: false, code: 'brand_new_code', retryable: false } as unknown as ApiError;
 	const missing = { ok: false, retryable: false } as unknown as ApiError;
-	expect(errorCopy(unknown)).toBe('Something broke');
-	expect(errorCopy(missing)).toBe('Something broke');
+	expect(errorCopy(unknown)).toBe('Something went wrong');
+	expect(errorCopy(missing)).toBe('Something went wrong');
 });
 
 test('AR-27: a refusal that is not retryable does not say "Try again"', () => {

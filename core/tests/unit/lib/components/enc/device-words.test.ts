@@ -26,7 +26,7 @@ test('AT-W-29: the account copy the canvas shows says no "phone" once swapped', 
 		en.you.home.logout,
 		en.toast.you.loggedOut,
 		en.line.offlineMine,
-		en.state.removed.body
+		en.state.removed.body('Alex')
 	];
 	for (const s of strings) expect(deviceWords(String(s)), s).not.toMatch(/phone/i);
 });

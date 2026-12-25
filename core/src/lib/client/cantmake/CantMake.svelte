@@ -58,6 +58,8 @@
 		<!-- Mounted in both states, so a change either way is announced (at mount the title takes focus instead). -->
 		<p class="vh" role="status">{off ? s.title : s.onTitle}</p>
 	</div>
+	<!-- ENC-NGSH-004 (cantmake): the shot's line under the title, while off. -->
+	{#if off}<p class="lead" data-region="cantmake-lead">{s.body}</p>{/if}
 	<!-- §3: S-01's connection plate under the title when offline; the shell's own is under this page (#5089). -->
 	<ScreenBanner over />
 
@@ -166,14 +168,20 @@
 		border-radius: calc(max(0.5lh, var(--enc-size-icon-xs) / 2) + var(--enc-space-3xs));
 	}
 	.who,
-	.note {
+	.note,
+	.lead {
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}
-	.note {
+	.note,
+	.lead {
 		margin: 0;
 		max-width: var(--enc-size-measure);
 		text-wrap: pretty;
+	}
+	/* Close under the title, as the shot's `.mut` under its `.big`: the body's gap less a step. */
+	.lead {
+		margin-top: calc(var(--enc-space-xs) - var(--enc-space-lg));
 	}
 	/* The primary stays in view however long the list runs (R4A-05). */
 	.foot {
