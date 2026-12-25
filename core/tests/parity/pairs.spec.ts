@@ -1823,6 +1823,7 @@ const MINI_WIDE = "unmarked: the mini-player's mark is the phone's; at 1024 and 
 const TABS_WIDE = "unmarked: the tab bar's mark is the phone's; at 1024 and 1280 the pair passes on #6165's CI";
 const NO_STRIP = "skipped in the Dec 15 nightly: the prototype's moment has no Now bar strip";
 const ONE_PAGE_WIDE = "unmarked: ENC-NGSET-003's mark is the phone's; at 1024 and 1280 the pair passes on #6189's CI";
+const ROOM_WIDE = "unmarked: ENC-NGRM-001's hero is the phone's; from 37.5em the Room tab keeps the canvas's pin";
 const W1440 = ['@w1440'];
 const W1440_ALL = ['@w1440', '@w1440 panel'];
 const WIDE_ALL = ['@w1024 panel', '@w1280 panel', ...W1440_ALL];
@@ -1830,6 +1831,18 @@ const PANEL_ALL = ['@w1024 panel', '@w1280 panel', '@w1440 panel'];
 /** #5753: runs only the nightly's matrix makes of a pair marked at 100 % that need no mark: the pair (as its title
  *  starts, without `app `), why, and each run it covers (`@w1440 panel`), so a new matrix run still needs a look. */
 const MATRIX_UNMARKED: [string, string, string[]][] = [
+	['G-05 Swapping a pick', ROOM_WIDE, WIDE_ALL],
+	['G-20 Everyone, Sam 3rd', ROOM_WIDE, W1440_ALL],
+	['G-20 Mine (3 songs + failed Zombie)', ROOM_WIDE, W1440_ALL],
+	['G-21 Menu on your first song (Move up disabled, Let others go first present)', ROOM_WIDE, W1440_ALL],
+	['G-27 Compact Clap', ROOM_WIDE, W1440_ALL],
+	['H-05 Compact card', ROOM_WIDE, W1440_ALL],
+	['H-06 Alex host, line open (only Skip locked)', ROOM_WIDE, W1440_ALL],
+	['H-06 No host: every row editable', ROOM_WIDE, W1440_ALL],
+	['H-07 Menu, own row, line locked', ROOM_WIDE, W1440_ALL],
+	["H-07 Menu, someone else's row, no host", ROOM_WIDE, W1440_ALL],
+	['S-01 Discover, browsing', ROOM_WIDE, PANEL_ALL],
+	['S-01 Wide', ROOM_WIDE, PANEL_ALL],
 	['C-03 Sound works (default)', PASSED, W1440],
 	['C-05 Default (Song colours)', PASSED, W1440],
 	['C-05 Late phase (no beat pulse)', PASSED, W1440],

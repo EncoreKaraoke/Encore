@@ -505,8 +505,10 @@
 		position: relative;
 		padding-inline: var(--enc-space-base);
 	}
+	/* One column the screen's width: an auto track would grow to Surprise me's word and gift and push ⚙ off screen. */
 	.hero {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 	}
 	.hero :global(.tabhead h1) {
 		font-size: var(--enc-font-size-phone-title);
