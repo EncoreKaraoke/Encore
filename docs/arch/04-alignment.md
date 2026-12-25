@@ -1018,6 +1018,18 @@ words end before half of a long song, such as a long instrumental coda, is timed
 path every plain sheet takes. The provider's own duration would separate the two cases, but it does not
 reach the text yet.
 
+**A compound map.** The vote fits each candidate on our own blind decode. A tempo leg
+that also moves the claims' origin by more than 2 s (`COMPOUND_OFFSET_SEC`) and rescales them by more than
+0.5% (`COMPOUND_SCALE`) is two corrections at once: a resampled upload predicts a scale with the origin
+where it was, and another master predicts a shift at scale 1. No single cause predicts both, so it is the
+mark of a fit chasing a decode. On Kal Ho Naa Ho, the blind decode put the repeated chorus 20-30 s early.
+A tempo map (-18.36 s, scale 0.9576) then explained 15 of 28 lines, and those same 15 graded `high`, while
+Whisper places the sheet as served within about 2 s. Under a compound map (`ClaimMap.compound`) no line
+counts as corroborated and none grades `high`; the timings do not move. Over 503 applied maps in every
+bench run on disk, all modes included, it fires on three songs only. The 2% tempo modes carry no shift,
+and core-28 has none. It turns 27 lines that were `high` and more than 2 s off low, and 26 right ones
+too, 21 of them Hai Kuo Tian Kong's (LOG.md, "A compound claim map grades nothing high").
+
 ### Reconcile's classes
 
 Seven verdicts below, plus `NO_CLAIMS` for a sheet with nothing to pair; each has a distinct residual

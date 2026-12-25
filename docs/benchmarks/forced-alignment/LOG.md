@@ -10432,3 +10432,25 @@ The live sheets also drift by 1-2 s within the song, because a live take is phra
 - 7 show no timing (honest refusal, or the ASR transcript);
 - 3 are line-sync documents with lines over 2 s;
 - 10 publish timing that is wrong.
+
+### A compound claim map grades nothing high
+
+**The class.** Lines graded `high` that are more than 2 s off look right and aren't. After the re-clock, the #6113 set and the live songs held 46 of them in four songs: Blue (extended) 11, Kal Ho Naa Ho 15, Bam Pyeonji 16 and Hai Kuo Tian Kong 4. Kal Ho Naa Ho is the studio case.
+
+**Diagnosis, Kal Ho Naa Ho (claim mode).** The claims are the truth sheet. Whisper's segments put the sheet as served within about 2 s (36.5, 42.1, 46.9 and 52.4 s against truth 33.8, 39.9, 45.0 and 50.7 s). The blind decode put the lines 20-32 s early, drifting linearly through the repeated chorus. The claim clock then applied a tempo map, -18.36 s at scale 0.9576, which explained 15 of 28 lines against no-shift's 0, past the 2-line margin. Those 15 inliers are exactly the 15 lines graded `high`, so the corroboration is circular: the map is fitted on the decode, and the decode then "agrees" with it. The audio cannot witness the move. The stem envelope prefers -19.6 s at r 0.20, below the 0.25 floor, and the lag search spans only ±8 s. The fault is in the map, not in the sheet.
+
+**The fix (docs/arch/04-alignment.md §7, "A compound map").** An applied leg that moves the origin by more than 2 s and rescales by more than 0.5% is two corrections at once, and no single cause predicts both. Under such a map no line counts as corroborated, and none grades `high`. Timings do not move.
+
+**Offline reach, before the run.** Over 503 applied maps in every bench run on disk, all modes included, the rule fired on three songs: Kal Ho Naa Ho (15 wrong-high lines go low), Thangfun (+5.55 s, 0.9731; 8 wrong and 5 right go low) and Hai Kuo Tian Kong (-17.75 s, 1.0106; 4 wrong and 21 right go low, on its old sheet). That is 27 wrong-high lines lost, and 26 right ones with them.
+
+**The run (claim mode, CPU, Whisper fallback on, re-clocked truth).**
+- **#6113 set plus live songs (72):** the rule fires on Kal Ho Naa Ho only. Its 15 wrong-high lines are now low, with every line time identical. Hai Kuo Tian Kong's re-clocked sheet no longer draws a compound map, and Thangfun is not in the set. 65 of 72 documents are byte-identical to main; the other 6 are the re-clocked sheets.
+- **High and more than 2 s off, #6113 set:** 30 on main (Blue 11, Kal Ho Naa Ho 15, Hai Kuo 4), 14 with the rule (Blue 11, Hai Kuo 3). Bam Pyeonji's 16 are in the live set and unchanged.
+- **core-28:** byte-identical to main on all 28 songs.
+
+**Wrecked songs, split (`scripts/wreck_score.py`).** Only published wrong timing is a wreck by the owner's bar; an honest refusal and a missing line are counted apart. The old count of 20 for the #6113 set splits as follows, the same on main, #6245 and this rule:
+- **wrong timing (the wreck):** 9. Kal Ho Naa Ho, Pal Pal, Jue Jiang, Hai Kuo Tian Kong, Blue (extended), Tom's Diner, Tum Hi Ho, Águas de Março and lactroi. The three line-sync documents count here.
+- **missing line:** 4. First Love and three rap songs, each right where it is placed.
+- **no timing:** 7 refusals.
+
+The old scorer's 10 published "wrong" songs were 6 with wrong timing and the 4 missing-line songs. The rule changes no class, because it moves grades, not timing. Its win is that Kal Ho Naa Ho's wrong lines no longer look right.
