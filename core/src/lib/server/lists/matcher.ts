@@ -36,7 +36,8 @@ export const trackKey = (t: ExternalTrack): string =>
  *  matches through the billing; the title and length must match too. */
 function sameArtist(a: string, b: string): boolean {
 	const [x, y] = [songKey(a), songKey(b)];
-	const [p, q] = [a, b].map((s) => s.normalize('NFKC').toLowerCase().trim());
+	// Accents folded as songKey folds them, punctuation kept, so "AC/DC" still never starts with "AC ".
+	const [p, q] = [a, b].map((s) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().trim());
 	return !!x && !!y && (x === y || p!.startsWith(`${q} `) || q!.startsWith(`${p} `) || sameBilling(a, b));
 }
 

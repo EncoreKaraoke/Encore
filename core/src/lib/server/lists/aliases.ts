@@ -42,14 +42,31 @@ export function titleKeys(title: string): Set<string> {
 }
 
 /** A tag in brackets or after " - " that names another recording: a remix, a live take, an acoustic one, or a
- *  language version ("English Ver."). `songKey` drops brackets, so without this "(English Ver.)" was the original. */
-const TAKE =
-	/\b(remix|live|acoustic|(?:english|japanese|korean|chinese|mandarin|cantonese|spanish|thai|jp|kr|eng)\s+ver)/gi;
+ *  language version ("English Ver.", "Eng. Ver."). Whole words only: "Lively", "Liverpool" and "Remixes" are not
+ *  takes. `songKey` drops brackets, so without this "(English Ver.)" was the original. */
+const TAKE = /\b(?:(remix|live|acoustic)|([a-z]+)\.?\s+ver(?:sion)?)\b/gi;
+/** A language version's word or its short form, to one code: "Eng. Ver." and "English Version" are one take. */
+const LANG: Record<string, string> = Object.fromEntries(
+	Object.entries({
+		en: 'english eng',
+		ja: 'japanese jpn jp',
+		ko: 'korean kor kr',
+		zh: 'chinese chn cn mandarin',
+		yue: 'cantonese',
+		es: 'spanish esp',
+		th: 'thai'
+	}).flatMap(([code, words]) => words.split(' ').map((w) => [w, code]))
+);
 
 /** The takes a title names, as one comparable string: "" for the original. */
 export function takesOf(title: string): string {
 	const tags = [...title.matchAll(/[([]([^)\]]*)[)\]]/g)].map((m) => m[1]!).concat(title.split(/\s+-\s+/).slice(1));
-	const found = tags.flatMap((t) => [...t.matchAll(TAKE)].map((m) => m[1]!.toLowerCase().replace(/\s+/g, ' ')));
+	const found = tags.flatMap((t) =>
+		[...t.matchAll(TAKE)].flatMap((m) => {
+			const lang = m[2] && LANG[m[2].toLowerCase()];
+			return m[1] ? [m[1].toLowerCase()] : lang ? [`ver:${lang}`] : [];
+		})
+	);
 	return [...new Set(found)].sort().join(',');
 }
 

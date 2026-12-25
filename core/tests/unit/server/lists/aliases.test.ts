@@ -74,6 +74,19 @@ test('a take named on both sides is one take; a bracket that names no take is th
 	expect(takesOf('Live Forever')).toBe('');
 	expect(hitMatches(hit('Jung Kook', 'Seven (Live)', 185), track('Jung Kook', 'Seven (Live)', 184))).toBe(true);
 	expect(hitMatches(hit('Jung Kook', 'Seven (Vocal)', 185), track('Jung Kook', 'Seven', 184))).toBe(true);
+	// Whole words only: these name no take.
+	for (const t of ['Seven (Lively Mix)', 'Seven (Liverpool)', 'Seven (Livestream)', 'Seven (Remixes)'])
+		expect(takesOf(t), t).toBe('');
+	// A language version's short form is the same take as its long one.
+	expect(takesOf('Seven (Eng. Ver.)')).toBe(takesOf('Seven (English Version)'));
+	expect(takesOf('Seven (Kor. Ver.)')).toBe('ver:ko');
+	expect(takesOf('Seven (Jpn Ver.)')).toBe('ver:ja');
+	expect(hitMatches(hit('Jung Kook', 'Seven (Eng. Ver.)', 185), track('Jung Kook', 'Seven', 184))).toBe(false);
+});
+
+test('the artist prefix folds accents and still stops at a real space', () => {
+	expect(hitMatches(hit('Beyonce Knowles', 'Halo', 261), track('Beyoncé', 'Halo', 261))).toBe(true);
+	expect(hitMatches(hit('AC', 'Thunderstruck', 292), track('AC/DC', 'Thunderstruck', 292))).toBe(false);
 });
 
 test('still refused: another artist, another take, another length, another script with no shared spelling', () => {
