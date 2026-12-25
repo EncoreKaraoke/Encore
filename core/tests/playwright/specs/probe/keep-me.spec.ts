@@ -7,6 +7,7 @@ import { startFakeWorker } from '../../world/workers';
 import { stageClear } from './audio-probe-support';
 import { joinData, returningData } from '../../world/join';
 import { toastSaying } from '../../world/toast';
+import { leaveFromProfile } from '../../world/exits';
 import type { Page } from '@playwright/test';
 import { en } from '$lib/copy/en';
 import { t } from '$lib/copy/en-admin';
@@ -49,15 +50,10 @@ async function signOutPhones(host: Page, name: string): Promise<void> {
 	await expect(host.getByText(acc.noPhones)).toBeVisible();
 }
 
-/** Leave as the real You does (G-29's row, G-37's confirm; it lands on G-02's `/join`), then scan the QR again: G-03
+/** Leave as a guest does (Profile's row, asked in place; it lands on G-02's `/join`), then scan the QR again: G-03
  *  for a kept phone. */
 async function leaveAndRescan(phone: Page, code: string): Promise<void> {
-	await phone.goto('/you');
-	const leave = phone.locator('[data-screen="G-29"] [data-region="group-leave"] [data-row="leave"] button');
-	await expect(leave).toBeEnabled({ timeout: 15_000 });
-	await leave.click();
-	await phone.locator('[data-region="confirm"]').getByRole('button', { name: en.confirm.leave.yes }).click();
-	await phone.waitForURL((u) => u.pathname === '/join');
+	await leaveFromProfile(phone);
 	await phone.goto(`/join/${encodeURIComponent(code)}`);
 }
 

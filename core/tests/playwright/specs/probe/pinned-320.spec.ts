@@ -15,8 +15,8 @@ const SCREENS: { id: string; path: string; sel?: string }[] = [
 	{ id: 'G-25', path: '/turn?at=theo&state=failed' },
 	{ id: 'G-33', path: '/you/nights?at=theo' },
 	{ id: 'G-34', path: '/you/nights/n-oct?at=theo' },
-	// ENC-NGSET-011: This phone's switches moved to Profile, which wears G-29's screen like You.
-	{ id: 'G-29-profile', path: '/profile?at=theo', sel: '[data-screen="G-29"]' },
+	// ENC-NGSET-011: This phone's switches moved to Profile.
+	{ id: 'profile', path: '/profile?at=theo' },
 	{ id: 'G-30', path: '/you/name?at=theo' },
 	{ id: 'G-30-packed', path: '/you/name?at=packed', sel: '[data-screen="G-30"]' },
 	{ id: 'S-10', path: '/?at=theo&maker=off&state=cantmake' },
@@ -25,7 +25,8 @@ const SCREENS: { id: string; path: string; sel?: string }[] = [
 	{ id: 'C-01', path: '/room?at=theo&state=first&host=me' },
 	{ id: 'G-10', path: '/song/valerie?at=arrive&state=joined', sel: SHEET },
 	{ id: 'G-10-last', path: '/song/hallelujah?at=late', sel: SHEET },
-	{ id: 'S-06', path: '/you?at=theo&state=confirm-leave', sel: SHEET }
+	// ENC-NGSET-011: Account's Log out asks in its row, so S-06's sheet is gone from here (NG-069).
+	{ id: 'G-31-logout', path: '/you/account?at=theo&state=confirm-logout', sel: '[data-screen="G-31"]' }
 ];
 
 /** Scrolls the page and every scroller in it to the end, then names each piece of content whose centre a pinned part

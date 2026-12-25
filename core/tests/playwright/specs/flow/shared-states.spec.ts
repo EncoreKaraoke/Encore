@@ -44,15 +44,20 @@ test("S-04: Discover's lists on the way show their skeletons", async ({ world })
 	await expect(page.locator('[data-skeleton="shelf"]').first()).toBeVisible();
 });
 
-test('S-06: Leave the room asks first; Escape keeps you in', async ({ world }) => {
+// ENC-NGSET-011: Leave asks in its row now (NG-069), so S-06 is read on Account's Keep me off.
+test('S-06: Keep me off asks first; Escape keeps you kept', async ({ world }) => {
 	const page = await world.openPhone('Sam');
-	await page.goto('/you');
-	await page.locator('[data-row="leave"] :is(button, a)').first().click();
+	expect((await page.request.post('/api/me/keep')).ok()).toBe(true);
+	await page.goto('/you/account');
+	const keep = page.locator('[data-screen="G-31"]').getByRole('switch', { name: en.you.account.keep });
+	await expect(page.locator('[data-screen="G-31"] h1')).toBeFocused({ timeout: 15_000 });
+	await keep.click();
 	await expectScreen(page, 'S-06');
 	await expect(screenOf(page, 'S-06')).toHaveAttribute('role', 'alertdialog');
 	await page.keyboard.press('Escape');
 	await expect(screenOf(page, 'S-06')).toBeHidden();
-	await expect(page).toHaveURL(/\/you$/);
+	await expect(keep).toBeChecked();
+	await expect(page).toHaveURL(/\/you\/account$/);
 });
 
 test('S-09: while the box is starting, the room shows it is waking up', async ({ world }) => {

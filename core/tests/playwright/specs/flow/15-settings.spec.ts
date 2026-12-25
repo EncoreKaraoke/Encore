@@ -73,7 +73,19 @@ const json = (data: unknown) => ({ contentType: 'application/json', body: JSON.s
 /** AT-W-29: a string about this device, as the page's shell says it ("this device" on the canvas, from 600 px). */
 const said = (page: Page, s: string) => (page.viewportSize()!.width >= 600 ? deviceWords(s) : s);
 const door = (page: Page, name: string) =>
-	page.locator(YOU).getByRole('link', { name: new RegExp(`^${said(page, name)}`) });
+	page.locator(`:is(${YOU}, [data-screen="profile"])`).getByRole('link', { name: new RegExp(`^${said(page, name)}`) });
+/** ENC-NGSET-011: an exit asked in its row (NG-069): the row, its question, and Cancel puts the row back. */
+async function askThenCancel(page: Page, screen: string, row: string, ask: string) {
+	await page
+		.locator(`[data-screen="${screen}"]`)
+		.getByRole('button', { name: new RegExp(`^${said(page, row)}`) })
+		.click({ timeout: 10_000 });
+	const open = page.locator('[data-confirm-row="open"]');
+	await expect(open).toContainText(said(page, ask));
+	await expect(page.locator(':is([role="dialog"], [role="alertdialog"])')).toHaveCount(0);
+	await open.getByRole('button', { name: /^(Cancel|Stay)$/ }).click();
+	await expect(open).toHaveCount(0);
+}
 const SKIP = 'Who can skip a song';
 
 for (const size of SIZES)
@@ -82,22 +94,6 @@ for (const size of SIZES)
 			const page = await world.openPhone(name);
 			await page.setViewportSize(size);
 			return page;
-		}
-		// A destructive row's confirm: a sheet on the phone, asked in the row on the canvas (ENC-NGW-002); Cancel closes it.
-		async function confirmThenCancel(page: Page, c: { title: string; yes: string }) {
-			if (size.width > 600) {
-				const pair = page.locator('[data-region="confirm-pair"]');
-				await expect(pair).toContainText(said(page, c.title));
-				await expect(pair.locator('[data-confirm]')).toHaveText(said(page, c.yes));
-				await pair.locator('[data-cancel]').click();
-				await expect(pair).toHaveCount(0);
-				return;
-			}
-			const sheet = page.locator('[data-region="confirm"]');
-			await expect(sheet.getByRole('heading', { name: c.title })).toBeVisible();
-			await expect(sheet.getByRole('button', { name: c.yes })).toBeVisible();
-			await sheet.getByRole('button', { name: en.state.cancel }).click();
-			await expect(sheet).toHaveCount(0);
 		}
 
 		test('flow 15: the map → You and its doors: Name and colour, Account, Your nights, and Profile’s Help and about', async ({
@@ -133,20 +129,14 @@ for (const size of SIZES)
 				await expect(adminDoor).toBeVisible();
 				await expect(adminDoor).toContainText("The box's admin");
 			});
-			await test.step('Leave, Log out: each with a confirm', async () => {
+			await test.step("Profile's Leave and Account's Log out: each asked in its row", async () => {
 				// Log out is a kept account's row.
 				expect((await page.request.post('/api/me/keep')).ok()).toBe(true);
-				for (const [row, c] of [
-					['Leave the room', en.confirm.leave],
-					['Log out on this phone', en.confirm.logout]
-				] as const) {
-					await page.goto('/you');
-					await page
-						.locator(YOU)
-						.getByRole('button', { name: new RegExp(`^${said(page, row)}`) })
-						.click({ timeout: 10_000 });
-					await confirmThenCancel(page, c);
-				}
+				await page.goto('/profile');
+				// "Leave <the room's name>?"
+				await askThenCancel(page, 'profile', 'Leave ', 'Leave ');
+				await page.goto('/you/account');
+				await askThenCancel(page, 'G-31', en.you.home.logout, en.confirm.logout.title);
 			});
 		});
 
@@ -196,13 +186,9 @@ for (const size of SIZES)
 				await expectScreen(page, 'G-34');
 			});
 
-			await test.step('Delete history: its confirm', async () => {
-				await page.goto('/you');
-				const row = page
-					.locator(`${YOU} [data-row="delhist"]`)
-					.getByRole('button', { name: new RegExp(`^${en.you.home.delhist}`) });
-				await row.click({ timeout: 10_000 });
-				await confirmThenCancel(page, en.confirm.delhist);
+			await test.step('Delete history: asked in its row on Account', async () => {
+				await page.goto('/you/account');
+				await askThenCancel(page, 'G-31', en.you.home.delhist, en.confirm.delhist.title);
 			});
 		});
 

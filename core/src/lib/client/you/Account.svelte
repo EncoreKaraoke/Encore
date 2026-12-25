@@ -1,7 +1,7 @@
 <!-- G-31 Account (/you/account): whether this phone keeps you, and logging in elsewhere. The state plate (tonight
   only, kept, or with a login), then Keep me on this phone (on saves at once; off asks first, because forgetting
   deletes the person, DL-E-04), the password row (G-32's sheet, dimmed until kept, when a tap says why) and, with a login, Sign out
-  other phones. Each write is D-34's and answers the whole MeView, applied in one go; none is queued offline. The
+  other phones; then, kept, Log out on this phone and Delete your history, each asked in its row. Each write is D-34's and answers the whole MeView, applied in one go; none is queued offline. The
   password row opens G-32's sheet at `/you/account/password` (its Username sheet on the same URL); a cold load of that
   URL opens it over this page once the phone is known to be kept. -->
 <script lang="ts">
@@ -29,12 +29,15 @@
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 	import { closeSheetTo, openPasswordSheet, openSheetCold } from '$lib/client/shell/history.svelte';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
-	import { hereAll } from '$lib/client/wide/here';
+	import { here, hereAll } from '$lib/client/wide/here';
+	import SettingsConfirmRow from '$lib/components/enc/settings/SettingsConfirmRow.svelte';
+	import { deleteHistory, logOut, refused } from './exits';
 
 	/** `cold`: this is a cold load of `/you/account/password` (AR-32). */
 	let { cold = false }: { cold?: boolean } = $props();
 	// AT-W-29: "this device" on the canvas.
 	const a = $derived(hereAll(t.you.account));
+	const h = $derived(hereAll(t.you.home));
 	const ACCOUNT = '/you/account';
 	const YOU = '/you';
 
@@ -108,6 +111,23 @@
 		coldDone = true;
 		if (party.me.kept) openSheetCold('password');
 		else replaceState(resolve('/you/account'), {});
+	});
+	// §6: after Log out its group is gone, so the heading takes focus rather than the body (#4980).
+	function afterExit(): void {
+		if (!party.me?.kept) focusPageHeading();
+	}
+	// D-32 `?state=confirm-logout|confirm-delhist` (01 §7.1): the parity pairs open that ask on load, once its row can
+	// be pressed (kept, and the socket up).
+	const states = page.url.searchParams.get('state')?.split(',') ?? [];
+	let opening = $state(['logout', 'delhist'].find((r) => states.includes(`confirm-${r}`)) ?? null);
+	$effect(() => {
+		if (!opening || !online || !kept) return;
+		const row = document.querySelector<HTMLButtonElement>(
+			`[data-region="account-exits"] [data-row="${opening}"] button`
+		);
+		if (!row) return;
+		opening = null;
+		row.click();
 	});
 	const closePassword = () => closeSheetTo(ACCOUNT);
 	/** The Username sheet on the same URL, so Back returns to the password sheet. */
@@ -183,6 +203,34 @@
 		</SettingsGroup>
 	</div>
 
+	<!-- ENC-NGSET-011 (settings.md `account-logout`, `account-delete`, AT-SET-27): a kept phone's two, each asked in
+	  its row (NG-069). D-35's routes are a kept phone's (403 otherwise). -->
+	{#if kept}
+		<fieldset class="contents" disabled={!online} data-region="account-exits">
+			<SettingsGroup flat>
+				<div data-row="logout">
+					<SettingsConfirmRow
+						plain
+						label={h.logout}
+						question={here(t.confirm.logout.title)}
+						keep={t.state.cancel}
+						act={t.confirm.logout.yes}
+						onconfirm={() => logOut().then(afterExit, refused)}
+					/>
+				</div>
+				<div data-row="delhist">
+					<SettingsConfirmRow
+						label={h.delhist}
+						question={t.confirm.delhist.title}
+						keep={t.state.cancel}
+						act={t.confirm.inRow.delhistAct}
+						onconfirm={() => deleteHistory().catch(refused)}
+					/>
+				</div>
+			</SettingsGroup>
+		</fieldset>
+	{/if}
+
 	{#if passwordSheet.component && sheet === 'password'}
 		<passwordSheet.component
 			onclose={closePassword}
@@ -216,6 +264,13 @@
 		font-size: var(--enc-font-size-page-title);
 		line-height: var(--enc-font-line-height-tight);
 		outline: none;
+	}
+	.contents {
+		display: contents;
+	}
+	/* settings.md `.rows`: a hairline over each row and none under the last. */
+	.g31 :global(.setgrp.flat .setcard) {
+		border-bottom: none;
 	}
 	/* §3: one sentence. Not kept is the dashed hint; kept is the ok plate. */
 	.plate {

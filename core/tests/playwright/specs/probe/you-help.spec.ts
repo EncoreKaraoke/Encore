@@ -94,7 +94,7 @@ test.describe('previewed', () => {
 		const page = await world.openPhone('Sam');
 		await page.goto('/profile');
 		await page
-			.locator('[data-screen="G-29"]')
+			.locator('[data-screen="profile"]')
 			.getByRole('link', { name: new RegExp(en.you.help.title) })
 			.click();
 		await expect(page).toHaveURL(/\/you\/help$/);
