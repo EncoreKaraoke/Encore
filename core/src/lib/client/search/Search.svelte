@@ -7,7 +7,8 @@
   and Keywords follow Searched tonight. A scope (a crate, a keyword, Sung before) lists its songs, and a query narrows
   them.
   On the canvas (ENC-NGW-007, wide.md §4) the top band's field is this page's, so its own row gives way, and the
-  states sit under the band as a warn plate (didn't load, online paused) or the no-match line with its Try chips. -->
+  states sit under the band as a warn plate (didn't load, online paused) or the no-match line with its Try chips. Its
+  one chip row leads with Songs and Artists, then the crates as scopes; a banned top row is a toast, not the popup. -->
 
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
