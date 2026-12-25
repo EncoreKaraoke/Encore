@@ -130,9 +130,10 @@ test('AT-W-23: a banned song is the toast, Pick another empties the field; the r
 }) => {
 	const page = await world.openPhone('Sam');
 	const bad: Song = { ...song('q1', 'Killer Queen', 'Queen'), banned: true, shame: 'custom' };
-	await open(page, (q) => (q === 'killer' ? [bad, song('s1', 'Dancing Queen')] : []));
+	// The query names the banned song's title, so the settled search asks about it (G-06 §12).
+	await open(page, (q) => (q === 'killer queen' ? [bad, song('s1', 'Dancing Queen')] : []));
 	await field(page).click();
-	await field(page).fill('killer');
+	await field(page).fill('killer queen');
 	await field(page).press('Enter');
 	const toast = page.locator('[data-region="toast-shown"] [data-sonner-toast]');
 	await expect(toast).toContainText(w.banned, { timeout: 10_000 });
