@@ -21,7 +21,11 @@ async function lock(alex: Page, locks: string[]): Promise<void> {
 
 async function viaGear(page: Page): Promise<void> {
 	await page.goto('/');
-	await page.locator('[data-region="discover-pin"]').getByRole('link', { name: h.title }).click();
+	// The phone's ⚙ is in the Room tab's hero (ENC-NGRM-001), the canvas's in the pin.
+	await page
+		.locator('[data-region="room-hero"], [data-region="discover-pin"]')
+		.getByRole('link', { name: h.title })
+		.click();
 	await expect(page).toHaveURL(/\/room$/);
 	await expect(page.locator(PAGE)).toBeVisible();
 }

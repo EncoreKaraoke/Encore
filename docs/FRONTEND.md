@@ -2269,8 +2269,12 @@ over it, on the load's own entry (AR-32).
   Undo removing that turn. An Add that starts your song (an empty room) has no toast: the phone goes to You're up,
   which says so. Tapping a song that's already yours says "Already in your songs" and sends nothing.
   Offline, the Add waits on the phone and goes once on reconnect.
-- **Surprise me** sits in the heading row when the page's load says enough songs qualify (`/api/room/surprise`,
-  D-36's `song: null` hides it), so it never flashes, and opens G-11's sheet.
+- **The phone's Room tab (ENC-NGRM-001)** is hero B: `EncHero` with `TabHeader` (the greeting, then ⚙ Room through its
+  `actions` snippet, then the avatar), one muted line of the phase word and head count, and Surprise me as the hero's
+  own row with the gift. Search is a tab, so the phone has no search door; the canvas keeps its pin and heading. Every
+  shelf is `EncRail` (3.5 across, the corner ＋).
+- **Surprise me** shows when the page's load says enough songs qualify (`/api/room/surprise`, D-36's `song: null`
+  hides it), so it never flashes, and opens G-11's sheet.
 - **The status line's headcount** waits for the socket's snapshot rather than read "0 here" (#4918). "More crates" and
   "Your playlists" are `h2`s, as the shelves are, and a guest who just joined lands on the page's heading (§6).
 - **Refetch:** a `room.patch` that moves the phase or the featured crate re-runs the load (`depends`, `DISCOVER_LISTS`),
