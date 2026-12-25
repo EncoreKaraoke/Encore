@@ -1572,6 +1572,17 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   room is in (a cold load says nothing until then). Offline, every action row is disabled. Mine's ⋯ is unchanged.
   On the canvas (ENC-NGW-008, AT-W-24) the Line pane's own row pushes it as a centre page, with Leave the line ("Your
   songs are kept.") over Remove; both ask in place (`ConfirmPair`), and the ask closes once the server answers.
+  The page's body is `now/YourSong.svelte`, which Now's turn card shares.
+- **Your turn on Now** (ENC-NGNOW-004 #5906, part 1): `now/now-turn.ts` takes the band's shape (`bandShapeOf`, from
+  `/turn`'s `resolveTurnScreen`) and the server's `me.upAfter` (#6237). Next, getting ready, up after this, You're up
+  and Couldn't play lead Now with `NowTurn`: another song on stage as one row (`NowCard page slim`), then
+  `WideTurn on="now"` (the turn's line as the page's `h2` in the sign's pink, then its action, the first full
+  width), then `YourSong` (`brief` drops Sing it with someone and Save on up after this; You're up shows the song on
+  stage with the room's own Key and Guide and no rows). Couldn't play has no song block. Not yet is the band's alone:
+  Now's rows have Let others go first. The server tells the next turn for the whole song before it, and NG-037 splits
+  "you're next" from "your turn is starting after it", so up after this is that song's last `UP_AFTER_SEC` (30 s),
+  on Now and on the mini-player ("0:12 left · You're up after this"). The fixture state `up-after` puts it there.
+  Singing, after your song, a partner not ready and leaving the line stay as they were until part 2.
 - **Cheers on Now** (ENC-NGNOW-006 #5908, ENC-NGBE-009 #5934, NEW-01): on someone else's song, `CheersRow` in place
   of the accordion. It shows your last 4 different cheers, newest first (the server's `me.recentCheers`, `cheerRow`),
   seeded with Clap, Love, On fire and Star, then ⋯. One tap sends (`sendCheer`), a halo flashes on the pressed one,

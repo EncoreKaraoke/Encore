@@ -1,12 +1,14 @@
 <!-- ENC-NGNOW-005 (now.md yoursong-*, NG-025): your song's block, for Your song's page and for Now's turn card
   (ENC-NGNOW-004, #5906). The song with its You tag, Key and Guide set ahead for it (`turn.prefs`, "Saved for when
-  your song plays"), or the caller's `sound` for the song on stage, its Range (NEW-02), then its actions: Sing it with
+  your song plays"), or the caller's `sound` for your song on stage (You're up: the block only, its turn has left the
+  line), its Range (NEW-02), then its actions: Sing it with
   someone (G-28's Who with, on this turn), Let others go first (G-21), Swap (G-21), Save to a playlist (G-15) and
   Remove from the line, whose toast has Undo. `brief` (Now's up-after and You're up) keeps Let others go first, Swap
   and Remove. On the canvas (ENC-NGW-008, AT-W-24) it also offers Leave the line, and Remove and Leave ask in place
   (ConfirmPair, F-102). Your songs only: a turn that isn't yours, or is gone, says so. -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import type { SongView } from '$lib/party/types';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { ops } from '$lib/client/shell/session';
@@ -34,8 +36,8 @@
 		onremoved
 	}: {
 		turnId: string;
-		/** Your song's page leads with the title; on Now it follows the page's turn heading. */
-		heading?: 'h1' | 'h2';
+		/** Your song's page leads with the title; on Now the turn's line is the heading and the title is text under it. */
+		heading?: 'h1' | 'p';
 		/** No Sing it with someone and no Save to a playlist (now.md's now-b-upafter, now-b-up). */
 		brief?: boolean;
 		/** The song on stage's own Key and Guide in place of the ones set ahead (You're up). */
@@ -53,6 +55,12 @@
 	// Yours as its singer: a duet you joined is its singer's to move, swap or remove.
 	const live = $derived(turn && view && view.singer.id === party.me?.singerId ? { turn, view } : null);
 	const song = $derived(live ? party.songs.get(live.turn.songId) : undefined);
+	// You're up: the turn has left the line for the stage, so the block is the song on stage's, with no rows.
+	const onStage = $derived(
+		!live && sound && party.now?.turnId === turnId && party.now.singer.singerId === party.me?.singerId
+			? (party.songView(party.now.songId) ?? null)
+			: null
+	);
 
 	const prefs = new TurnPrefs(
 		() => (live && !sound ? turnId : undefined),
@@ -115,17 +123,24 @@
 		);
 </script>
 
-{#if live}
-	{@const title = live.view.song.title}
+{#snippet block(s: Pick<SongView, 'id' | 'signColour' | 'art' | 'title' | 'artist'>)}
 	<div class="song" data-region="your-song">
-		<span class="art"><SongArt song={live.view.song} size="tile" /></span>
+		<span class="art"><SongArt song={s} size="tile" /></span>
 		<div class="tx">
 			<svelte:element this={heading} class="h" tabindex="-1" data-song-meta
-				><span class="you">{t.singer.you}</span> {title}</svelte:element
+				><span class="you">{t.singer.you}</span> {s.title}</svelte:element
 			>
-			<p data-song-meta>{live.view.song.artist}</p>
+			<p data-song-meta>{s.artist}</p>
 		</div>
 	</div>
+{/snippet}
+
+{#if onStage}
+	{@render block(onStage)}
+	{@render sound?.()}
+{:else if live}
+	{@const title = live.view.song.title}
+	{@render block(live.view.song)}
 	{#if sound}
 		{@render sound()}
 	{:else}
@@ -234,7 +249,16 @@
 		font-size: var(--enc-font-size-phone-title);
 		overflow-wrap: anywhere;
 	}
-	.tx p,
+	/* On Now the title is text, not a heading, set as the page's headings are. */
+	p.h {
+		font-family: var(--enc-font-family-sign);
+		font-stretch: condensed;
+		font-weight: var(--enc-font-weight-bold);
+		letter-spacing: var(--enc-font-tracking-display);
+		line-height: var(--enc-font-line-height-tight);
+		color: var(--enc-color-text-primary);
+	}
+	.tx p:not(.h),
 	.gone {
 		margin: 0;
 		color: var(--enc-color-text-secondary);

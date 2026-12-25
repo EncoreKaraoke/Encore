@@ -17,7 +17,8 @@
 	import { resolveTurnScreen } from '$lib/client/turn/turnState';
 	import { isOut, mineIdsOf } from '$lib/client/drawer/line';
 	import { bandShapeOf } from '$lib/client/wide/band-shape';
-	import { nowTurnCard, nowTurnOf } from './now-turn';
+	import { playheadSec } from '$lib/playhead';
+	import { nowTurnCard, nowTurnOf, upAfterLeft } from './now-turn';
 	import NowTurn from './NowTurn.svelte';
 
 	// ENC-NGNOW-004 (#5906): your turn's state, as the band and /turn find it, and the server's up-after (#6237).
@@ -33,6 +34,16 @@
 			afterSong: false
 		})
 	);
+	// A tick a second while told, so the card turns "You're up after this" in the song's last seconds.
+	let nowMs = $state(party.serverNow());
+	$effect(() => {
+		if (!party.me?.upAfter) return;
+		const id = setInterval(() => (nowMs = party.serverNow()), 1_000);
+		return () => clearInterval(id);
+	});
+	const upAfterSec = $derived(
+		party.now ? upAfterLeft(party.me?.upAfter, party.now, party.now.durationSec - playheadSec(party.now, nowMs)) : null
+	);
 	const shape = $derived(
 		nowTurnOf(
 			bandShapeOf({
@@ -41,8 +52,7 @@
 				justSang: false,
 				out: isOut(mineIdsOf(party.lineOrder, party.turns), party.turns)
 			}),
-			party.me?.upAfter,
-			party.now?.turnId
+			upAfterSec
 		)
 	);
 

@@ -5,13 +5,25 @@ import type { BandShape } from '$lib/client/wide/band-shape';
 
 export type NowTurn = BandShape | 'upafter';
 
-/** "You're up after this" only while the song it names still plays, and never over your own turn on stage. */
-export function nowTurnOf(
-	shape: BandShape,
+/** NG-037 splits "a song plays; you're next" (I'm ready) from "your turn is starting after it": the server tells the
+ *  next turn for the whole song before it (#6237), so the turn "starts" in that song's last this many seconds.
+ *  Self-ruled per RoT: the spec draws 0:12 and gives no number. */
+export const UP_AFTER_SEC = 30;
+
+/** The song on stage's seconds left when your turn starts after it (`me.upAfter` names it, and it's near its end);
+ *  else null. */
+export function upAfterLeft(
 	upAfter: { afterTurnId: string } | null | undefined,
-	nowTurnId: string | undefined
-): NowTurn {
-	if (!upAfter || !nowTurnId || upAfter.afterTurnId !== nowTurnId) return shape;
+	now: { turnId: string } | null | undefined,
+	leftSec: number
+): number | null {
+	if (!upAfter || !now || upAfter.afterTurnId !== now.turnId || leftSec > UP_AFTER_SEC) return null;
+	return Math.max(0, leftSec);
+}
+
+/** "You're up after this" only while the song it names nears its end, and never over your own turn on stage. */
+export function nowTurnOf(shape: BandShape, upAfterSec: number | null): NowTurn {
+	if (upAfterSec === null) return shape;
 	return shape === 'up' || shape === 'singing' || shape === 'failed' ? shape : 'upafter';
 }
 

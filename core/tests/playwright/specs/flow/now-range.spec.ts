@@ -51,5 +51,10 @@ for (const [w, h] of [
 		await open(page, w, h, 'youre-up');
 		await page.getByRole('button', { name: 'Range G#3 to C5' }).click();
 		await expect(page.locator(`${NOW} .rbar`)).toBeVisible();
-		await expect(page).toHaveScreenshot(`now-range-open-${w}.png`, { animations: 'disabled', fullPage: true });
+		// ENC-NGNOW-004 (#5906): You're up's "starts in" count ticks.
+		await expect(page).toHaveScreenshot(`now-range-open-${w}.png`, {
+			animations: 'disabled',
+			fullPage: true,
+			mask: [page.locator('[data-now-turn] .st b')]
+		});
 	});

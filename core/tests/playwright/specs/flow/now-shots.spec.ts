@@ -26,12 +26,18 @@ for (const [w, h] of [
 		world
 	}) => {
 		const page = await world.openPhone('Sam');
+		// ENC-NGNOW-004 (#5906): You're up leads, its "starts in" count masked as it ticks.
+		const count = { mask: [page.locator('[data-now-turn] .st b')] };
 		await open(page, w, h, 'theo&state=youre-up');
-		await expect(page).toHaveScreenshot(`now-waiting-${w}.png`, { animations: 'disabled', fullPage: true });
+		await expect(page).toHaveScreenshot(`now-waiting-${w}.png`, { animations: 'disabled', fullPage: true, ...count });
 
 		await page.locator(SOUND).getByRole('button', { name: 'More guide levels' }).click();
 		await expect(page.locator(SOUND).getByRole('slider', { name: 'Guide level' })).toBeVisible();
-		await expect(page).toHaveScreenshot(`now-guide-open-${w}.png`, { animations: 'disabled', fullPage: true });
+		await expect(page).toHaveScreenshot(`now-guide-open-${w}.png`, {
+			animations: 'disabled',
+			fullPage: true,
+			...count
+		});
 
 		await open(page, w, h, 'theo&state=lock-all');
 		await expect(page.locator(SOUND)).toContainText("Alex's controls");

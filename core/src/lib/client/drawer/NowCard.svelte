@@ -216,7 +216,8 @@
 		<div class="head">
 			<span class="thumb"><SongArt song={now.song} size="row" /></span>
 			<div class="tx">
-				<svelte:element this={h} class="h" data-song-meta>{now.song.title}</svelte:element>
+				<!-- Not a heading: your turn's line under it is the page's. -->
+				<b class="h" data-song-meta>{now.song.title}</b>
 				<p>{names}</p>
 			</div>
 			<span class="ctl"><PlaybackRow {...playback} paused={paused} mySong={sings ?? mine} bare /></span>
@@ -378,6 +379,7 @@
 		border-bottom: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 	}
 	.slim .h {
+		display: block;
 		font-size: var(--enc-font-size-phone-body);
 		overflow: hidden;
 		white-space: nowrap;

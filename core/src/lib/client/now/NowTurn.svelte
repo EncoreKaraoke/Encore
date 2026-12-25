@@ -52,7 +52,7 @@
 		{#if songTurn}
 			<YourSong
 				turnId={songTurn}
-				heading="h2"
+				heading="p"
 				brief={shape === 'upafter' || shape === 'up'}
 				{...shape === 'up' ? { sound: live } : {}}
 			/>
