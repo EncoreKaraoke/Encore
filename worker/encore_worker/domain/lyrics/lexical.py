@@ -30,6 +30,10 @@ SHUFFLES = 3
 #: Fewer alignable letters than this and the contrast is noise, a handful of words having few distinct orders.
 MIN_LETTERS = 40
 
+#: How the forced path's refusal of a text's WORDS opens, the one refusal a transcript can answer
+#: (`workflows.align._witnessed`; docs/arch/04-alignment.md §3).
+WRONG_WORDS = "lexical gate refused"
+
 
 @dataclass(frozen=True, slots=True)
 class Lift:

@@ -8,6 +8,7 @@ document of one text are two answers to one question — are each argued in docs
 
 from __future__ import annotations
 
+import itertools
 import unicodedata
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -361,6 +362,20 @@ def corroboration(texts: Sequence[Sequence[str]], labels: Sequence[str]) -> list
                 break
         out.append(agrees)
     return out
+
+
+#: The share of a refused sheet's word pairs this audio's transcript must also say to try the sheet again:
+#: 0.37 for De Música Ligera's own live sheet, at most 0.14 over 1,991 wrong pairs (docs/arch/04-alignment.md
+#: §3).
+WITNESS_PAIRS = 0.25
+
+
+def heard_pairs(sheet: Sequence[str], transcript: Sequence[str]) -> float:
+    """The share of `sheet`'s distinct adjacent word pairs that `transcript` also says adjacently, on
+    `normalised_words`. 0.0 for a sheet of under two words."""
+    pairs = set(itertools.pairwise(normalised_words(sheet).split()))
+    said = set(itertools.pairwise(normalised_words(transcript).split()))
+    return len(pairs & said) / len(pairs) if pairs else 0.0
 
 
 def asr_is_mandatory(tiers: list[Tier]) -> bool:

@@ -147,6 +147,22 @@ word documents carrying 84% of the corpus's gross lines live — and one guard t
 rather than a tie-break: a line document must time at least as many lines as the word document did, so a
 sheet stamped on 3 lines of 50 cannot replace 50 measured ones.
 
+**The one refusal a transcript can answer.** Rule 0 is terminal for a text with one exception. The forced
+path's lexical gate (§5.1) refuses a sheet whose words this audio hardly lifts, and on a live cut that is
+often the right sheet sung over a crowd: De Música Ligera (MTV Unplugged) lifted +0.448 against the 0.45
+floor. When ASR then runs, the workflow asks the transcript how many of each refused sheet's distinct
+adjacent **word pairs** it also says (`policy.heard_pairs`, over normalised words). At `WITNESS_PAIRS`
+(0.25) or more the best such sheet is tried once more, ahead of the transcript, with `TextRef.witnessed`
+set: its lift under the floor then grades it (the doubt band, no high lines) rather than refusing it. The
+right sheet measured 0.37; 1,991 wrong pairs (45 transcripts, each against the other songs' sheets)
+measured at most 0.14. Words in order were tried first and rejected: a short sheet of common words
+reached 33% in order on a rap transcript, against 40% for the right sheet, and was re-admitted in a
+wrong-text run. Three limits keep it narrow: only a lexical refusal qualifies (an envelope refusal says
+where there is singing, which no transcript answers); only a sheet with its own line times qualifies (a
+blind decode of words the audio hardly lifts scattered by ±35 s, while the sheet's times anchor it); and a
+re-admitted sheet refused again still leaves the transcript its turn (`workflows/align.py _witnessed`,
+`Search.extend`, trail verdict `readmit`).
+
 ### 3.1 The emission pass: the frame clock, the chunking, and the cache
 
 **The frame clock is the model's, and it is exact before a frame is computed.** wav2vec2's feature extractor

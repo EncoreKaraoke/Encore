@@ -10386,3 +10386,21 @@ songs (hi, ja, lat1, rap, zh) match the earlier run and were not touched.
 - **core-28:** byte-identical to main on all 28 songs (96.77% within ±500 ms, 0 lines over 2 s).
 - **lactroi's worst line:** now line 47, an ad-lib whose truth cannot be checked.
 
+### lactroi's last two lines: not a wrong repeat (2026-12-24)
+
+After #6218, wc-vi-lactroi has 2 lines over 2 s. Neither landed on another occurrence of its text.
+- **Line 11, +2.17 s.** Its text repeats at line 40 (truth 177.4 s), but the decode placed it at 70.0 s, near its own truth of 67.9 s. The vocal stem is voiced without a break from 66.8 s to 80 s, so there is no silence to anchor the line's start. Lines 10 and 12 are each about 1 s off in opposite directions. This is boundary jitter inside one long sung run, the same as the rest of this song (9 of 50 lines within ±500 ms). Fixing it would mean changing how line boundaries are placed for every song, so core-28 could not stay untouched.
+- **Line 47, +9.35 s.** This line is unique: an ad-lib vocalise. The truth stamps lines 45, 46 and 47 within 1.3 s of each other (193.2, 193.8 and 194.5 s), inside one voiced run of 186.0-200.6 s, and puts line 48 at 222.1 s. The decode holds line 46 to 198.3 s and starts the ad-lib at 203.8 s, inside the next voiced span (201.9-205.4 s). The envelope cannot say which of the two is right, and no rule can separate them without changing how a held line ends on every song.
+
+Neither case is fixed. lactroi stays a wreck on the definition (1 line over 5 s), and its remaining error is general boundary jitter, not a claim it cannot hold.
+
+### A refused live sheet its own transcript vouches for (2026-12-25)
+
+The worst live case in #6113 was De Música Ligera (MTV Unplugged). The lexical gate refused its authored-caption sheet at lift +0.448, against a floor of 0.45. The Whisper fallback then had too few of the song's words to publish. The rule in docs/arch/04-alignment.md §3 now tries a refused, timed sheet once more when the transcript says at least 0.25 of the sheet's distinct adjacent word pairs.
+
+- **Calibration.** 45 transcripts were each scored against every other song's sheet, 1,991 wrong pairs in all. The highest wrong score was 0.135; the right sheet scored 0.373. A first version counted words in order (a longest common subsequence) at a 30% floor. That fails: a short sheet of common words reached 33% on a rap transcript, against 40% for the right sheet, and one wrong-text run published it.
+- **Claim mode, ASR on, the #6113 set plus 6 live songs.** 76 of 77 documents are byte-identical to main. The one change is De Música Ligera, from refused to published: 23 lines, all graded low, none high. The truth file scores it 23 lines over 5 s. That file is on another clock: the ASR's first words land at 24.2 s and the published first line at 24.4 s, but the truth puts that line at 0.3 s. Against the ASR clock, the published lines sit within about 1.6 s.
+- **Wrong text, ASR on, the same set.** 720 runs with 0 re-admits. Every sheet that was honestly refused stays refused, including bohinstr, boujee, dangnian and Je veux.
+- **core-28.** All 28 documents are byte-identical to main. None of the 28 songs has a lexical refusal, so the rule cannot fire there.
+- **lat2 with language detection.** The lat2 rows above ran with the detector off, so every song was tagged `en`. Re-run with the shipped detector, as the product runs, the outcomes and the line and word starts are identical. Only the language tag and the display syllables change. Romanised Hindi (tumhiho) is detected as `tl`.
+

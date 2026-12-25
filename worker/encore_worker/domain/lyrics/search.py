@@ -221,19 +221,24 @@ class Search:
             case _ as unreachable:
                 assert_never(unreachable)
 
-    def extend(self, candidate: Candidate) -> Next:
+    def extend(self, candidate: Candidate, witnessed: tuple[Candidate, str] | None = None) -> Next:
         """Add a text produced on demand — the ASR fallback — and try it next.
 
-        Appended to the END of the walk, NOT re-sorted into it. `RunAsr` fires only once every entry has
-        been tried, so the on-demand text can only follow them. Re-sorting by tier put it BEFORE the
-        MACHINE captions it ran after, and the cursor, parked at the new text, walked onto those captions
-        a second time once it declined (reproduced with every attempt producing nothing: authored,
-        authored + line-sync, machine, machine + line-sync, ASR, then both machine attempts again).
+        Appended to the END of the walk, NOT re-sorted into it: `RunAsr` fires only once every entry was
+        tried, and re-sorting by tier put it before the MACHINE captions it ran after, so the cursor walked
+        onto them a second time. `witnessed`, a refused sheet the transcript heard (with why), goes just
+        before it, and the transcript still follows should that fail again (docs/arch/04-alignment.md §3).
         """
+        self._cursor = len(self._order)
+        for added in (witnessed[0],) if witnessed else ():
+            self.pool.append(added)
+            self._order.append(len(self.pool) - 1)
         self.pool.append(candidate)
         self._order.append(len(self.pool) - 1)
-        self._cursor = len(self._order) - 1
         self._note("asr-added", f"transcribed on demand: {candidate.label}", label=candidate.label)
+        if witnessed:
+            self._note("readmit", witnessed[1], label=witnessed[0].label)
+            return self._at_cursor(f"trying the sheet the transcript heard: {witnessed[1]}")
         return self._at_cursor("trying the ASR fallback")
 
     def asr_produced_nothing(self) -> Next:

@@ -13,7 +13,8 @@ from dataclasses import dataclass, replace
 from typing import assert_never
 
 from encore_worker.domain.lyrics.babble import babble, foreign_script
-from encore_worker.domain.lyrics.policy import corroboration
+from encore_worker.domain.lyrics.lexical import WRONG_WORDS
+from encore_worker.domain.lyrics.policy import WITNESS_PAIRS, Tier, corroboration, heard_pairs
 from encore_worker.domain.lyrics.report import TimingReport
 from encore_worker.domain.lyrics.search import (
     Candidate,
@@ -110,6 +111,8 @@ async def run_align(job: JobRef, steps: AlignSteps) -> AlignOutcome:
     #: The texts a gate refused, by label: the frame withdraws what earlier jobs stored for their words
     #: (`AlignOutcome.refused`). A pin is never judged a wrong text, so a pinned job refuses none.
     refused: dict[str, TextRef] = {}
+    #: Timed sheets the forced path's lexical gate refused: the ones a transcript of this audio may vouch for.
+    wrong_words: dict[str, TextRef] = {}
     lyrics_note: str | None = None
     #: The model the ASR tier named, for the completion's `asrModel` (`AlignOutcome.asr_model`).
     asr_model: str | None = None
@@ -149,6 +152,11 @@ async def run_align(job: JobRef, steps: AlignSteps) -> AlignOutcome:
                     by_serial[serial] = doc
                 if isinstance(result, Refused) and pin is None:
                     refused.setdefault(text.label, text)
+                    # Only a sheet with its OWN line times: they anchor it, where a blind decode of words
+                    # this audio hardly lifts scatters (De Música Ligera, ±35 s).
+                    lexical_only = (result.report.refused or "").startswith(WRONG_WORDS)
+                    if lexical_only and text.has_own_timings and not text.witnessed:
+                        wrong_words.setdefault(text.label, text)
                 step = search.record(
                     result.report if isinstance(result, TimedDoc | Refused) else NOTHING_TIMED
                 )
@@ -177,8 +185,13 @@ async def run_align(job: JobRef, steps: AlignSteps) -> AlignOutcome:
                 if heard is None:
                     step = search.asr_produced_nothing()
                     continue
+                witness = _witnessed(heard, wrong_words.values())
+                readmit = None
+                if witness is not None:
+                    texts.append(witness[0])
+                    readmit = (_candidate_of(witness[0], line_only=line_only), witness[1])
                 texts.append(heard)
-                step = search.extend(_candidate_of(heard, line_only=line_only))
+                step = search.extend(_candidate_of(heard, line_only=line_only), witnessed=readmit)
 
             case Commit(_index, why, serial):
                 chosen = by_serial.get(serial)
@@ -273,6 +286,24 @@ async def _words_heard(
         return heard, heard.asr_model
     await steps.note(job, STATE_ASR, 0, "asr-babble", f"{heard.label} withheld: {why}", None)
     return Babble(heard.label, why), heard.asr_model
+
+
+def _witnessed(heard: TextRef, refused: Iterable[TextRef]) -> tuple[TextRef, str] | None:
+    """The refused sheet this audio's transcript heard best, marked to be tried again, with why; None when
+    none reaches `WITNESS_PAIRS`. A live sheet the lexical gate refused by a hair otherwise loses to a
+    transcript most of whose words are wrong (docs/arch/04-alignment.md §3)."""
+    transcript = [str(segment.get("text") or "") for segment in heard.segments]
+    shares = [
+        (heard_pairs([str(segment.get("text") or "") for segment in text.segments], transcript), text)
+        for text in refused
+        if text.tier is not Tier.ASR
+    ]
+    share, best = max(shares, key=lambda pair: pair[0], default=(0.0, None))
+    if best is None or share < WITNESS_PAIRS:
+        return None
+    floor = f"{WITNESS_PAIRS:.0%}"
+    why = f"{heard.label} heard {share:.0%} of {best.label}'s word pairs (at least {floor})"
+    return replace(best, witnessed=why), why
 
 
 async def _acquire_pinned(job: JobRef, pin: Pin, steps: AlignSteps) -> list[TextRef]:

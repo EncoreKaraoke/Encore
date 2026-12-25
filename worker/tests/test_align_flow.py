@@ -315,6 +315,58 @@ async def test_a_refused_text_is_never_line_synced() -> None:
     assert outcome.candidates == (outcome.published,), "a refusal writes no document"
 
 
+# ── a sheet the lexical gate refused, which this audio's own transcript heard ─────────────────
+
+#: The forced path's lexical gate refusing a sheet's WORDS, by a hair (De Música Ligera, #6113).
+WRONG_WORDS = TimingReport(duration_sec=200.0, refused="lexical gate refused: lift +0.448, below 0.45")
+#: A sheet line, and a transcript that says its two word pairs.
+SUNG = ({"start": 0.0, "end": 2.0, "text": "hello my friend"},)
+
+
+def sung_sheet() -> TextRef:
+    return replace(lrc(), segments=SUNG)
+
+
+def heard_sheet() -> TextRef:
+    return replace(asr_text(), segments=({"start": 0.1, "end": 1.9, "text": "oh hello my friend"},))
+
+
+async def test_a_timed_sheet_its_transcript_heard_is_tried_again_and_publishes() -> None:
+    fake = Fake(provider=sung_sheet(), transcribed=heard_sheet(), reports=[WRONG_WORDS, CLEAN])
+    outcome = await run_align(JOB, fake)
+    assert [req.text.label for req in fake.timed] == ["lrclib", "lrclib"]
+    assert fake.timed[0].text.witnessed is None and fake.timed[1].text.witnessed is not None
+    assert "heard 100% of lrclib's word pairs" in fake.timed[1].text.witnessed
+    assert outcome.published is not None and outcome.published.label == "lrclib"
+    assert "lrclib" not in {text.label for text in outcome.refused}, "a sheet that publishes is not refused"
+    assert any(entry["verdict"] == "readmit" for entry in outcome.trail)
+
+
+async def test_a_transcript_that_heard_other_words_publishes_as_before() -> None:
+    heard = replace(asr_text(), segments=({"start": 0.1, "end": 1.9, "text": "friend my hello"},))
+    fake = Fake(provider=sung_sheet(), transcribed=heard, reports=[WRONG_WORDS, CLEAN])
+    outcome = await run_align(JOB, fake)
+    assert [req.text.label for req in fake.timed] == ["lrclib", "asr:vocals"]
+    assert outcome.published is not None and outcome.published.label == "asr:vocals"
+
+
+async def test_a_readmitted_sheet_refused_again_still_leaves_the_transcript_its_turn() -> None:
+    fake = Fake(provider=sung_sheet(), transcribed=heard_sheet(), reports=[WRONG_WORDS, REFUSED, CLEAN])
+    outcome = await run_align(JOB, fake)
+    assert [req.text.label for req in fake.timed] == ["lrclib", "lrclib", "asr:vocals"]
+    assert outcome.published is not None and outcome.published.label == "asr:vocals"
+
+
+async def test_an_untimed_sheet_is_never_readmitted() -> None:
+    """With no line times of its own to anchor it, a blind decode of words this audio hardly lifts
+    scatters (De Música Ligera blind: ±35 s), so the transcript publishes as before."""
+    untimed = replace(lrc(), segments=({"text": "hello my friend"},), timing=None, windows=())
+    fake = Fake(provider=untimed, transcribed=heard_sheet(), reports=[WRONG_WORDS, CLEAN])
+    outcome = await run_align(JOB, fake)
+    assert [req.text.label for req in fake.timed] == ["lrclib", "asr:vocals"]
+    assert outcome.published is not None and outcome.published.label == "asr:vocals"
+
+
 # ── the cross-kind comparison: a usable word document against the sheet's own timings ────────
 
 
