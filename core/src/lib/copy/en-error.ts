@@ -6,6 +6,8 @@ export const enError = {
 	error: {
 		// ENC-NGSH-004 (error): the shared state's words.
 		title: 'Something went wrong',
+		// The plain top-bar page's title under /tv and /admin, as error.html's, until their own slice.
+		short: 'Something broke',
 		// Lean (#3548): S-02's one sentence, shown only when in the line; a phone with no place shows the title alone.
 		body: 'Your songs are safe.',
 		// G-01, G-02 and G-04's failed-join plates, which keep their line until the join group's lean PR.

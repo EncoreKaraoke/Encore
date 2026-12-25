@@ -57,7 +57,7 @@
 				aria-label={enError.back}
 				><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7M19 12H5" /></svg></a
 			>
-			<h1>{notFound ? enError.notFound.short : enError.error.title}</h1>
+			<h1>{notFound ? enError.notFound.short : enError.error.short}</h1>
 		</header>
 		<main class="err-body">
 			<a href={page.url.pathname.startsWith('/tv') ? resolve('/tv') : resolve('/')}>{enError.backToRoom}</a>
