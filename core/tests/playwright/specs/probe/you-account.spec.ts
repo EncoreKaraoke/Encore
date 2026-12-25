@@ -1,23 +1,21 @@
-// ENC-YOU-131 (G-31 Account; D-34, DL-E-04, C-SET-01): /you/account on a real build, previewed (DL-BLD-58), through
-// the real D-34 routes: tonight only, Keep on (kept), a password set (has login), Sign out other phones, Keep off's
-// confirm (Cancel, then Forget me), a failed save, offline, the keyboard, reduced motion, 320 and quality().
-// shortcut: AT-04's parity pairs run once G-29's switch PR serves /you unpreviewed (as you.spec.ts); the `?state=`
-// cases are reached through the real routes. G-32's sheet is probed in you-password.spec.ts.
+// ENC-YOU-131, ENC-NGSET-011 (G-31 Account; D-34, DL-E-04, AT-SET-27): /you/account on a real build, through the
+// real D-34 routes: tonight only, Keep on (kept), a password set (has login), Sign out other phones and Keep off asked
+// in their rows (Cancel, then the act), a failed save, offline, the keyboard, reduced motion, 320 and quality().
+// G-32's page and Username in its row are probed in you-password.spec.ts; Log out and Delete your history in
+// you-exits.spec.ts.
 import type { Page, Request } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
-import { toast } from '../../world/toast';
+import { toastSaying } from '../../world/toast';
+import { ask, keepSwitch } from '../../world/exits';
 import { en } from '$lib/copy/en';
-import { splitDots } from '$lib/copy/sep';
 import { quality, watchQuality } from '../../../parity/quality';
 
 const a = en.you.account;
-/** The plate is a DotLine (#4219): its dots are `::before` with empty alt text, so its text is the items. */
-const tonight = splitDots(a.stateTonight).join('');
 const G31 = '[data-screen="G-31"]';
-const keep = (page: Page) => page.locator(G31).getByRole('switch', { name: a.keep });
-const plate = (page: Page) => page.locator(`${G31} [data-region="account-state"]`);
+const keep = (page: Page) => keepSwitch(page);
 /** The password row: a link once kept, an aria-disabled button while not kept (a tap says why). */
-const pwRow = (page: Page) => page.locator(`${G31} .setr`).filter({ hasText: a.loginElsewhere });
+const pwRow = (page: Page) => page.locator(`${G31} .setr`).filter({ hasText: en.join.login.password });
+const signOut = (page: Page) => page.locator(`${G31} [data-row="signout"] button[data-confirm-row]`);
 const shot = (page: Page, name: string) => page.screenshot({ path: test.info().outputPath(`g31-${name}.png`) });
 
 /** Every write to the D-34 account routes this page sends. */
@@ -30,6 +28,7 @@ function writes(page: Page): string[] {
 	});
 	return sent;
 }
+const hydrated = (page: Page) => expect(page.locator(`${G31} h1`)).toBeFocused({ timeout: 15_000 });
 
 test.describe('previewed', () => {
 	test('G-31-AT-01, AT-02, AT-05: tonight only; Keep in view at 320; quality() at four widths', async ({ world }) => {
@@ -46,7 +45,7 @@ test.describe('previewed', () => {
 			await expect(page.locator(`${G31} h1`)).toHaveText(a.title);
 			if (width === 320) {
 				// In view and clear of the Now bar.
-				const sw = (await keep(page).locator('.tgl').boundingBox())!;
+				const sw = (await page.locator(`${G31} [data-row="keep"] .tgl`).boundingBox())!;
 				const bar = (await page.locator('[data-region="nowbar"]').boundingBox())!;
 				expect(sw.y + sw.height).toBeLessThanOrEqual(bar.y);
 				await shot(page, 'tonight-p320');
@@ -55,93 +54,95 @@ test.describe('previewed', () => {
 			const opts = width >= 1024 ? { encoreAllowed: ['Encore'] } : {};
 			expect(await quality(page, opts), String(width)).toEqual([]);
 		}
-		// AT-05 default: the state plate, the password row disabled, no footnote (R5-42), no Sign out. At 390, as the
-		// canvas says "this device" (AT-W-29, probe/device-words.spec.ts).
+		// AT-05 default (settings.md `account`): no state plate or group title; the password row dimmed; no Username,
+		// Sign out, Log out or Delete your history.
 		await page.setViewportSize({ width: 390, height: 844 });
-		await expect(plate(page)).toHaveText(tonight);
+		await expect(page.locator(`${G31} [data-region="account-state"]`)).toHaveCount(0);
+		await expect(page.locator(`${G31} h2`)).toHaveCount(0);
 		const pw = pwRow(page);
 		await expect(pw).toHaveAttribute('aria-disabled', 'true');
-		await expect(page.locator(`${G31} [data-region="footnote"]`)).toHaveCount(0);
-		// Lean P3: the dimmed row reads why, and a tap toasts it and opens no sheet. `force`: Playwright won't tap an
+		// Lean P3: the dimmed row reads why, and a tap toasts it and opens nothing. `force`: Playwright won't tap an
 		// aria-disabled control, which is the tap P3 answers.
 		await expect(pw).toHaveAccessibleDescription(new RegExp(a.keepFirst));
 		await expect(pw).not.toContainText(a.keepFirst);
 		await pw.click({ force: true });
 		await expect(page.locator('[data-sonner-toaster]').getByText(a.keepFirst)).toBeVisible();
-		await expect(page.locator('[data-sonner-toast]').filter({ hasText: a.keepFirst })).toHaveCSS('opacity', '1');
 		await shot(page, 'tap-reason-p390');
 		await expect(page).toHaveURL(/\/you\/account$/);
-		await expect(page.locator(G31).getByText(a.signOut)).toHaveCount(0);
+		for (const row of ['username', 'signout', 'logout', 'delhist'])
+			await expect(page.locator(`${G31} [data-row="${row}"]`)).toHaveCount(0);
 	});
 
-	test('G-31-AT-05, AT-03, AT-07, AT-11: kept, a login, Sign out other phones; Keep off asks, Cancel sends nothing, Forget me forgets', async ({
+	test('G-31-AT-05, AT-03, AT-07, AT-11: kept, a login, Sign out other phones and Keep off asked in their rows', async ({
 		world
 	}) => {
 		const page = await world.openPhone('Sam');
 		const sent = writes(page);
 		await page.goto('/you/account');
+		await hydrated(page);
 		await keep(page).click();
 		await expect(keep(page)).toHaveAttribute('aria-checked', 'true');
-		await expect(plate(page)).toHaveText(a.stateKept);
+		await expect(pwRow(page)).not.toHaveAttribute('aria-disabled', 'true');
 		await shot(page, 'kept');
-		// AT-03: the password row opens G-32's shallow entry; Back closes it, then Back reaches Profile, Account's door
+		// AT-03: the password row opens G-32's page; Back returns here, then Back reaches Profile, Account's door
 		// (ENC-NGYOU-001).
 		await page.goto('/profile');
 		await page
 			.locator('[data-screen="profile"]')
-			.getByRole('link', { name: new RegExp(en.you.account.title) })
+			.getByRole('link', { name: new RegExp(a.title) })
 			.click();
 		await expect(page).toHaveURL(/\/you\/account$/);
-		await page
-			.locator(G31)
-			.getByRole('link', { name: new RegExp(a.loginElsewhere) })
-			.click();
+		await pwRow(page).click();
 		await expect(page).toHaveURL(/\/you\/account\/password$/);
 		await page.goBack();
 		await expect(page).toHaveURL(/\/you\/account$/);
 		await page.goBack();
 		await expect(page).toHaveURL(/\/profile$/);
-		// A login, as G-32 sets it.
-		const res = await page.request.put('/api/me/password', {
-			data: { username: `sam${Date.now()}`, password: 'singalong42' }
-		});
+		// A login, as G-32 sets it: the Password row says Set, and Username and Sign out show.
+		const name = `sam${Date.now().toString(36)}`;
+		const res = await page.request.put('/api/me/password', { data: { username: name, password: 'singalong42' } });
 		expect(res.status()).toBe(200);
 		await page.goto('/you/account');
-		await expect(plate(page)).toHaveText(a.stateLogin);
-		const change = page.locator(G31).getByRole('link', { name: new RegExp(a.changePw) });
-		await expect(change).toContainText(a.changePwHint);
+		await hydrated(page);
+		await expect(pwRow(page)).toContainText(a.pwSet);
+		await expect(page.locator(`${G31} [data-row="username"]`)).toContainText(name);
 		await shot(page, 'login');
-		// AT-07: Sign out other phones confirms, signs out, toasts; no history entry.
+		// AT-07: Sign out other phones asks in its row; Cancel sends nothing; the act signs out and toasts; no history
+		// entry.
 		const before = await page.evaluate(() => history.length);
-		await page
-			.locator(G31)
-			.getByRole('button', { name: new RegExp(a.signOut) })
-			.click();
-		const confirm = page.getByRole('alertdialog', { name: a.signOutConfirm.title });
-		await expect(confirm).toBeVisible();
-		await confirm.getByRole('button', { name: a.signOutConfirm.yes }).click();
-		await expect(toast(page).getByText(a.signedOut)).toBeVisible();
+		await signOut(page).click();
+		await expect(ask(page)).toContainText(a.signOutConfirm.title);
+		await expect(page.getByRole('alertdialog')).toHaveCount(0);
+		await shot(page, 'signout-ask');
+		await ask(page).getByRole('button', { name: en.state.cancel }).click();
+		await expect(signOut(page)).toBeFocused();
+		expect(sent.filter((s) => s.endsWith('/sessions/others'))).toHaveLength(0);
+		await signOut(page).click();
+		await ask(page).getByRole('button', { name: a.signOutConfirm.yes }).click();
+		await expect(toastSaying(page, a.signedOut)).toBeVisible();
+		expect(sent.filter((s) => s.endsWith('/sessions/others'))).toHaveLength(1);
 		expect(await page.evaluate(() => history.length)).toBe(before);
-		// AT-11: Keep off asks first; Cancel leaves it on and sends nothing.
+		// AT-11: Keep off asks in its row; Cancel (and Esc) leave it on and send nothing.
 		await keep(page).click();
-		const forget = page.getByRole('alertdialog', { name: a.keepOffConfirm.title });
-		await expect(forget).toBeVisible();
-		await shot(page, 'forget-confirm');
-		await forget.getByRole('button', { name: en.state.cancel }).click();
+		await expect(ask(page)).toContainText(a.keepOffConfirm.title);
+		await expect(page.getByRole('alertdialog')).toHaveCount(0);
+		await shot(page, 'forget-ask');
+		await page.keyboard.press('Escape');
+		await expect(keep(page)).toBeFocused();
+		await keep(page).click();
+		await ask(page).getByRole('button', { name: en.state.cancel }).click();
 		await expect(keep(page)).toHaveAttribute('aria-checked', 'true');
 		expect(sent.filter((s) => s === 'DELETE /api/me/keep')).toHaveLength(0);
 		await keep(page).click();
-		await page
-			.getByRole('alertdialog', { name: a.keepOffConfirm.title })
-			.getByRole('button', { name: a.keepOffConfirm.yes })
-			.click();
-		await expect(plate(page)).toHaveText(tonight);
+		await ask(page).getByRole('button', { name: a.keepOffConfirm.yes }).click();
 		await expect(keep(page)).toHaveAttribute('aria-checked', 'false');
 		await expect(pwRow(page)).toHaveAttribute('aria-disabled', 'true');
+		await expect(page.locator(`${G31} [data-row="username"]`)).toHaveCount(0);
+		await expect(page.locator(`${G31} h1`)).toBeFocused();
 		expect(sent.filter((s) => s === 'DELETE /api/me/keep')).toHaveLength(1);
 	});
 
-	test('G-31-AT-06, AT-10: a failed save rolls the switch back and says so; offline nothing is sent', async ({
+	test('G-31-AT-06, AT-10: a failed save leaves the switch and says so; offline nothing is sent; a rate-limited Sign out says Too many tries', async ({
 		world
 	}) => {
 		const page = await world.openPhone('Sam');
@@ -150,22 +151,32 @@ test.describe('previewed', () => {
 			r.fulfill({ status: 500, contentType: 'application/json', body: '{"ok":false,"code":"internal"}' })
 		);
 		await page.goto('/you/account');
-		// Hydrated (G-31 focuses its heading on mount): a tap on the server's switch sends nothing (#4092).
-		await expect(page.locator(`${G31} h1`)).toBeFocused({ timeout: 15_000 });
+		await hydrated(page);
 		await keep(page).click();
+		await expect(toastSaying(page, en.state.couldntSave)).toBeVisible();
 		await expect(keep(page)).toHaveAttribute('aria-checked', 'false');
-		await expect(keep(page)).toContainText(en.state.couldntSave);
 		await shot(page, 'save-fails');
 		await page.unroute('**/api/me/keep');
 		const before = sent.length;
 		await page.context().setOffline(true);
 		await expect(page.locator('[data-region="conn-banner"]')).toBeVisible({ timeout: 15_000 });
 		await keep(page).click();
-		await expect(keep(page)).toContainText(en.state.couldntSave);
 		// The toast is S-01 §6's tapToast (#4990).
 		await expect(page.locator('[data-sonner-toaster]').getByText(en.state.conn.tapToast)).toBeVisible();
 		expect(sent.length).toBe(before);
 		await page.context().setOffline(false);
+		// The #2712 review: a rate-limited Sign out other phones says Too many tries, not Couldn't save.
+		expect((await page.request.post('/api/me/keep')).ok()).toBe(true);
+		const login = { username: `sam${Date.now().toString(36)}`, password: 'singalong42' };
+		expect((await page.request.put('/api/me/password', { data: login })).status()).toBe(200);
+		await page.goto('/you/account');
+		await hydrated(page);
+		await page.route('**/api/me/sessions/others', (r) =>
+			r.fulfill({ status: 429, json: { ok: false, code: 'rate_limited', retryable: true } })
+		);
+		await signOut(page).click();
+		await ask(page).getByRole('button', { name: a.signOutConfirm.yes }).click();
+		await expect(toastSaying(page, en.errors.rate_limited)).toBeVisible();
 	});
 
 	test('G-31-AT-08, AT-09: Back, the heading, Keep in order; Space toggles Keep; the switch runs no animation under reduced motion', async ({
@@ -188,6 +199,6 @@ test.describe('previewed', () => {
 		);
 		expect(running).toBe(0);
 		await page.keyboard.press('Tab');
-		await expect(page.locator(G31).getByRole('link', { name: new RegExp(a.loginElsewhere) })).toBeFocused();
+		await expect(page.locator(G31).getByRole('link', { name: new RegExp(en.join.login.password) })).toBeFocused();
 	});
 });

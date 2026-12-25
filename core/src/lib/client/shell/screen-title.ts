@@ -47,7 +47,7 @@ const TITLES: Record<string, () => string> = {
 	'/(client)/surprise': () => t.nav.discover,
 	'/(client)/you': () => t.nav.you,
 	'/(client)/you/account': () => t.you.account.title,
-	'/(client)/you/account/password': () => t.you.password.titleSet,
+	'/(client)/you/account/password': () => t.join.login.password,
 	'/(client)/you/help': () => t.you.help.title,
 	'/(client)/you/name': () => t.you.name.title,
 	'/(client)/you/nights': () => t.you.nights.title,
