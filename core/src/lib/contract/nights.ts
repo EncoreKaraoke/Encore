@@ -93,9 +93,10 @@ export interface SongPrefs {
 	guideLevel: number | null;
 }
 
-/** `GET /api/me/songs`: every song sung in an ended night, the latest first, with what an add of it would use. */
+/** `GET /api/me/songs`: every song sung in an ended night, the latest first, how often, and what an add of it would
+ *  use. */
 export interface MeSongs {
-	songs: (SongPrefs & { song: Song; lastSungAt: number })[];
+	songs: (SongPrefs & { song: Song; lastSungAt: number; timesSung: number })[];
 }
 
 /** `GET /api/me/stats` (NEW-06): songs sung, nights and cheers got, over the same ended nights as Your nights. */

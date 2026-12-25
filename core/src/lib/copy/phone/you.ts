@@ -234,7 +234,11 @@ export const you = {
 		// No guide part while the song follows the room's guide.
 		meta: (artist: string, key: string, guide: string | null) =>
 			[artist, `key ${key}`, guide && `guide ${guide}`].filter(Boolean).join(' · '),
-		empty: 'Songs you sing show here'
+		empty: 'Songs you sing show here',
+		// you-song (ENC-NGBE-004): one song's page, "3:51 · you sang it 3×, last on Fri".
+		times: (length: string, n: number, last: string) => `${length} · you sang it ${n}×, last on ${last}`,
+		setting: 'Your setting',
+		notSung: "You haven't sung this one"
 	},
 	// G-33 Your nights.
 	nights: {
