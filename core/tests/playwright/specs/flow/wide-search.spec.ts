@@ -12,10 +12,10 @@ const TOP = '[data-region="top-band"]';
 const SEARCH = '[data-region="search"]';
 const w = en.wide.find;
 const field = (page: Page) => page.locator(TOP).getByRole('searchbox');
-const song = (id: string, title: string): Song => ({
+const song = (id: string, title: string, artist = 'ABBA'): Song => ({
 	id,
 	title,
-	artist: 'ABBA',
+	artist,
 	durationSec: 200,
 	state: 'ready',
 	duet: false,
@@ -52,12 +52,21 @@ test('AT-W-22: focus puts Recent and Searched tonight in place of the shelves; t
 	await expect(page.locator(`${SEARCH} [data-region="search-bar"]`)).toHaveCount(0);
 	await expect(page.locator('[data-region="discover"]')).toHaveCount(0);
 	const suggest = page.locator('[data-region="search-suggest"]');
-	await expect(suggest.locator('h2')).toHaveText([en.search.recent, en.search.tonight]);
-	await expect(suggest.locator('.chip')).toHaveText(['abba', 'queen', 'duets']);
+	// Part 2: Keywords too, as the phone's (Sung before, for Sam who's joined).
+	await expect(suggest.locator('h2')).toHaveText([en.search.recent, en.search.tonight, en.search.keywords]);
+	await expect(suggest.locator('.chip').first()).toHaveText('abba');
+	await expect(suggest.getByRole('button', { name: 'duets' })).toBeVisible();
+	// The one chip row: Songs (on) and Artists lead it, the crates after.
+	const lead = page.locator('[data-region="search-crates"] .chip');
+	await expect(lead.nth(0)).toHaveText(en.playlist.page.songs);
+	await expect(lead.nth(0)).toHaveAttribute('aria-pressed', 'true');
+	await expect(lead.nth(1)).toHaveText(w.artists);
 	await field(page).pressSequentially('abba', { delay: 50 });
 	await expect(page).toHaveURL(/\/search\?q=abba$/);
-	const rows = page.locator('[data-region="search-results"] [data-song-id]');
+	const rows = page.locator('[data-region="search-results"] [data-song-row]');
 	await expect(rows).toHaveCount(2);
+	// Flat rows under "Library · 2" (r6 spot-search), as the phone's.
+	await expect(page.locator('[data-region="search-results"] h2').first()).toHaveText(en.search.library(2));
 	// The results are under the band, in the centre column.
 	const band = await page.locator(TOP).boundingBox();
 	const first = await rows.first().boundingBox();
@@ -91,7 +100,70 @@ test('ENC-NGW-007: Tabbing through the band keeps the page (WCAG 3.2.1); a key i
 	await page.keyboard.type('ab', { delay: 50 });
 	await expect(page).toHaveURL(/\/search\?q=ab$/);
 	await expect(field(page)).toBeFocused();
-	await expect(page.locator('[data-region="search-results"] [data-song-id]')).toHaveCount(1);
+	await expect(page.locator('[data-region="search-results"] [data-song-row]')).toHaveCount(1);
+});
+
+test('AT-W-22: Artists lists the artists in the results, most songs first; one searches that artist', async ({
+	world
+}) => {
+	const page = await world.openPhone('Sam');
+	const mixed = [song('s1', 'Dancing Queen'), song('s2', 'Killer Queen', 'Queen'), song('s3', 'Waterloo')];
+	await open(page, (q) => (q === 'queen' ? mixed : q === 'ABBA' ? [mixed[0], mixed[2]] : []));
+	await page.goto('/search?q=queen');
+	await expect(page.locator('[data-region="search-results"] [data-song-row]')).toHaveCount(3, { timeout: 10_000 });
+	const artists = page.locator('[data-region="search-crates"] .chip').nth(1);
+	await artists.click();
+	await expect(artists).toHaveAttribute('aria-pressed', 'true');
+	await expect(field(page)).toBeFocused();
+	const list = page.locator('[data-region="search-artists"] .artist');
+	await expect(list).toHaveText([`ABBA${en.search.scope.songs(2)}`, `Queen${en.search.scope.songs(1)}`]);
+	await expect(page.locator('[data-region="search-results"]')).toHaveCount(0);
+	await list.first().click();
+	await expect(field(page)).toHaveValue('ABBA');
+	await expect(page).toHaveURL(/\/search\?q=ABBA$/);
+	await expect(page.locator('[data-region="search-crates"] .chip').nth(0)).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.locator('[data-region="search-results"] [data-song-row]')).toHaveCount(2);
+});
+
+test('AT-W-23: a banned song is the toast, Pick another empties the field; the row leaves the results', async ({
+	world
+}) => {
+	const page = await world.openPhone('Sam');
+	const bad: Song = { ...song('q1', 'Killer Queen', 'Queen'), banned: true, shame: 'custom' };
+	await open(page, (q) => (q === 'killer' ? [bad, song('s1', 'Dancing Queen')] : []));
+	await field(page).click();
+	await field(page).fill('killer');
+	await field(page).press('Enter');
+	const toast = page.locator('[data-region="toast-shown"] [data-sonner-toast]');
+	await expect(toast).toContainText(w.banned, { timeout: 10_000 });
+	// The canvas says it as the toast, never the phone's popup.
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+	await expect(page.locator('[data-region="search-results"] [data-song-row="q1"]')).toHaveCount(0);
+	await toast.getByRole('button', { name: en.line.minePick }).click();
+	await expect(field(page)).toHaveValue('');
+	await expect(page.locator('[data-region="search-suggest"]')).toBeVisible();
+});
+
+test('AT-BE-02 on the canvas: Load more appends the next page under the online head; at the end "That\'s all"', async ({
+	world
+}) => {
+	const page = await world.openPhone('Sam');
+	await open(page);
+	const online = (from: number, n: number) =>
+		Array.from({ length: n }, (_, i) => ({ ...song(`o${from + i}`, `Online ${from + i}`), state: 'prep' }));
+	await page.route('**/api/songs/search?*part=online*', (route) => {
+		const cursor = new URL(route.request().url()).searchParams.get('cursor');
+		if (!cursor) return ok(route, { part: 'online', q: 'abba', online: online(1, 12), clipped: true, next: 'p2' });
+		return ok(route, { part: 'online', q: 'abba', online: online(13, 12), clipped: false });
+	});
+	await page.goto('/search?q=abba');
+	const group = page.locator('[data-group="online"]');
+	await expect(group.locator('[data-song-row]')).toHaveCount(12, { timeout: 15_000 });
+	await expect(group.locator('h2')).toHaveText(en.search.onlineCount(12));
+	await group.getByRole('button', { name: en.search.loadMore }).click();
+	await expect(group.locator('[data-song-row]')).toHaveCount(24);
+	await expect(group.locator('h2')).toHaveText(en.search.onlineCount(24));
+	await expect(group.locator('[data-region="online-end"]')).toHaveText(en.search.end);
 });
 
 test("AT-W-23: no match, didn't load and online paused sit under the band; loading is skeleton rows", async ({
@@ -118,14 +190,14 @@ test("AT-W-23: no match, didn't load and online paused sit under the band; loadi
 	await expect(plate.getByRole('button', { name: en.state.tryAgain })).toBeVisible();
 	// Online paused: the plate over the songs here, said once.
 	await page.goto('/search?q=abba');
-	await expect(page.locator('[data-region="search-results"] [data-song-id="s1"]')).toBeVisible();
+	await expect(page.locator('[data-region="search-results"] [data-song-row="s1"]')).toBeVisible();
 	await page.waitForLoadState('networkidle');
 	await page.context().setOffline(true);
 	const paused = page.locator('[data-region="online-paused"]');
 	await expect(paused).toHaveText(en.search.paused, { timeout: 8_000 });
 	await expect(paused).toHaveCount(1);
 	await expect(page.locator('[data-group="online"]')).toHaveCount(0);
-	await expect(page.locator('[data-region="search-results"] [data-song-id="s1"]')).toBeVisible();
+	await expect(page.locator('[data-region="search-results"] [data-song-row="s1"]')).toBeVisible();
 	await page.context().setOffline(false);
 });
 
@@ -165,7 +237,7 @@ test('shots: focus, results, no match, didn’t load and paused at 1180 × 820 a
 		await expect(page.locator('[data-region="search-suggest"] .chip').first()).toBeVisible();
 		await shot('focus');
 		await field(page).pressSequentially('abba', { delay: 50 });
-		await expect(page.locator('[data-region="search-results"] [data-song-id]')).toHaveCount(abba.length);
+		await expect(page.locator('[data-region="search-results"] [data-song-row]')).toHaveCount(abba.length);
 		await shot('search');
 		await page.goto('/search?q=abbba');
 		await expect(page.locator('[data-region="search-empty"]')).toBeVisible();
@@ -174,7 +246,7 @@ test('shots: focus, results, no match, didn’t load and paused at 1180 × 820 a
 		await expect(page.locator(`${SEARCH} .warn-plate`)).toBeVisible();
 		await shot('searcherr');
 		await page.goto('/search?q=abba');
-		await expect(page.locator('[data-region="search-results"] [data-song-id]').first()).toBeVisible();
+		await expect(page.locator('[data-region="search-results"] [data-song-row]').first()).toBeVisible();
 		await page.waitForLoadState('networkidle');
 		await page.context().setOffline(true);
 		await expect(page.locator('[data-region="online-paused"]')).toBeVisible({ timeout: 8_000 });
