@@ -1,6 +1,7 @@
 """Wrecked songs from `e2e.py` rows, over sung lines: `wrong` timing shown (the only wreck), a `missing` line,
-`no-timing` (a refusal or the ASR transcript), or `ok`. `--reclocked` subtracts a truth file's audio-grounded
-shift, for runs made before it. LOG.md, "A compound claim map grades nothing high".
+`no-timing` (a refusal or the ASR transcript), `no-truth` (a sheet for another cut, scored only on its
+audio-grounded lines), or `ok`. `--reclocked` subtracts a truth file's audio-grounded shift, for runs made
+before it. LOG.md, "Three wrecks were truth sheets for another cut".
 
 Usage: wreck_score.py ROOT MODE RUN_DIR... [--reclocked] [--json OUT]
 """
@@ -17,7 +18,9 @@ from typing import Any
 GROSS_SEC = 5.0
 OFF_SEC = 2.0
 OFF_SHARE = 0.10
-CLASSES = ("wrong", "missing", "no-timing", "ok")
+#: A sheet for another cut is scored against the audio only on at least this many audio-grounded lines.
+MIN_AUDIO_LINES = 10
+CLASSES = ("wrong", "missing", "no-timing", "no-truth", "ok")
 _KINDS = ("amll", "jamendo")
 
 
@@ -34,24 +37,58 @@ def unsung_of(root: pathlib.Path, slug: str) -> set[int]:
     return set(json.loads(path.read_text(encoding="utf-8"))["unsung"]) if path else set()
 
 
-def reclock_of(root: pathlib.Path, slug: str) -> float:
+def truth_of(root: pathlib.Path, slug: str) -> dict[str, Any]:
     path = _song_file(root, slug, "truth-lines.json")
-    if path is None:
-        return 0.0
-    return float((json.loads(path.read_text(encoding="utf-8")).get("reclocked") or {}).get("shift_sec", 0.0))
+    return json.loads(path.read_text(encoding="utf-8")) if path else {}
 
 
-def classify(row: Mapping[str, Any], unsung: set[int], shift: float = 0.0) -> dict[str, Any]:
-    """One song's class and counts. `shift` is subtracted from every line error (the truth moved by it)."""
-    errs = {int(e[0]): (e[1] - shift if e[1] is not None else None) for e in row["line_errors"]}
+def reclock_of(truth: Mapping[str, Any]) -> dict[int, float]:
+    """Each line's audio-grounded shift: one for the whole sheet, or one per span of lines."""
+    clock = truth.get("reclocked") or {}
+    lines = range(len(truth.get("lines") or []))
+    if "spans" not in clock:
+        return {i: float(clock.get("shift_sec", 0.0)) for i in lines}
+    return {
+        i: float(s["shift_sec"]) for s in clock["spans"] for i in lines if s["lines"][0] <= i <= s["lines"][1]
+    }
+
+
+def _wrong(errs: Sequence[float], lines: int) -> bool:
+    return max(errs, default=0.0) > GROSS_SEC or (
+        lines > 0 and sum(e > OFF_SEC for e in errs) / lines > OFF_SHARE
+    )
+
+
+def classify(
+    row: Mapping[str, Any],
+    unsung: set[int],
+    shift: Mapping[int, float] | None = None,
+    truth: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """One song's class and counts. `shift[i]` is subtracted from line i's error (the truth moved by it).
+    A truth sheet for another cut (`another_cut`) is `no-truth` unless its audio-grounded lines show it
+    wrong."""
+    shift = shift or {}
+    errs = {
+        int(e[0]): (e[1] - shift.get(int(e[0]), 0.0) if e[1] is not None else None)
+        for e in row["line_errors"]
+    }
     sung = [i for i in range(int(row["truth_lines"])) if i not in unsung]
     placed = [abs(e) for i in sung if (e := errs.get(i)) is not None]
     missing = len(sung) - len(placed)
-    off = sum(e > OFF_SEC for e in placed)
     shows = row["outcome"] in ("published", "line-sync")
+    cut = (truth or {}).get("another_cut")
+    if cut is not None:  # scored only against the audio, on the lines it grounds
+        starts = [ln["start"] for ln in (truth or {}).get("lines") or []]
+        audio = {int(i): t for i, t in cut.get("audio_lines", {}).items() if int(i) not in unsung}
+        placed = [abs(starts[i] + e - t) for i, t in audio.items() if (e := errs.get(i)) is not None]
+        sung, missing = list(audio), len(audio) - len(placed)
+    off = sum(e > OFF_SEC for e in placed)
     if not shows:
         cls = "no-timing"
-    elif max(placed, default=0.0) > GROSS_SEC or (sung and off / len(sung) > OFF_SHARE):
+    elif cut is not None:
+        cls = "wrong" if len(sung) >= MIN_AUDIO_LINES and _wrong(placed, len(sung)) else "no-truth"
+    elif _wrong(placed, len(sung)):
         cls = "wrong"
     elif missing:
         cls = "missing"
@@ -87,8 +124,9 @@ def main(argv: Sequence[str]) -> int:
         for line in (pathlib.Path(run) / "rows.jsonl").open(encoding="utf-8"):
             row = json.loads(line)
             if row["mode"] == mode:
-                shift = reclock_of(root, row["song"]) if "--reclocked" in argv else 0.0
-                scored.append(classify(row, unsung_of(root, row["song"]), shift))
+                truth = truth_of(root, row["song"])
+                shift = reclock_of(truth) if "--reclocked" in argv else None
+                scored.append(classify(row, unsung_of(root, row["song"]), shift, truth))
     scored.sort(key=lambda s: s["song"])
     for s in scored:
         print(
@@ -97,7 +135,8 @@ def main(argv: Sequence[str]) -> int:
         )
     counts = tally(scored)
     split = ", ".join(f"{k} {v}" for k, v in counts.items())
-    print(f"\nwrecked (wrong timing) {counts['wrong']}/{len(scored)}; {split}")
+    no_truth = f"+{counts['no-truth']} with no trustworthy truth (sheet for another cut)"
+    print(f"\nwrecked (wrong timing) {counts['wrong']}/{len(scored)}, {no_truth}; {split}")
     if out:
         pathlib.Path(out).write_text(json.dumps({"mode": mode, "songs": scored, "classes": counts}, indent=1))
     return 0

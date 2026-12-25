@@ -10455,3 +10455,35 @@ The live sheets also drift by 1-2 s within the song, because a live take is phra
 - **no timing:** 7 refusals.
 
 The old scorer's 10 published "wrong" songs were 6 with wrong timing and the 4 missing-line songs. The rule changes no class, because it moves grades, not timing. Its win is that Kal Ho Naa Ho's wrong lines no longer look right.
+
+### Three wrecks were truth sheets for another cut
+
+Of the 6 #6113 songs that published wrong timing, three were judged against a truth that does not fit their audio. All checks below use the audio alone: Whisper (base) word times on the vocal stem, and the stem's envelope. Encore's output was never used.
+
+- **Águas de Março.** The truth puts a 22 s gap before line 30 that this video lacks: the stem is voiced throughout 104-126 s. Whisper hears lines 31, 33, 34, 36, 38, 39, 40 and 41 at -21.7 to -22.9 s (probability at least 0.75). Lines 30-42 are re-clocked by -22.4 s, a span shift recorded under `reclocked.spans`.
+- **Tom's Diner** (a live a cappella take) and **Blue (extended)** (a 760 s extended mix with the 210 s radio-edit sheet). No shift fits either one. Each is marked `another_cut`, with the line starts the audio grounds: those whose first three words are unique in the sheet, said exactly once in the transcript, and heard at probability at least 0.5. Tom's Diner has 51 such lines, Blue (extended) 4.
+
+**The scorer's fourth class.** `scripts/wreck_score.py` now reports a sheet for another cut as `no-truth`, and the count is always printed beside the wreck number, so dropping songs cannot shrink it. Such a song is scored only on its audio-grounded lines, and only when it has at least 10 (`MIN_AUDIO_LINES`). If they show wrong timing, it is a wreck like any other. Tom's Diner is one: lines 5-17 are published 29-65 s early against unique Whisper hits, while lines 24-96 sit within about 1 s. Blue (extended) is `no-truth`.
+
+**Wrecked songs, #6113 set (66, claim mode, CPU, Whisper fallback on):** 8 on main and 7 now, each +1 no-truth. Águas is ok on its re-clocked sheet (line-sync, worst 0.03 s).
+
+### Ten more edge songs (2026-12-25)
+
+Added for the owner's edge cases: Godzilla and Break Ya Neck (fast rap), Chaiyya Chaiyya (Hindi), 富士山下 (Cantonese), Ai Se Eu Te Pego (Portuguese, live), DDU-DU DDU-DU (K-pop), Someone Like You live at the Royal Albert Hall, the Old Town Road and Despacito remixes, and Hoppípolla (Icelandic, barely published lyrics). They use the same fetch path as the rest: LRCLIB's synced sheet for the video's duration, and a htdemucs vocal stem. They run in claim mode with the shipped language detector.
+
+**Truths checked against the audio first.**
+- **Fit at about 0 s:** Godzilla, Break Ya Neck, Old Town Road and 富士山下, with 21-47 lines each.
+- **Re-clocked:**
+  - Ai Se Eu Te Pego by -2.41 s (14 Whisper lines, envelope -2.4 s).
+  - Someone Like You by +193.3 s (9 Whisper lines; envelope r 0.35 at the shift against -0.30 at 0).
+  - Chaiyya Chaiyya by -6.0 s. Whisper base cannot read this Hindi, so the check is the waveform: the voice onset and the first four lines land within 0.3 s of the stem's onsets at 5.5, 18.3, 29.2 and 48.1 s, and the envelope's best lag is -6.0 s (r 0.67 against 0.48 at 0).
+- **Another cut:** Despacito. Its remix adds a verse, and the transcript (+21.6 s) and envelope (+24.6 s) disagree. Only 3 lines are audio-grounded, so it is `no-truth`.
+- **Unverified:** DDU-DU DDU-DU (Whisper hears 2 lines) and Hoppípolla (none).
+
+Before Chaiyya's re-clock, it read as all 93 lines more than 5 s off, 84 of them graded high. The engine was right and the sheet 6 s late.
+
+**Result:** 2 wrecks of 10, +1 no-truth. Both wrecks grade their wrong lines low.
+- **Someone Like You (live):** 4 of 39 lines are 2.8-4.1 s off, because a live take is phrased differently from the studio sheet.
+- **Hoppípolla:** one line is 14.2 s off, against an unverified truth.
+
+No line of the 10 songs is graded high and more than 2 s off, except Despacito's against its untrusted sheet. Against Whisper, 24 of Despacito's published lines sit at -0.09 s.
