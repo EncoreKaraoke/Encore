@@ -14,6 +14,12 @@ test("NG-037: told while t5 plays, you're next until its last seconds, then up a
 	expect(upAfterLeft(told, t5, -1)).toBe(0);
 });
 
+test('whole seconds, rounded up: Now and the mini-player cut over on the same tick', () => {
+	expect(upAfterLeft(told, t5, UP_AFTER_SEC + 0.4)).toBeNull();
+	expect(upAfterLeft(told, t5, UP_AFTER_SEC - 0.4)).toBe(UP_AFTER_SEC);
+	expect(upAfterLeft(told, t5, 11.2)).toBe(12);
+});
+
 test('the signal names the song it follows: another song on stage, or none, is no up-after', () => {
 	expect(upAfterLeft(told, { turnId: 't6' }, 12)).toBeNull();
 	expect(upAfterLeft(told, null, 12)).toBeNull();

@@ -222,6 +222,8 @@
 			</div>
 			<span class="ctl"><PlaybackRow {...playback} paused={paused} mySong={sings ?? mine} bare /></span>
 		</div>
+		<!-- #5676: the slim row keeps the Instrumental strip, so Skip solo/outro stays for everyone. -->
+		{@render strip?.()}
 	{:else}
 		<div class="head">
 			{#if page}

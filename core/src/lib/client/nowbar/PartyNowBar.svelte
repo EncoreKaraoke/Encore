@@ -224,8 +224,7 @@
 	// NG-037's inputs. Your song in its intro counts down to its own start (D-37's `introUntil`). Your turn starting
 	// once the song playing ends is the server's `me.upAfter` (#6237), in that song's last seconds: its time left.
 	const upAfterSec = $derived(
-		(party.now &&
-			upAfterLeft(party.me?.upAfter, party.now, Math.ceil(party.now.durationSec - playheadSec(party.now, nowMs)))) ??
+		(party.now && upAfterLeft(party.me?.upAfter, party.now, party.now.durationSec - playheadSec(party.now, nowMs))) ??
 			undefined
 	);
 	const mySong = $derived(mySongOf(me.place, party.lineOrder, party.turns, (id) => party.songView(id)?.title));

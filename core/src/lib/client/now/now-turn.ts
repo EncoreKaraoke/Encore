@@ -11,14 +11,15 @@ export type NowTurn = BandShape | 'upafter';
 export const UP_AFTER_SEC = 30;
 
 /** The song on stage's seconds left when your turn starts after it (`me.upAfter` names it, and it's near its end);
- *  else null. */
+ *  else null. Whole seconds, rounded up, so Now and the mini-player cut over on the same tick. */
 export function upAfterLeft(
 	upAfter: { afterTurnId: string } | null | undefined,
 	now: { turnId: string } | null | undefined,
 	leftSec: number
 ): number | null {
-	if (!upAfter || !now || upAfter.afterTurnId !== now.turnId || leftSec > UP_AFTER_SEC) return null;
-	return Math.max(0, leftSec);
+	const left = Math.ceil(leftSec);
+	if (!upAfter || !now || upAfter.afterTurnId !== now.turnId || left > UP_AFTER_SEC) return null;
+	return Math.max(0, left);
 }
 
 /** "You're up after this" only while the song it names nears its end, and never over your own turn on stage. */
