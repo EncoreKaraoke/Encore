@@ -28,6 +28,14 @@ export function observeShown(t: TransportTarget, shown: string | null, nowMs: nu
 	return shown === t.shown ? t : { shown, previous: t.shown, changedAt: nowMs };
 }
 
+/** The state a card mounting onto an empty screen starts from. Cards share the state, so a card mounted as another
+ *  leaves (Now's row taking over on a song change) keeps the window. With no card on screen for a settle window or
+ *  more, a change happened that no card saw, and a window opened now would refuse a later, separate tap (#6266). So the
+ *  card takes the song as it finds it. */
+export function mountTarget(t: TransportTarget, shown: string | null, nowMs: number, goneAt: number): TransportTarget {
+	return nowMs - goneAt < SETTLE_MS ? t : { ...NO_TARGET, shown };
+}
+
 /** The entry a skip or restart tapped at `nowMs` names. Inside the settle window after a change from one song to
  *  another, that is the song before; a song that started from an idle room has no "before" and names itself. */
 export function transportTarget(t: TransportTarget, nowMs: number): string | null {

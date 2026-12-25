@@ -5,11 +5,16 @@
   (hintOf) shows once per phone for 8 s, remembered in `device.seenHints`; the beat ring keeps the song's tempo (D-26).
   shortcut: the room's song count for "again after 3 songs" is the recap's, which stays 0 until D-17 (ENC-API-055). -->
 <script module lang="ts">
-	import type { AfterMine } from './from-party';
+	import { afterMineOf, type AfterMine } from './from-party';
 	/** The TV-lost answer, shared by every bar so a page change keeps it (a reload can't). */
 	let tvLost = { night: '', lost: false };
-	/** Your last turn on stage and the one after it (NG-037's "Nice one"), shared by every bar as `tvLost` is. */
+	/** Your last turn on stage and the one after it (NG-037's "Nice one"), shared by every bar as `tvLost` is, and by
+	 *  Now (#5906), which shows "Nice one" too: whichever is up sees the stage change. */
 	let lastMine: AfterMine = { mine: '', after: '' };
+	export function justSangOf(onStage: string | null, yours: boolean): boolean {
+		lastMine = afterMineOf(lastMine, onStage, yours);
+		return !!onStage && onStage === lastMine.after;
+	}
 </script>
 
 <script lang="ts">
@@ -32,7 +37,6 @@
 	import NowBar from './NowBar.svelte';
 	import type { NowPillProps } from './NowPill.svelte';
 	import {
-		afterMineOf,
 		beatMsOf,
 		dotOf,
 		mySongOf,
@@ -193,15 +197,14 @@
 	function openFromPill(_part?: 'song' | 'line', from?: 'row'): void {
 		// #5495: while you sing the bar is the mini-bar, and its row opens your song's sheet over this page (#5515). The
 		// handle and the pull-up still open the drawer, so the line and its controls stay in reach (#5615).
-		if (me.kind === 'singing' && from === 'row') return void openSinging();
+		// Your intro and a song that didn't play are Now's (#5906): the sheet is for the song itself.
+		const sung = party.now?.state !== 'intro' && party.now?.state !== 'failed';
+		if (me.kind === 'singing' && from === 'row' && sung) return void openSinging();
 		// ENC-NGNOW-001 (AT-NOW-01): on a phone the pill's row pushes Now. The handle and the pull-up still open the
 		// drawer, so the line keeps its place until it moves onto Now (ENC-NGNOW-003).
-		// ENC-NGSH-003: your turn no longer moves the phone to `/turn`, so your intro and a song that didn't play open its
-		// screen, where Start and a duet's asks are, until Now has those states (ENC-NGNOW-004, #5906).
-		if (from === 'row' && !layout.canvas && !onTurn) {
-			if (yours && (party.now?.state === 'intro' || party.now?.state === 'failed')) return void goto(resolve('/turn'));
-			return pushTo(resolve('/now'));
-		}
+		// NG-037 rule 6: Now has your turn's states (ENC-NGNOW-004, #5906), so your intro and a song that didn't play open
+		// it too. Singing keeps its sheet above, the phone's lyrics, until Now has them (#6264).
+		if (from === 'row' && !layout.canvas && !onTurn) return pushTo(resolve('/now'));
 		const at = opensAt(me, !!party.me?.isHost);
 		if (!onTurn) openDrawer(at);
 		else void goto(at === 'line' ? resolve('/line') : resolve('/now'));
@@ -233,11 +236,7 @@
 			!!party.me &&
 			(party.now.singer.singerId === party.me.singerId || party.now.partner?.singerId === party.me.singerId)
 	);
-	const justSang = $derived.by(() => {
-		const on = party.now?.turnId ?? null;
-		lastMine = afterMineOf(lastMine, on, yours);
-		return !!on && on === lastMine.after;
-	});
+	const justSang = $derived(justSangOf(party.now?.turnId ?? null, yours));
 	const introUntil = $derived(yours && party.now?.state === 'intro' ? party.now.introUntil : undefined);
 	const startsInSec = $derived(
 		introUntil ? Math.max(0, Math.ceil((Date.parse(introUntil) - nowMs) / 1000)) : undefined

@@ -124,10 +124,8 @@ export const nowbar = {
 	newReason: (reason: string) => `. New: ${reason}`,
 	/** The pill's whole name: line 1, line 2, then where it goes (C-NOW-05). */
 	pillAria: (line1: string, status: string, open: string) => `${line1}.${said(status)} ${open}`,
-	/** NG-037: the bar opens Now, whatever plays. */
+	/** NG-037: the bar, and the You're up banner, open Now, whatever plays. */
 	openNow: 'Open Now',
-	/** ENC-NGSH-003: the You're up banner opens your turn's screen until Now has its states (#5906). */
-	openTurn: 'Open your turn',
 	/** The pill name's sentence join, read but not shown. */
 	join: '.',
 	duet: (a: string, b: string) => `${a} + ${b}`,
