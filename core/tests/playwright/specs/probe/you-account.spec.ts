@@ -116,10 +116,12 @@ test.describe('previewed', () => {
 		await shot(page, 'signout-ask');
 		await ask(page).getByRole('button', { name: en.state.cancel }).click();
 		await expect(signOut(page)).toBeFocused();
+		await expect(ask(page)).toHaveCount(0);
 		expect(sent.filter((s) => s.endsWith('/sessions/others'))).toHaveLength(0);
 		await signOut(page).click();
 		await ask(page).getByRole('button', { name: a.signOutConfirm.yes }).click();
 		await expect(toastSaying(page, a.signedOut)).toBeVisible();
+		await expect(ask(page)).toHaveCount(0);
 		expect(sent.filter((s) => s.endsWith('/sessions/others'))).toHaveLength(1);
 		expect(await page.evaluate(() => history.length)).toBe(before);
 		// AT-11: Keep off asks in its row; Cancel (and Esc) leave it on and send nothing.
@@ -129,9 +131,11 @@ test.describe('previewed', () => {
 		await shot(page, 'forget-ask');
 		await page.keyboard.press('Escape');
 		await expect(keep(page)).toBeFocused();
+		await expect(ask(page)).toHaveCount(0);
 		await keep(page).click();
 		await ask(page).getByRole('button', { name: en.state.cancel }).click();
 		await expect(keep(page)).toHaveAttribute('aria-checked', 'true');
+		await expect(ask(page)).toHaveCount(0);
 		expect(sent.filter((s) => s === 'DELETE /api/me/keep')).toHaveLength(0);
 		await keep(page).click();
 		await ask(page).getByRole('button', { name: a.keepOffConfirm.yes }).click();

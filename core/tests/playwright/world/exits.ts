@@ -30,8 +30,10 @@ export async function hostNow(page: Page): Promise<void> {
 /** S-06 on a page of its own: Host controls' Stop being host, on a phone made host first; the open confirm. */
 export async function stopHostConfirm(page: Page): Promise<Locator> {
 	await hostNow(page);
+	// Reached in the app, from Room settings' row, so the entry under it is the app's and Back is the app's to hold.
 	await page.goto('/room');
-	await page.goto('/room/host');
+	await page.locator('a[href="/room/host"]').first().click();
+	await page.waitForURL((u) => u.pathname === '/room/host');
 	await page.getByRole('button', { name: new RegExp(`^${en.confirm.stopHost.yes}`) }).click();
 	const confirm = page.getByRole('alertdialog');
 	await expect(confirm).toBeVisible();

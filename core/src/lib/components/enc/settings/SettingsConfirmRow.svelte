@@ -101,7 +101,7 @@
 		aria-busy={busy || undefined}
 		data-confirm-row
 		onclick={tap}
-		>{label}{#if toggle}<span class="end"><SettingsSwitch on={toggle.on} off={false} /></span>{/if}</button
+		><span class="l">{label}</span>{#if toggle}<span class="end"><SettingsSwitch on={toggle.on} off={false} /></span>{/if}</button
 	>
 {/if}
 
@@ -127,8 +127,12 @@
 	.row.plain {
 		color: var(--enc-color-text-primary);
 	}
+	.l {
+		flex: 1;
+		min-width: 0;
+	}
 	.end {
-		margin-inline-start: auto;
+		flex: none;
 		padding-inline-start: var(--enc-space-sm);
 	}
 	.ask {

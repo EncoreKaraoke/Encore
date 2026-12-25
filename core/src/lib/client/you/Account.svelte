@@ -141,11 +141,13 @@
 					/>
 				</div>
 			{/if}
-			<SettingsRow
-				label={t.join.login.password}
-				tapReason={kept ? undefined : a.keepFirst}
-				control={{ kind: 'navigate', href: '/you/account/password', value: hasLogin ? a.pwSet : undefined }}
-			/>
+			<div data-row="password">
+				<SettingsRow
+					label={t.join.login.password}
+					tapReason={kept ? undefined : a.keepFirst}
+					control={{ kind: 'navigate', href: '/you/account/password', value: hasLogin ? a.pwSet : undefined }}
+				/>
+			</div>
 			{#if hasLogin}
 				<div data-row="signout">
 					<SettingsConfirmRow
@@ -217,9 +219,15 @@
 	.contents {
 		display: contents;
 	}
-	/* settings.md `.rows`: a hairline over each row and none under the last. */
+	/* settings.md `account`: hairlines only between rows, and every row's label in body weight. */
 	.g31 :global(.setgrp.flat .setcard) {
 		border-bottom: none;
+	}
+	.g31 :global(.setgrp.flat .setcard > :first-child) {
+		border-top: none;
+	}
+	.g31 [data-row='password'] :global(.tx b) {
+		font-weight: inherit;
 	}
 	/* Tablet: the settings column, 1.8 phones of content plus this page's own gutters, centred. Wide: at the content
 	   column's left edge. */
