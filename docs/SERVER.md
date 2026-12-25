@@ -251,6 +251,13 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   intro, or while it plays or is paused (`startedId` is the song on stage, #5347), gets it as a `turn.you-up` event
   after the answer, once per socket (`youUpFor`), since the delta went to the socket it had then (#4628). The ring
   logs neither.
+- **You're up after this (#6237, `upAfterOf`).** While a song is on stage, the phones of the room's next playable turn
+  (`onDeckOf`: a song still being made is passed over, as the player passes it), its singer and joined partner, have
+  `me.upAfter: { turnId, afterTurnId }`, the song on stage being `afterTurnId`. It is state, not an event: a hello's
+  or resync's snapshot has it again, and a line change, a song made or the stage moving on takes it back with a
+  `me.patch` of `upAfter: null`. Every other singer's `me` has `upAfter: null`, never no key, so a resume's replay
+  (whose `me.patch` is the whole `me`) clears a phone that was told before it dropped. Not while the song on stage is the night's last (`endAfter`, D-39) or the night is
+  ending (D-23), and not to whoever sings the song on stage. The time left is `now`'s, which every phone has.
 - **The intro and Start (D-37, `player-transport.ts`).** A phone that shows Start says so in its `hello` (`start: true`), and so
   does the new TV, which shows the intro (T-03). A song whose singer or joined partner holds such a phone, in a room
   with such a TV, waits, paused at 0, in its intro (`playback.introUntil`,
@@ -1709,7 +1716,7 @@ every 10 s and whenever the stage changes.
   (`?tz=`, #2346), else the latest joined phone's; before any phone has, the core's own clock, which is UTC in a container. A due phase asks the host, else whoever
   last turned auto on, with `event phase.prompt` to that person only and `phasePending` (`to`, `askedAt`,
   `switchesAt`, never whom it asks) for everyone; the asked person's `MeView.phasePrompt` adds `askedOf`, so a reload
-  rebuilds their prompt (DL-BLD-67); with nobody to
+  rebuilds their prompt (DL-BLD-67), and every other singer's is `null`, so a resume clears an answered one; with nobody to
   ask it just switches. No answer in 1 min switches. "Switch now" (`POST /api/room/phase/pending/switch`) switches
   once no song is on, and "Not yet" (`POST /api/room/phase/pending/not-yet`) holds it 20 min; each answers
   `ApiOk<PhaseState>`. The clock suggests at the room's own times (D-43, `times` in `realtime/phases.ts`). shortcut: D-22's energy

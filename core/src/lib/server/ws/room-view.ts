@@ -12,6 +12,7 @@ import {
 	songOverdueOf,
 	StageBeat,
 	StageLyrics,
+	upAfterOf,
 	type Sync
 } from '../realtime';
 import { accountsOf } from '../singers/me';
@@ -78,6 +79,8 @@ export function createRoomView({ app, tv, presence, broadcast, cheersNow, liveSt
 		const late = new Map<string, boolean>();
 		const songOverdue = (id: string) =>
 			late.get(id) ?? late.set(id, songOverdueOf(liveSteps(id), readyOf(id))).get(id)!;
+		const ended = endedView(app);
+		const endAfter = endAfterView(app);
 		return {
 			songFailed,
 			songOverdue,
@@ -113,10 +116,14 @@ export function createRoomView({ app, tv, presence, broadcast, cheersNow, liveSt
 			// guest copy; the admin reads the details from GET /api/room/checks.
 			checks: forGuest(app.checks.list()),
 			boxWarnings: boxWarnings(app.checks.list(), { canMake: app.workerHub.canMake() }),
-			ended: endedView(app),
+			ended,
 			account: accountsOf(app, () => [...roomSockets].flatMap((ws) => (ws.data.singerId ? [ws.data.singerId] : []))),
 			started: partyStarted(app),
-			endAfter: endAfterView(app)
+			endAfter,
+			upAfter: upAfterOf(state.entries, state.playback, state.onDeckOf(state.entries), {
+				lastTurnId: endAfter?.turnId ?? null,
+				ending: ended !== null
+			})
 		};
 	}
 
