@@ -123,7 +123,7 @@ test('a turn in flight when the room loses its maker: the room says it cannot ma
 	try {
 		await openBrowseFromHome(maya);
 		await maya.locator(SEL.search).fill('caroline');
-		await maya.locator(SEL.sing).first().click();
+		await maya.locator(SEL.sing).first().press('Enter');
 		await expect(maya.locator(SEL.added).first(), 'the turn is taken').toBeVisible({ timeout: 15_000 });
 		// The drawer's line (G-20): her row, in flight.
 		await openLine(maya);

@@ -150,7 +150,7 @@ test('a mid-song reload resumes at the room position without dragging the server
 		// the turn was taken, and a real tap cannot desync from the UI.
 		await openBrowseFromHome(phone);
 		await phone.locator(SEL.search).fill('caroline');
-		await phone.locator(SEL.addTurn).first().click();
+		await phone.locator(SEL.addTurn).first().press('Enter');
 
 		const cookies = await phone.context().cookies();
 		clock = await openRoomClock(world.baseURL, cookies.map((c) => `${c.name}=${c.value}`).join('; '));

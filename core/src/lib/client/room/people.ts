@@ -1,8 +1,7 @@
-// C-10 People (§3, §7): who is in the room tonight, in two groups. Here: you first, then by when each joined. Away:
-// by how long their phone has been quiet. Each row's helper is where they are and how many songs they sang tonight.
+// C-10 Everyone (ENC-NGSET-007): who is in the room tonight, here then away (the wide room view keeps the two
+// groups). Each row's second line says the host, how long a phone has been quiet, or how many songs are in line.
 // See docs/FRONTEND.md#c-10-people.
 import { t } from '$lib/copy';
-import { SEP } from '$lib/copy/sep';
 import type { PersonView, Turn, TurnId } from '$lib/party/types';
 import { reorderLine } from '$lib/client/drawer/line';
 
@@ -24,24 +23,30 @@ export function groupPeople(people: readonly PersonView[], meId: string | null):
 	return { here, away };
 }
 
-/** "Since 20:41 · 3 songs", "You · the host · 0 songs", "Phone quiet 12 min · 1 song": the groups say Here and
- *  Away, and the page is tonight's. `time` formats a join time as the phone's clock; `now` is the minute clock, in ms. */
-export function helperOf(p: PersonView, me: boolean, now: number, time: (iso: string) => string): string {
-	const where = p.away
-		? k.awayFor(quietMin(p, now))
-		: me
-			? p.isHost
-				? k.whereYouHost
-				: t.singer.you
-			: k.since(time(p.joinedAt));
-	return `${where}${SEP}${k.songs(p.sungTonight)}`;
+/** ENC-NGSET-007 Everyone (settings-people): one list, the host first, then you, then by when each joined; anyone
+ *  away after, by how long their phone has been quiet. */
+export function everyoneOf(people: readonly PersonView[], meId: string | null): PersonView[] {
+	const { here, away } = groupPeople(people, meId);
+	return [...here.filter((p) => p.isHost), ...here.filter((p) => !p.isHost), ...away];
 }
 
-/** C-11 §5's Tonight value: yourself "Hosting" or "Here"; anyone else "Here since 21:10" or "Away 12 min". */
-export function tonightOf(p: PersonView, me: boolean, now: number, time: (iso: string) => string): string {
-	const c = t.room.person;
-	if (me) return p.isHost ? c.hosting : c.here;
-	return p.away ? c.awayMin(quietMin(p, now)) : k.hereSince(time(p.joinedAt));
+/** A row's second line: "Host", "Away 12 min" or "2 in line"; nothing for someone here with no songs in line.
+ *  `now` is the minute clock, in ms. */
+export function lineOf(p: PersonView, inLine: number, now: number): string | undefined {
+	if (p.isHost) return t.singer.host;
+	if (p.away) return t.room.person.awayMin(quietMin(p, now));
+	return inLine ? k.inLine(inLine) : undefined;
+}
+
+/** How many turns in the line are `singerId`'s, as the singer or the partner. */
+export function inLineOf(
+	party: { lineOrder: readonly TurnId[]; turns: ReadonlyMap<TurnId, Pick<Turn, 'singer' | 'partner'>> },
+	singerId: string
+): number {
+	return party.lineOrder.filter((id) => {
+		const turn = party.turns.get(id);
+		return turn?.singer.singerId === singerId || turn?.partner?.singerId === singerId;
+	}).length;
 }
 
 const quietMin = (p: PersonView, now: number) =>

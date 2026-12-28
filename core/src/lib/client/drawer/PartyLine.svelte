@@ -7,7 +7,9 @@
   H-07's Remove {name} from the room… and the deep link's row sheet (`/line?row=`) are here too. Mine's ⋯ has Save to
   playlist (G-15's sheet over the line), and after a removal focus moves to the next row's ⋯. The first-open peek is
   C6's. `wide` is the canvas's Line pane (ENC-NGW-005, wide.md §4): the song on stage heads it, the round label above
-  the first row reads Last call or the lock, flat rows, the host's switches, and the invite answered in place. -->
+  the first row reads Last call or the lock, flat rows, the host's switches, and the invite answered in place. `now` is
+  the phone's Now (ENC-NGNOW-003): the same flat rows, the song on stage under "Now singing", "This round", "Round k"
+  and one "Later" past round 5 as headings, and your own rows filled, tagged You and saying how far off they are. -->
 
 <script lang="ts">
 	import { goto, pushState } from '$app/navigation';
@@ -60,13 +62,21 @@
 		outCount,
 		mineSubOf,
 		movedLine,
-		reorderLine
+		reorderLine,
+		awayOf,
+		nowLabelAt,
+		nowLabelsOf,
+		roundsOf
 	} from './line';
 	import Mic from '$lib/components/enc/icons/Mic.svelte';
 	import LineHostSwitches from '$lib/client/wide/LineHostSwitches.svelte';
+	import { stageHeadOf } from '$lib/client/wide/band-shape';
+	import { myTurnScreen } from '$lib/client/wide/band-status.svelte';
 	import { acceptInvite, declineInvite } from '$lib/client/duet/answer';
 
-	let { wide = false }: { wide?: boolean } = $props();
+	// `now`: the phone's Now page (ENC-NGNOW-003, now.md §1): the flat rows the wide Line has, under labels.
+	let { wide = false, now = false }: { wide?: boolean; now?: boolean } = $props();
+	const flat = $derived(wide || now);
 
 	const online = $derived(party.connection === 'online');
 	const caps = $derived(party.me?.capabilities ?? { line: 'yes' as const, people: 'yes' as const });
@@ -115,15 +125,22 @@
 			return { id, singerId: turn?.singer.singerId ?? '', partnerId: turn?.partner?.singerId ?? null };
 		});
 	const markers = $derived(roundMarkersOf(entriesOf(everyoneIds), ordering));
+	// ENC-NGNOW-003: Now's labels over Everyone, under the held row as the markers are.
+	const nowLabels = $derived(
+		now
+			? nowLabelsOf(markers, roundsOf(entriesOf(everyoneIds), ordering), everyoneIds.indexOf(held ?? '') + 1 || 1)
+			: null
+	);
 	/** The marker a row would sit under moved to `at`, for the grip's words (`line.sr.inRound`). */
 	const roundOfMove = (id: TurnId) => (at: number) =>
 		roundAt(roundMarkersOf(entriesOf(movedLine(everyoneIds, everyoneIds, id, at)), ordering), at);
 
 	// The first time this device shows a marker with one of your turns past it, the hint sits under the first marker
-	// while the drawer stays open, and never again (`device.seenHints`, as the swipe peek).
+	// while the drawer stays open, and never again (`device.seenHints`, as the swipe peek). Now draws labels, not
+	// markers, so it leaves the hint for the drawer.
 	let hint = $state(false);
 	$effect(() => {
-		if (hint || layout.lineView !== 'everyone' || device.seenHints.has('round-hint')) return;
+		if (now || hint || layout.lineView !== 'everyone' || device.seenHints.has('round-hint')) return;
 		const first = Math.min(...markers.keys());
 		if (everyone.some((v, i) => v.mine && i >= first)) {
 			hint = true;
@@ -147,13 +164,27 @@
 			setTimeout(() => fresh.delete(id), RING_MS);
 		}
 	});
-	type Item = { key: string; round: number } | { key: string; turn: TurnView; i: number };
+	type Item = { key: string; round: number; label?: string } | { key: string; turn: TurnView; i: number };
 	const items = $derived(
 		everyone.flatMap((turn, i): Item[] => {
+			const label = nowLabels?.get(i);
+			if (nowLabels) return [...(label ? [{ key: `label-${label}`, round: 0, label }] : []), { key: turn.id, turn, i }];
 			const k = markers.get(i);
 			return [...(k ? [{ key: `round-${k}`, round: k }] : []), { key: turn.id, turn, i }];
 		})
 	);
+	/** ENC-NGNOW-003: your own row's second line in Everyone: how far off it is. */
+	const awayAt = (i: number) => (now ? awayOf(i, markers) : undefined);
+	/** ENC-NGNOW-003: Mine's second line on Now, its label and how far off it is; a song not plainly waiting keeps its
+	 *  own words (getting ready, held, out, waiting for a partner). */
+	const nowSub = (id: TurnId) => {
+		const turn = party.turns.get(id);
+		const at = everyoneIds.indexOf(id);
+		const own = turn && sub(id);
+		const plain = turn && turn.status === 'queued' && !turn.out && turn.duet?.state !== 'invited' && at >= 0;
+		const label = nowLabels && at >= 0 ? nowLabelAt(nowLabels, at) : undefined;
+		return plain ? (label ? t.line.whenIn(label, awayOf(at, markers)) : awayOf(at, markers)) : own;
+	};
 	const firstMarker = $derived(items.find((x) => 'round' in x)?.key);
 
 	const titleOf = (id: TurnId) => party.turnView(id)?.song.title ?? '';
@@ -198,13 +229,19 @@
 				? { text: t.wide.lockedLine(lockedBy), warn: true }
 				: { text: t.wide.thisRound, warn: false }
 	);
-	/** The song on stage, heading the Line: it stays when the line is empty (wide.md §4 Host). */
+	/** The song on stage, heading the Line: it stays when the line is empty (wide.md §4 Host). While it's yours (you're
+	 *  up, singing or retrying) the row is lit as yours and its second line repeats the band (ENC-NGW-004). */
 	const live = $derived.by(() => {
 		const now = party.now;
 		const song = now && party.songView(now.songId);
 		if (!now || !song) return null;
+		const mine = wide ? stageHeadOf(myTurnScreen()) : null;
+		if (mine) {
+			const who = mine === 'up' ? t.turn.up.label : mine === 'failed' ? t.wide.turn.failed : t.wide.turn.youSinging;
+			return { title: song.title, who, mine: true };
+		}
 		const names = [now.singer, now.partner].flatMap((p) => (p ? [party.personView(p.singerId)?.firstName ?? ''] : []));
-		return { title: song.title, who: names.filter(Boolean).join(' + ') };
+		return { title: song.title, who: names.filter(Boolean).join(' + '), mine: false };
 	});
 	const sub = (id: TurnId) => {
 		const turn = party.turns.get(id);
@@ -279,6 +316,18 @@
 				onSettled: settled(() => party.myTurns[0])
 			}
 		);
+	}
+
+	/** AT-NOW-06: on Now, with the line not open to you, your own song in Everyone still has its grip, and a drop swaps
+	 *  it among your own places (`line.move-mine`), as Mine's grip does; only who may move the line moves anyone. */
+	const ownOnly = (turn: TurnView) =>
+		now && online && caps.line !== 'yes' && turn.singer.id === meId && !party.turns.get(turn.id)?.out;
+	function moveOwn(id: TurnId, to: number): void {
+		const from = everyoneIds.indexOf(id);
+		const own = mineIds.filter((m) => !party.turns.get(m)?.out);
+		// Your places before the drop, not counting this one: where it lands among your own.
+		const before = own.filter((m) => m !== id && everyoneIds.indexOf(m) < (to > from ? to + 1 : to)).length;
+		if (before !== own.indexOf(id)) moveMine(id, before);
 	}
 
 	// G-20 §6: after a removal focus moves to the next row's ⋯, else the previous row's, else the line's heading.
@@ -519,6 +568,7 @@
 	mineCount={mineIds.length}
 	everyoneCount={everyone.length}
 	wide={wide}
+	now={now}
 	tools={hostMode ? hostSwitches : undefined}
 	lead={wide && inviteView ? wideInvite : undefined}
 	lockedBy={lockedBy}
@@ -542,8 +592,15 @@
 			</button>
 		{/if}
 		{#if layout.lineView === 'everyone'}
-			{#if wide && live}
-				<p class="live" data-region="line-live-song">
+			{#if flat && live}
+				{#if now}<h4 class="lbl head">{t.turn.waiting.nowSinging}</h4>{/if}
+				<p
+					class="live"
+					class:now={now}
+					class:me={wide && live.mine}
+					data-region="line-live-song"
+					data-mine={wide && live.mine ? '' : undefined}
+				>
 					<Mic aria-hidden="true" /><span><b>{live.title}</b><small>{live.who}</small></span>
 				</p>
 			{/if}
@@ -551,7 +608,7 @@
 				<p class="rl" class:warn={firstLabel.warn} data-region="line-label">{firstLabel.text}</p>
 			{/if}
 			{#if everyone.length}
-				<ol class="rows" class:flat={wide} data-view="everyone" bind:this={rowsEl}>
+				<ol class="rows" class:flat={flat} class:now={now} data-view="everyone" bind:this={rowsEl}>
 					{#each items as item (item.key)}
 						<li
 							animate:flip={{ duration: motion.ms('ui') }}
@@ -559,7 +616,10 @@
 							data-rmk={'round' in item ? '' : undefined}
 							data-fresh={'turn' in item && fresh.has(item.key) ? '' : undefined}
 						>
-							{#if 'round' in item}
+							{#if 'round' in item && item.label}
+								<!-- ENC-NGNOW-003 (now.md §6): on Now the round labels are headings. -->
+								<h4 class="lbl">{item.label}</h4>
+							{:else if 'round' in item}
 								<!-- G-20 §3: a light rule, not a heading or a stop for focus. -->
 								<div class="rmk" role="separator" aria-label={t.line.round(item.round)}>
 									<span aria-hidden="true">{t.line.round(item.round)}</span>
@@ -573,17 +633,21 @@
 									turn={turn}
 									me={party.me?.singerId}
 									context="everyone"
-									can={canFor(turn.mine, caps, online, turn.id === held, turn.singer.id === meId)}
+									can={ownOnly(turn)
+										? { ...canFor(turn.mine, caps, online, turn.id === held, true), reorder: 'yes' }
+										: canFor(turn.mine, caps, online, turn.id === held, turn.singer.id === meId)}
 									lock={lock}
 									index={i}
 									count={everyone.length}
 									min={heldAt >= 0 && i > heldAt ? heldAt + 1 : 0}
-									grips={online && caps.line === 'yes'}
-									onmove={move}
+									grips={online && (caps.line === 'yes' || (now && mineIds.length > 0))}
+									onmove={ownOnly(turn) ? moveOwn : move}
 									onsay={say}
 									roundOf={roundOfMove(turn.id)}
 									songLink={yours(turn)}
-									flat={wide}
+									flat={flat}
+									now={now}
+									away={turn.mine ? awayAt(i) : undefined}
 									gripShown={hostMode}
 									onremove={(id) => remove(id, 'everyone')}
 									onplaynext={playNext}
@@ -597,7 +661,7 @@
 					{/each}
 				</ol>
 			{:else}
-				<div class="empty" class:flat={wide}>
+				<div class="empty" class:flat={flat}>
 					{#if !grabs.length}
 						<p>{t.line.empty}</p>
 						<!-- The prototype's empty line offers a song while one plays or before the night starts; with nothing
@@ -644,7 +708,7 @@
 					>
 				</div>
 			{/if}
-			<ol class="rows" data-view="mine" bind:this={rowsEl}>
+			<ol class="rows" class:flat={now} class:now={now} data-view="mine" bind:this={rowsEl}>
 				{#each mine as turn, i (turn.id)}
 					<li>
 						<LineRow
@@ -653,8 +717,9 @@
 							me={party.me?.singerId}
 							context="mine"
 							can={canMine(online, !!party.turns.get(turn.id)?.out, turn.singer.id !== meId)}
-							laterLabel={sub(turn.id)}
-							flat={wide}
+							laterLabel={now ? nowSub(turn.id) : sub(turn.id)}
+							flat={flat}
+							now={now}
 							gripShown={hostMode}
 							index={i}
 							count={lined}
@@ -851,6 +916,10 @@
 		border-radius: var(--enc-radius-row);
 		box-shadow: inset var(--enc-border-tube-lit) 0 0 var(--enc-color-accent-primary);
 	}
+	/* Yours on stage: lit as your rows are (LineRow's `.row.flat.mine`). */
+	.live.me {
+		background: var(--enc-color-surface-pressed);
+	}
 	.live :global(svg) {
 		flex: none;
 		width: var(--enc-size-icon-sm);
@@ -885,6 +954,41 @@
 	}
 	.rl.warn {
 		color: var(--enc-color-status-warn-fg);
+	}
+	/* Now (ENC-NGNOW-003, the prototype's `.rows`): the rows run to the page's edges, a hairline between them and none
+	   under a label; the labels in the sign face's small caps, dim. */
+	.rows.now {
+		gap: 0;
+		margin-inline: calc(-1 * var(--enc-space-base));
+	}
+	.rows.now > li + li:not(:has(.lbl)) {
+		border-top: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+	}
+	.rows.now > li:has(.lbl) + li {
+		border-top: 0;
+	}
+	.lbl {
+		margin: 0;
+		padding: var(--enc-space-md) var(--enc-space-base) var(--enc-space-3xs);
+		font-family: var(--enc-font-family-sign);
+		font-size: var(--enc-font-size-phone-caps);
+		font-weight: var(--enc-font-weight-regular);
+		letter-spacing: var(--enc-font-tracking-caps);
+		text-transform: uppercase;
+		color: var(--enc-color-text-dim);
+	}
+	.rows.now > li:first-child .lbl,
+	.lbl.head {
+		padding-top: var(--enc-space-2xs);
+	}
+	/* Over the song on stage, in the page's own padding. */
+	.lbl.head {
+		padding-inline: 0;
+	}
+	.live.now {
+		margin-inline: calc(-1 * var(--enc-space-base));
+		padding-inline: var(--enc-space-base);
+		border-radius: 0;
 	}
 	.wv {
 		display: grid;

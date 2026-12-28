@@ -4,6 +4,8 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import Plus from '../icons/Plus.svelte';
+	import Alert from '../icons/Alert.svelte';
+	import { kitWordsIfAny } from '../kit-words';
 
 	interface Props {
 		label: string;
@@ -16,14 +18,18 @@
 		/** The ＋ row that ends a list ("Add a screen", "New crate"); editing, `label` names the field. */
 		create?: string;
 		maxlength?: number;
+		/** Resolves to close the row; throws to keep it open with what was typed. */
 		onsave: (value: string) => Promise<void>;
 	}
 	let { label, value = '', button, placeholder, create, maxlength, onsave }: Props = $props();
 
 	const id = $props.id();
+	// Outside a shell (a unit render) there are no words, and a refusal shows no line.
+	const words = kitWordsIfAny();
 	let editing = $state(false);
 	let draft = $state('');
 	let busy = $state(false);
+	let refused = $state(false);
 	let opener = $state<HTMLButtonElement | null>(null);
 	let field = $state<HTMLInputElement | null>(null);
 
@@ -36,6 +42,7 @@
 	}
 	async function stop(): Promise<void> {
 		editing = false;
+		refused = false;
 		await tick();
 		opener?.focus();
 	}
@@ -44,9 +51,13 @@
 		const v = draft.trim();
 		if (busy || !v) return;
 		busy = true;
+		refused = false;
 		try {
 			await onsave(v);
 			await stop();
+		} catch {
+			// Refused: the row stays open with what was typed and says so (AR-22); `onsave` may also say why.
+			refused = true;
 		} finally {
 			busy = false;
 		}
@@ -67,6 +78,9 @@
 			onkeydown={(e) => e.key === 'Escape' && (e.preventDefault(), void stop())}
 		/>
 		<button type="submit" class="go" aria-busy={busy || undefined}>{button}</button>
+		{#if refused && words}
+			<small class="err" role="alert"><Alert aria-hidden="true" />{words.settingsRow.couldntSaveShort}</small>
+		{/if}
 	</form>
 {:else if create}
 	<button bind:this={opener} type="button" class="row add" onclick={start}
@@ -97,6 +111,23 @@
 	}
 	.edit .l {
 		flex: none;
+	}
+	.edit {
+		flex-wrap: wrap;
+	}
+	/* A refusal, under the field: the row's own line, as SettingsRow says Couldn't save. */
+	.err {
+		display: flex;
+		flex-basis: 100%;
+		align-items: center;
+		gap: var(--enc-space-2xs);
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-status-error-text);
+	}
+	.err :global(svg) {
+		flex: none;
+		width: var(--enc-size-icon-xs);
+		height: var(--enc-size-icon-xs);
 	}
 	.pill,
 	.f,

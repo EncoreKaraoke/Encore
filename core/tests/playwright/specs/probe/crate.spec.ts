@@ -49,7 +49,8 @@ test.describe('previewed', () => {
 		await page.keyboard.press('Tab');
 		await expect(page.getByRole('button', { name: 'Back to Discover' })).toBeFocused();
 		await page.keyboard.press('Tab');
-		await expect(page.getByRole('link', { name: 'Search' })).toBeFocused();
+		// The header's Search, not the tab bar's Search tab (ENC-NGSH-001).
+		await expect(page.getByRole('link', { name: 'Search' }).and(page.locator('[data-slot="button"]'))).toBeFocused();
 		await page.keyboard.press('Tab');
 		await expect(page.getByRole('link', { name: 'Edit crate' })).toBeFocused();
 		await page.keyboard.press('Tab');
@@ -96,10 +97,8 @@ test.describe('previewed', () => {
 		await expect(locked.locator('svg')).toHaveCount(1);
 		await expect(by(page).getByRole('link', { name: 'Edit crate' })).toHaveCount(0);
 		await locked.click();
-		await expect(page.getByRole('dialog', { name: 'Crates is locked' })).toHaveAttribute(
-			'aria-description',
-			'Locked by Alex'
-		);
+		await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Alex locked this' })).toBeVisible();
+		await expect(page.getByRole('dialog', { name: 'Crates is locked' })).toHaveCount(0);
 		await worker.stop();
 	});
 
@@ -121,7 +120,7 @@ test.describe('previewed', () => {
 		expect(html).not.toContain('Belters');
 		expect(html).not.toContain('sweet-caroline');
 		await page.goto(`/crates/${id}`);
-		await expect(page.getByRole('heading', { name: "That doesn't exist" })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Nothing here', exact: true })).toBeVisible();
 		await expect(page.getByText('Belters')).toHaveCount(0);
 		await expect(page.locator('[data-song-card]')).toHaveCount(0);
 		await worker.stop();
@@ -147,7 +146,7 @@ test.describe('previewed', () => {
 		const page = await world.openPhone('Di');
 		expect((await page.request.get('/crates/nope')).status()).toBe(404);
 		await page.goto('/crates/nope');
-		await expect(page.getByRole('heading', { name: "That doesn't exist" })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Nothing here', exact: true })).toBeVisible();
 	});
 
 	test('G-08-AT-11, AT-12: nothing animates under reduced motion; offline, Edit crate waits and Add is kept', async ({
@@ -207,7 +206,7 @@ test.describe('previewed', () => {
 		// Under 3 ready while it was open: still the page the guest is on, not S-03 (§1, D-09).
 		await comeBack(404);
 		await expect(rows).toHaveCount(3);
-		await expect(page.getByRole('heading', { name: "That doesn't exist" })).toHaveCount(0);
+		await expect(page.getByRole('heading', { name: 'Nothing here', exact: true })).toHaveCount(0);
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Belters');
 		await worker.stop();
 	});

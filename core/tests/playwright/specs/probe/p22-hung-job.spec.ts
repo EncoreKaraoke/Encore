@@ -46,7 +46,7 @@ test('a worker that goes quiet mid-separation leaves a failed song, not an endle
 			.filter({ hasText: /caroline/i })
 			.locator(SEL.singAction)
 			.first()
-			.click();
+			.press('Enter');
 
 		await expect
 			.poll(() => statuses.includes('cant'), {

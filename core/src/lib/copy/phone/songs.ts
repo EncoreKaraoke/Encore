@@ -87,7 +87,8 @@ export const song = {
 export const discover = {
 	seeAll: 'See all',
 	shelfMore: (title: string) => `More for ${title}`,
-	error: "Some ideas didn't load.",
+	// ENC-NGSH-004 (room-loading): the line before its Try again; ShelfError puts the dot between them.
+	error: "Couldn't load",
 	// ── G-05 Discover (§8); its search door is `browse.search` ──
 	youChip: (name: string) => `You: ${name}. Change your name or colour`,
 	/** "What'll you sing, Sam?": the name part is its own span, folded away at 320. */
@@ -209,15 +210,24 @@ export const search = {
 		offline: 'From online'
 	},
 	looking: 'Looking…',
-	offlineOnline: 'Paused',
 	empty: {
 		title: (q: string) => `No match for “${q}”`,
 		body: "Try the artist's name, or a crate."
 	},
 	// ── G-06 Search (§8) ──
-	recent: 'Your recent searches',
-	tonight: 'People searched tonight',
-	tryCrate: 'Or try a crate:',
+	recent: 'Recent',
+	tonight: 'Searched tonight',
+	// ── ENC-NGSR-001 · the hero's crates and Keywords (search.md §5, §6; NG-040) ──
+	inCrate: 'In a crate',
+	keywords: 'Keywords',
+	sungBefore: 'Sung before',
+	scope: {
+		crate: (name: string) => `In ${name}`,
+		remove: (what: string) => `Remove filter ${what}`,
+		crateHead: (name: string, n: number) => `${name} · ${n} ready`,
+		foundIn: (n: number, name: string) => `${n} found in ${name}`,
+		songs: (n: number) => (n === 1 ? '1 song' : `${n} songs`)
+	},
 	error: "Search didn't load.",
 	onlineError: "Can't search online right now. Showing songs here only.",
 	// C-14 §5 offline: the online part's place.
@@ -228,6 +238,17 @@ export const search = {
 		inLine: 'In the line',
 		banned: 'banned here',
 		menu: 'Song menu'
+	},
+	// ── ENC-NGSR-002 · results on a phone, the slim paused line and the ⋯ song menu (search.md §5) ──
+	library: (n: number) => `Library · ${n}`,
+	onlineCount: (n: number) => `Online · ${n}`,
+	paused: 'Online search paused · songs here only',
+	// ── ENC-NGBE-002 · NEW-04 paging under the online rows (search.md §5) ──
+	loadMore: 'Load more',
+	end: "That's all",
+	// Save is `turn.yours.save`, Sing `duet.who.label` and Report `song.page.report` (#5573: one meaning, one key).
+	menu: {
+		artist: (name: string) => `Go to ${name}`
 	}
 } as const;
 

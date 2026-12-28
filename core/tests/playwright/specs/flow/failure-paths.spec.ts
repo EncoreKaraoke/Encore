@@ -179,7 +179,8 @@ test.describe('The room’s own failures', () => {
 		await expect(needsYou).toContainText(/is offline|No worker connected/, { timeout: 60_000 });
 		const sam = await world.openPhone('Sam');
 		await sam.goto('/search?q=caroline');
-		await sam.getByRole('button', { name: /^Add sweet-caroline/ }).click({ timeout: 15_000 });
+		// A phone's flat row (ENC-NGSR-002): its Add shows under the keyboard.
+		await sam.getByRole('button', { name: /^Add sweet-caroline/ }).press('Enter', { timeout: 15_000 });
 		await sam.goto('/?state=cantmake');
 		await expectScreen(sam, 'S-10');
 		await expect(sam.locator('[data-region="cantmake-held"] li', { hasText: 'sweet-caroline' })).toBeVisible({
@@ -199,11 +200,13 @@ test.describe('Storage is low', () => {
 		const { needsYou } = await adminHome(world, browser);
 		await expect(needsYou).toContainText(needs.storage.title, { timeout: 30_000 });
 		const sam = await world.openPhone('Sam');
-		await sam.goto('/room');
-		await expectScreen(sam, 'H-04');
-		await expect(sam.locator('[data-region="checks"] [data-check="space"]')).toHaveAttribute('data-look', 'not-ready', {
-			timeout: 30_000
-		});
+		// ENC-NGSET-003 took Ready for tonight off Room settings: the phone's own read of the checks says it.
+		const space = async () => {
+			const res = await sam.request.get('/api/room/checks');
+			return ((await res.json()) as { data: { id: string; state: string }[] }).data.find((c) => c.id === 'space')
+				?.state;
+		};
+		await expect.poll(space, { timeout: 30_000 }).toBe('not-ready');
 		await expect(tv.locator('[data-tv-root]')).toContainText('The box is nearly full', { timeout: 30_000 });
 	});
 

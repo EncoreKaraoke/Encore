@@ -20,6 +20,7 @@
 	import { screenBanner } from '$lib/client/shell/screen-banner';
 	import { askHost } from './ask-host';
 	import { opensInMin } from '$lib/client/drawer/controls';
+	import { roomSplit } from './room-split';
 
 	interface Props {
 		/** The page's h1, focused on arrival. */
@@ -39,6 +40,8 @@
 		ownOffline?: boolean;
 		/** The page turns its own controls off while locked, so a tap can open C-24 (C-08: a card, Add a screen). */
 		ownLocked?: boolean;
+		/** ENC-NGSET-014: the page is the canvas's list and detail, so it takes the column's whole width. */
+		full?: boolean;
 		children: Snippet;
 	}
 	let {
@@ -50,8 +53,16 @@
 		tag,
 		ownOffline = false,
 		ownLocked = false,
+		full = false,
 		children
 	}: Props = $props();
+
+	// ENC-NGSET-014: on the canvas the page opens on the right of Room settings' list, which owns the head, the banner,
+	// Back and focus; this shell keeps only the C-24 plate and the fieldset, and tells the list its title and parent.
+	const split = roomSplit();
+	$effect(() => {
+		if (split) split.page = { title, back };
+	});
 
 	const online = $derived(party.connection === 'online');
 	const hostId = $derived(party.room?.host?.by.singerId ?? null);
@@ -63,16 +74,18 @@
 	});
 	const quietMin = $derived(opensInMin(party.room?.host?.away, lockClock.now || party.serverNow()));
 	// S-01 §3: the shell's connection banner sits first in the body, under the title (every /room/* route owns it).
-	const ownBanner = screenBanner();
+	const ownBanner = split ? () => null : screenBanner();
 	const banner = $derived(ownBanner());
 
 	// Back one level up: history.back() when that page is the one we came from, else a push to it (C-04 §3.1).
 	// The h1 takes focus once the navigation is done: SvelteKit's own focus reset runs before afterNavigate.
 	let cameFrom: string | null = null;
 	let heading = $state<HTMLElement | null>(null);
+	// Holding the two panes, the h1 takes it only on arriving from outside Room settings: between its pages the panes
+	// move focus (opening a row, back).
 	afterNavigate(({ from }) => {
 		cameFrom = from?.url.pathname ?? null;
-		heading?.focus({ preventScroll: true });
+		if (!(full && cameFrom && /^\/room(\/|$)/.test(cameFrom))) heading?.focus({ preventScroll: true });
 	});
 	function goBack(): void {
 		// Only when that entry is the app's own: a cold load's Back never leaves Encore (AR-42, #5022).
@@ -90,51 +103,62 @@
 	});
 </script>
 
-<!-- The shell is the screen's `main` landmark, as on every other tab (#4791). -->
-<main class="room" data-screen={screen}>
-	<div class="col" data-region="room-page">
-		<div class="head" data-region="room-head">
-			<span class="back"
-				><Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={goBack}
-					><Back aria-hidden="true" /></Button
-				></span
-			>
-			<h1 tabindex="-1" bind:this={heading}>{title}</h1>
-			{#if tag}<span class="tag">{@render tag()}</span>{/if}
-		</div>
-		<div class="body" data-region="room-body">
-			{@render banner?.()}
-			{#if locked && control}
-				{@const name = host?.firstName ?? t.singer.host}
-				<LockPlate
-					lock={host ? { by: host } : null}
-					title={t.host.locked.plateLead(name)}
-					body={(party.room?.host?.all
-						? t.host.locked.allPlate
-						: t.host.locked.plateBody(lockWhat ?? t.host.control[control].label)) +
-						(quietMin === null ? '' : t.host.locked.plateQuiet(quietMin))}
-				>
-					{#snippet action()}
-						{#if host}
-							<Button
-								variant="quiet"
-								size="mini"
-								offline={!online}
-								onclick={() => void askHost({ kind: 'other', name, ask: control ?? 'host' })}
-								data-ask>{t.host.ask(name)}</Button
-							>
-						{/if}
-					{/snippet}
-				</LockPlate>
-			{/if}
-			<fieldset class="contents" disabled={(locked && !ownLocked) || (!online && !ownOffline)}>
-				{@render children()}
-			</fieldset>
-		</div>
-	</div>
-</main>
+{#snippet plateAndBody()}
+	{#if locked && control}
+		{@const name = host?.firstName ?? t.singer.host}
+		<LockPlate
+			lock={host ? { by: host } : null}
+			title={t.host.locked.plateLead(name)}
+			body={(party.room?.host?.all
+				? t.host.locked.allPlate
+				: t.host.locked.plateBody(lockWhat ?? t.host.control[control].label)) +
+				(quietMin === null ? '' : t.host.locked.plateQuiet(quietMin))}
+		>
+			{#snippet action()}
+				{#if host}
+					<Button
+						variant="quiet"
+						size="mini"
+						offline={!online}
+						onclick={() => void askHost({ kind: 'other', name, ask: control ?? 'host' })}
+						data-ask>{t.host.ask(name)}</Button
+					>
+				{/if}
+			{/snippet}
+		</LockPlate>
+	{/if}
+	<fieldset class="contents" disabled={(locked && !ownLocked) || (!online && !ownOffline)}>
+		{@render children()}
+	</fieldset>
+{/snippet}
 
-{#if doorSheet.component}
+{#if split}
+	<div class="room in-split" data-screen={screen} data-region="room-page">
+		<div class="body split-body" data-region="room-body">{@render plateAndBody()}</div>
+	</div>
+{:else}
+	<!-- The shell is the screen's `main` landmark, as on every other tab (#4791). -->
+	<main class="room" class:full={full} data-screen={screen}>
+		<!-- Holding the two panes, the page and body regions are the open page's (one each on screen). -->
+		<div class="col" data-region={full ? 'room-split-page' : 'room-page'}>
+			<div class="head" data-region="room-head">
+				<span class="back"
+					><Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={goBack}
+						><Back aria-hidden="true" /></Button
+					></span
+				>
+				<h1 tabindex="-1" bind:this={heading}>{title}</h1>
+				{#if tag}<span class="tag">{@render tag()}</span>{/if}
+			</div>
+			<div class="body" data-region={full ? 'room-split-body' : 'room-body'}>
+				{@render banner?.()}
+				{@render plateAndBody()}
+			</div>
+		</div>
+	</main>
+{/if}
+
+{#if doorSheet.component && !split}
 	<doorSheet.component open={doorOpen} />
 {/if}
 
@@ -189,6 +213,19 @@
 		border: 0;
 		min-width: 0;
 	}
+	/* ENC-NGSET-014: the open page on the right of the list, which already pads the column. */
+	.room.in-split {
+		min-height: 0;
+	}
+	.body.split-body {
+		padding: 0;
+	}
+	/* Under 64em the open page is the only pane and its back row names it (settings.md §1 Wide): the list's head goes. */
+	@media (width < 64em) {
+		.room:has(:global(.split.w-det)) > .col > .head {
+			display: none;
+		}
+	}
 	/* Tablet: the page is 1.8 phones wide, centred (C-04 §3.1). */
 	@media (min-width: 37.5em) {
 		/* The prototype's `.scr>.bd`: the gutters centre the 1.8 phones and are at least `xl`, so a narrower column (the
@@ -197,6 +234,10 @@
 		.head,
 		.body {
 			padding-inline: max(var(--enc-space-xl), (100% - var(--enc-size-phone) * 1.8) / 2);
+		}
+		.full .head,
+		.full .body {
+			padding-inline: var(--enc-space-lg);
 		}
 	}
 </style>

@@ -148,8 +148,9 @@ export const runLabel = ({ vp, panel }: Run): string => `@${vp}${panel ? ' panel
 /** The runs only the nightly's matrix makes of a pair (its 1024 and 1440 sizes, and `MATRIX_AXES`), which no PR
  *  runs, so a mark one needs is missed until the nightly (#5753). */
 export function matrixOnlyRuns(pair: Pair): Run[] {
-	const onPr = new Set(runsOf(pair, PR_AXES[pair.screen], false).map(runLabel));
-	return runsOf(pair, FULL_AXES[pair.screen], true).filter((r) => !onPr.has(runLabel(r)));
+	// `?? {}`: an undefined `axes` takes runsOf's default, PAIR_AXES, which under PARITY_MATRIX is the full set (#6234).
+	const onPr = new Set(runsOf(pair, PR_AXES[pair.screen] ?? {}, false).map(runLabel));
+	return runsOf(pair, FULL_AXES[pair.screen] ?? {}, true).filter((r) => !onPr.has(runLabel(r)));
 }
 
 /** Prototype pages whose picture is not the spec's, so their pairs are behaviour-only. Nothing playing (G-27,

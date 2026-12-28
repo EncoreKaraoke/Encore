@@ -121,12 +121,18 @@ const CHANGED_DS_19: Record<string, string[]> = {
 	'font.family.body': ['Encore Body', 'Encore Body Fallback', 'system-ui', 'sans-serif']
 };
 
+// ENC-NGBE-012 (NEW-08, cheers.md §3): unlimited cheers retire the cooldown's token.
+const RETIRED_NEW_08 = new Set(['motion.cheer.cooldown-taps']);
+
 test('02 §2.5: tokens.json is the copy plus exactly the §2.5 tokens, the control edge, the sung fill, the #5851 roles and GAP-1..12', async () => {
 	const { collect } = await import('../../../design/tokens/build.mjs');
 	const read = (p: string) => collect(JSON.parse(readFileSync(p, 'utf8')));
 	const copied = read(COPIED);
 	const live = read(join(TOKENS, 'tokens.json'));
-	for (const [key, tok] of copied) expect([key, live.get(key)?.value]).toEqual([key, CHANGED_DS_19[key] ?? tok.value]);
+	for (const [key, tok] of copied) {
+		if (RETIRED_NEW_08.has(key)) expect(live.has(key)).toBe(false);
+		else expect([key, live.get(key)?.value]).toEqual([key, CHANGED_DS_19[key] ?? tok.value]);
+	}
 	expect([...live.keys()].filter((k) => !copied.has(k)).sort()).toEqual(
 		[
 			...ADDED_2_5,

@@ -11,6 +11,11 @@ const openNew = async (page: Page) => {
 	await page.getByRole('button', { name: 'New playlist' }).click();
 	await expect(page.locator(SHEET)).toBeVisible();
 };
+// ENC-NGYOU-002: Rename is in the playlist page's header ⋯.
+const openRename = async (page: Page) => {
+	await page.locator('[data-region="page-header"] [data-more]').click();
+	await page.getByRole('menu').getByRole('menuitem', { name: 'Rename' }).click();
+};
 
 test.describe('previewed', () => {
 	test('G-14-AT-01, AT-05, AT-11: at 320 Create is in view; an empty name is the error plate; 24 is the cap', async ({
@@ -100,7 +105,7 @@ test.describe('previewed', () => {
 			.post('/api/me/playlists', { data: { name: 'Road trip' } })
 			.then((r) => r.json())) as { data: { id: string } };
 		await page.goto(`/playlists/${made.data.id}`);
-		await page.getByRole('button', { name: 'Rename' }).click();
+		await openRename(page);
 		await expect(page.getByRole('heading', { level: 2, name: 'Rename playlist' })).toBeVisible();
 		const field = page.getByRole('textbox', { name: 'Name' });
 		await expect(field).toHaveValue('Road trip');
@@ -148,7 +153,7 @@ test.describe('previewed', () => {
 		await page.goto(`/playlists/${made.data.id}`);
 		await expect(page.getByRole('heading', { level: 1, name: 'Road trip' })).toBeVisible();
 		await page.route(`**/api/me/playlists/${made.data.id}`, (r) => r.abort());
-		await page.getByRole('button', { name: 'Rename' }).click();
+		await openRename(page);
 		await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Road trip');
 	});
 
@@ -186,7 +191,7 @@ test.describe('previewed', () => {
 			.post('/api/me/playlists', { data: { name: 'Road trip' } })
 			.then((r) => r.json())) as { data: { id: string } };
 		await page.goto(`/playlists/${made.data.id}`);
-		await page.getByRole('button', { name: 'Rename' }).click();
+		await openRename(page);
 		await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Road trip');
 		await page.waitForTimeout(400);
 		await page.screenshot({ path: `${dir}/rename-390.png` });

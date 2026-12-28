@@ -270,7 +270,7 @@ test('C-NOW-05: the pill is one button named by both lines, the handle names a n
 	await expect(state(page, 'hint-next')).not.toContainText(n.hintLine);
 	await expect(state(page, 'hint-next').getByRole('button', { name: n.hintLine })).toHaveCount(0);
 	const nav = state(page, 'keyboard').getByRole('navigation', { name: en.nav.label });
-	await expect(nav.getByRole('link', { name: en.nav.discover })).toHaveAttribute('aria-current', 'page');
+	await expect(nav.getByRole('link', { name: en.nav.room })).toHaveAttribute('aria-current', 'page');
 	await expect(nav.getByRole('link', { name: en.nav.you })).not.toHaveAttribute('aria-current', /.+/);
 	// #5495: the tabs stay while you sing, under the mini-bar.
 	await expect(state(page, 'bar-singing').getByRole('navigation')).toHaveCount(1);

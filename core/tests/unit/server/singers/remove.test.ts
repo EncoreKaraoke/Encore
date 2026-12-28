@@ -133,6 +133,21 @@ test('restore within 10 s puts the person and their turns back in place, with th
 	expect(restorePerson(app, { singerId: maya.id }, r.undo, theo.id)).toBe('expired');
 });
 
+test('#6222: a removal ends the person grants, and its Undo does not bring them back', () => {
+	const { app, join, room } = harness();
+	const maya = join('Maya');
+	const theo = join('Theo');
+	const priya = join('Priya');
+	app.rooms.takeHost(room, maya.id, T0);
+	app.rooms.setHostLocks(room, ['skip']);
+	app.rooms.setGrants(room, theo.id, ['skip']);
+	app.rooms.setGrants(room, priya.id, ['sound']);
+	const r = removePerson(app, room, { singerId: maya.id }, theo.id) as { undo: string };
+	expect(app.rooms.host(room)?.grants).toEqual({ [priya.id]: ['sound'] });
+	expect(restorePerson(app, { singerId: maya.id }, r.undo, theo.id)).toBe('restored');
+	expect(app.rooms.host(room)?.grants).toEqual({ [priya.id]: ['sound'] });
+});
+
 test('restore is refused once the window is gone, for a forged token, or for another person', () => {
 	const { app, join, queue, line, advance, room } = harness();
 	const maya = join('Maya');

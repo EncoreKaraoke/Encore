@@ -13,11 +13,8 @@
 	import { t } from '$lib/copy';
 	import Button from '$lib/components/ui/button/button.svelte';
 	import SkeletonShelf from '$lib/components/enc/loading/SkeletonShelf.svelte';
-	import Alert from '$lib/components/enc/icons/Alert.svelte';
-	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Heart from '$lib/components/enc/icons/Heart.svelte';
 	import People from '$lib/components/enc/icons/People.svelte';
-	import Search from '$lib/components/enc/icons/Search.svelte';
 	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
 	import EndFacts from '$lib/client/states/EndFacts.svelte';
 	import CantMake from '$lib/client/cantmake/CantMake.svelte';
@@ -69,16 +66,16 @@
 	<a class="endlnk" href="#night">{t.state.ended.seeNight}</a>
 {/snippet}
 {#snippet removed()}
-	<Button variant="primary" size="action" block><Back />{t.state.removed.start}</Button>
+	<Button variant="primary" size="action" block>{t.state.removed.joinAnother}</Button>
 	<Button variant="quiet" size="action" block>{t.state.removed.joinAgain}</Button>
 {/snippet}
 
 <div class="demos">
 	<div class="demo" data-state="error">
-		<MomentShell icon={Alert} tone="err" title={t.state.error.title} text={t.state.error.body} actions={back} />
+		<MomentShell title={t.state.error.title} text={t.state.error.body} actions={back} />
 	</div>
 	<div class="demo" data-state="not-found">
-		<MomentShell icon={Search} title={t.state.notFound.title} text={t.state.notFound.body} actions={back} />
+		<MomentShell title={t.state.notFound.title} text={t.state.notFound.body} actions={back} />
 	</div>
 	<div class="demo" data-state="waking">
 		<MomentShell spinner busyLabel={t.state.waking.sr} title={t.state.waking.title} text={t.state.waking.body}>
@@ -106,7 +103,7 @@
 		</MomentShell>
 	</div>
 	<div class="demo" data-state="removed">
-		<MomentShell icon={People} title={t.state.removed.title('Alex')} text={t.state.removed.body} actions={removed} />
+		<MomentShell title={t.state.removed.title} text={t.state.removed.body('Alex')} actions={removed} />
 	</div>
 	<div class="demo page" data-state="cantmake">
 		<CantMake off rows={held} admin="Ruth" songOf={songOf} onclose={stay} />
