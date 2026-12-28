@@ -10576,7 +10576,7 @@ The intro set's remaining wrecks, worked under the owner's rule that an honest "
 - `wc-new-ddududu`: 23 lines, all within 1.3 s.
 - `wc-es-adiosle`: 21 lines, all within 0.5 s.
 
-The talk floor also fired on two Spanish songs whose first lines were right, at 75.3 s and 35.7 s. The cause was the transcript: the bench declares `--language en` for a whole run, so a Spanish, Korean or Icelandic stem in an English run is transcribed as English gibberish. A job with no language falls back to English the same way. Gibberish shares no three-word run with the sheet, so it read as talk. Two signals separate it, replayed offline on the base runs' documents and the bench's cached transcripts:
+The talk floor also fired on two Spanish songs whose first lines were right, at 75.3 s and 35.7 s. The cause was the transcript: the bench declares `--language en` for a whole run, so a Spanish, Korean or Icelandic stem in an English run is transcribed as English gibberish. In the product the core sets no job language, so Whisper detects it from the stem. The same misreading needs a wrong declared language or a misdetection (#6288). Gibberish shares no three-word run with the sheet, so it read as talk. Two signals separate it, replayed offline on the base runs' documents and the bench's cached transcripts:
 - **Share of segments that hear the sheet:**
   - real talk intros: Nirvana 22/48, Tom's Diner 29/58, Someone Like You 41/126, No Woman No Cry 32/67, all at least 0.32.
   - misheard languages: `wc-es-adiosle` 6/54, `wc-new-ddududu` 8/86, `wc-new-aisepego` 1/35, `wc-es-saboromi` 7/28 and Nessun Dorma 0/17, all at most 0.25.
