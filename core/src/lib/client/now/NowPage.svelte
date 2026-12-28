@@ -6,7 +6,6 @@
 
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
 	import { hasAppEntryBefore } from '$lib/client/shell/back';
@@ -81,8 +80,7 @@
 		{#if shape === 'singing'}<NowReport />{/if}
 	</div>
 	<div data-part="line"><PartyLine now /></div>
-	<!-- The drawer's shallow `/now`, restored over this page on a reload, brings its own Room row and sheet; one sheet. -->
-	{#if !page.state.drawer}<PartyRoom />{/if}
+	<PartyRoom />
 </main>
 
 <style>
