@@ -128,12 +128,16 @@ async def run_align(job: JobRef, steps: AlignSteps) -> AlignOutcome:
         [str(segment.get("text") or "") for text in texts for segment in text.segments],
         (*(t.language for t in texts if t.language), job.param_str("language") or ""),
     )
+    #: The languages the transcript may be taken in when whisper hears them (#6288): the untimed sheets'.
+    untimed = tuple(t.language for t in texts if t.language and not t.has_own_timings)
     #: The stem's transcript, taken FIRST when a text has no line times, as the floor a spoken intro needs
     #: (`align_floor`, docs/arch/04-alignment.md §3.3), and the ASR tier's own stem pass when it comes.
     stem_heard: tuple[TextRef | Babble | None, str | None] | None = None
     if pin is None and not line_only and audio.vocals_path and any(not t.has_own_timings for t in texts):
         try:
-            stem_heard = await _words_heard(job, audio, steps, written_by, on_vocals=True)
+            stem_heard = await _words_heard(
+                job, audio, steps, written_by, on_vocals=True, sheet_languages=untimed
+            )
         except (InfraFault, NotOurJob):
             raise  # the machinery or the lease, not the floor (XA-17)
         except Exception as exc:  # noqa: BLE001 - a floor is an aid: without one the sheet is timed as before
@@ -194,14 +198,19 @@ async def run_align(job: JobRef, steps: AlignSteps) -> AlignOutcome:
                 languages = (*(t.language for t in texts if t.language), job.param_str("language") or "")
                 # The floor's transcript is the FIRST tier pass, the pool being the same until one has run.
                 heard, named = stem_heard or await _words_heard(
-                    job, audio, steps, (sheets, languages), on_vocals=audio.vocals_path is not None
+                    job,
+                    audio,
+                    steps,
+                    (sheets, languages),
+                    on_vocals=audio.vocals_path is not None,
+                    sheet_languages=untimed,
                 )
                 stem_heard = None
                 if not isinstance(heard, TextRef) and audio.vocals_path is not None:
                     # A stem that yields nothing (or babble) is often over-suppressed rather than silent, so
                     # the mix gets its own turn before the song is called instrumental.
                     on_mix, named_on_mix = await _words_heard(
-                        job, audio, steps, (sheets, languages), on_vocals=False
+                        job, audio, steps, (sheets, languages), on_vocals=False, sheet_languages=untimed
                     )
                     heard, named = on_mix or heard, named_on_mix or named
                 asr_model = named or asr_model
@@ -300,11 +309,13 @@ async def _words_heard(
     written: tuple[Sequence[str], Sequence[str]],
     *,
     on_vocals: bool,
+    sheet_languages: Sequence[str] = (),
 ) -> tuple[TextRef | Babble | None, str | None]:
     """One transcription, withheld from the pool when it is babble (#1288) or in a script none of the song's
-    sheets uses (#6113), and the model that ran it. `written` is the sheets' lines and their languages."""
+    sheets uses (#6113), and the model that ran it. `written` is the sheets' lines and their languages;
+    `sheet_languages` the untimed sheets', which the transcript may be taken in (#6288)."""
     sheets, languages = written
-    heard = await steps.transcribe(job, audio, on_vocals=on_vocals)
+    heard = await steps.transcribe(job, audio, on_vocals=on_vocals, sheet_languages=sheet_languages)
     if heard is None or not heard.segments:  # a wordless text only names the model that heard nothing
         return None, heard.asr_model if heard is not None else None
     words = [str(segment.get("text") or "") for segment in heard.segments]

@@ -58,7 +58,9 @@ class AlignSteps(Protocol):
         """
         ...
 
-    async def transcribe(self, job: JobRef, audio: AudioRef, *, on_vocals: bool) -> TextRef | None:
+    async def transcribe(
+        self, job: JobRef, audio: AudioRef, *, on_vocals: bool, sheet_languages: Sequence[str] = ()
+    ) -> TextRef | None:
         """Whisper over the stem (`on_vocals=True`) or the mix. `None` when nothing was heard, which — after
         it actually ran — is the ONLY evidence that justifies concluding a song has no words."""
         ...
@@ -138,9 +140,7 @@ def language_of(job: JobRef, text: TextRef | None = None) -> str:
     room-wide default. NOT the bundle's language, which `language.model_language` chooses from this
     (docs/arch/04-alignment.md §9).
     """
-    if text is not None and text.language:
-        return text.language
-    return job.param_str("language") or "en"
+    return (text.language if text is not None else None) or job.param_str("language") or "en"
 
 
 def as_segments(raw: Sequence[Segment]) -> tuple[Segment, ...]:

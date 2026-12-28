@@ -75,8 +75,12 @@ class DbosAlignSteps:
         result: TextRef | None = await self._pinned(job)
         return result
 
-    async def transcribe(self, job: JobRef, audio: AudioRef, *, on_vocals: bool) -> TextRef | None:
-        result: TextRef | None = await self._transcribe(job, audio, on_vocals=on_vocals)
+    async def transcribe(
+        self, job: JobRef, audio: AudioRef, *, on_vocals: bool, sheet_languages: Sequence[str] = ()
+    ) -> TextRef | None:
+        result: TextRef | None = await self._transcribe(
+            job, audio, on_vocals=on_vocals, sheet_languages=tuple(sheet_languages)
+        )
         return result
 
     async def time_text(self, req: TimeRequest) -> TimedDoc | Refused | None:

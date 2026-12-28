@@ -533,3 +533,18 @@ def test_the_real_detector_cannot_answer_outside_the_set_a_bundle_exists_for() -
     assert detector is not None
     for text in ("nipepo upepo unavuma usiku", "ek is die wind wat waai"):
         assert detector(text) in lang.LATIN_LANGUAGES
+
+
+# ── the transcript's language from the sheet (#6288) ──────────────────────────────────────────────────
+
+
+def test_the_first_sheet_language_whisper_hears_names_the_transcript() -> None:
+    odds = [("en", 0.6), ("es", 0.2), ("pt", 0.1)]
+    assert lang.sheet_language(["tl", "es", "pt"], odds) == ("es", 0.2), "a misread 'tl' sheet is skipped"
+    assert lang.sheet_language(["es"], [("es", lang.SHEET_ODDS)]) == ("es", lang.SHEET_ODDS)
+
+
+def test_no_sheet_language_whisper_hears_leaves_the_choice_alone() -> None:
+    assert lang.sheet_language(["pt"], [("es", 0.9), ("pt", 0.14)]) is None
+    assert lang.sheet_language([], [("es", 0.9)]) is None
+    assert lang.sheet_language(["es"], []) is None

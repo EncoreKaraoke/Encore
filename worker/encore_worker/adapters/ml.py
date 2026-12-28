@@ -720,6 +720,15 @@ class WhisperTranscriber:
             ranked = pipe.model.model.detect_language(pipe.model.encode(segment))[0]
         return [(str(token)[2:-2], float(odds)) for token, odds in ranked]
 
+    def voiced_odds(self, audio_path: str) -> list[tuple[str, float]]:
+        """`language_odds` on 30 s from the recording's first voiced frame, not its first 30 s: an intro
+        without voice misleads whisper's own detection (LOG.md, "The transcript's language from the
+        sheet")."""
+        import whisperx  # noqa: PLC0415
+
+        audio = whisperx.load_audio(audio_path)
+        return self.language_odds(audio[first_voice(audio) :])
+
     def warm(self) -> None:
         """Load (and fetch) the checkpoint and run it once on silence, ahead of the first song."""
         with threads_for(self._vad_threads):
@@ -1017,6 +1026,27 @@ class CohereTranscriber:
         if readable is not None and (readable[0] == ranked[0][0] or readable[1] >= COHERE_LANGUAGE_FLOOR):
             return readable[0]
         return ranked[0][0] if ranked else None
+
+    def voiced_odds(self, audio_path: str) -> list[tuple[str, float]]:
+        """Whisper's, which detects the language for Cohere too."""
+        return self._whisper.voiced_odds(audio_path)
+
+
+#: A 0.1 s frame at 16 kHz, and the share of the loudest frame's mean level that counts as voice.
+_VOICE_FRAME, _VOICE_SHARE = 1600, 0.1
+
+
+def first_voice(audio: Any) -> int:
+    """The sample where `audio` (16 kHz mono) first reaches a tenth of its loudest 0.1 s frame; 0 for silence.
+    On a vocal stem that is where the singing starts."""
+    import numpy as np  # noqa: PLC0415
+
+    whole = len(audio) // _VOICE_FRAME * _VOICE_FRAME
+    if not whole:
+        return 0
+    levels = np.abs(np.asarray(audio[:whole], dtype=np.float32)).reshape(-1, _VOICE_FRAME).mean(axis=1)
+    loud = np.flatnonzero(levels > _VOICE_SHARE * levels.max())
+    return int(loud[0]) * _VOICE_FRAME if len(loud) else 0
 
 
 #: The transcribers whose whisperx VAD the boot measures and each job reports the threads of.

@@ -380,3 +380,15 @@ def test_a_language_cohere_reads_at_fair_odds_beats_whispers_misheard_first_pick
     heard = ml.CohereTranscriber(whisper=whisper).transcribe("/song.wav")  # type: ignore[arg-type]
     assert (heard.language, heard.model, whisper.transcribed) == ("en", "cohere", [])
     assert {lang for _, lang in cohere} == {"en"}
+
+
+def test_the_first_voice_is_where_a_stem_first_reaches_a_tenth_of_its_loudest() -> None:
+    """The odds that pick the transcript's language read 30 s from here, not from a silent intro (#6288)."""
+    import numpy as np  # noqa: PLC0415
+
+    stem = np.zeros(16000 * 4, dtype=np.float32)
+    stem[: 16000 * 2] = 0.001  # bleed in the intro, under a tenth of the voice
+    stem[16000 * 2 + 800 :] = 0.5
+    assert ml.first_voice(stem) == 16000 * 2
+    assert ml.first_voice(np.zeros(16000, dtype=np.float32)) == 0
+    assert ml.first_voice(np.zeros(100, dtype=np.float32)) == 0

@@ -311,11 +311,15 @@ class TextSources(StepCore):
             language=stored_language or self._detect(segments, job=job).language,
         )
 
-    async def transcribe(self, job: JobRef, audio: AudioRef, *, on_vocals: bool) -> TextRef | None:
+    async def transcribe(
+        self, job: JobRef, audio: AudioRef, *, on_vocals: bool, sheet_languages: Sequence[str] = ()
+    ) -> TextRef | None:
         """The mandatory fallback tier. `None` means nothing intelligible was heard.
 
         `to_thread` is load-bearing: whisper is synchronous (docs/arch/05-worker.md §7). Transcribes with the
         JOB's `asrModel`, falling back to the default on the trail for a checkpoint this box may not load.
+        `sheet_languages` are the untimed sheets' languages, which may name the transcript's
+        (`_transcript_language`).
         """
         checkpoint = asr_model_of(job, self._cfg.asr_model)
         transcriber = self._transcriber(checkpoint)
@@ -339,10 +343,9 @@ class TextSources(StepCore):
         if callable(prefetch):
             spoken = language.model_language(job.param_str("language") or "", on_mix=False)
             prefetch(audio.align_target(on_mix=False), spoken)
+        spoken_as = await self._transcript_language(job, transcriber, target, sheet_languages)
         # `in_job`, as each in-process model call here: a stop holds the slot until it returns (WK-02, #4555).
-        heard = await asyncio.to_thread(
-            cli.in_job, transcriber.transcribe, target, language=job.param_str("language")
-        )
+        heard = await asyncio.to_thread(cli.in_job, transcriber.transcribe, target, language=spoken_as)
         segments = heard.segments
         if heard.model is not None and heard.model != "cohere":
             # Cohere handed the song to its whisper: a language it does not read (`ml.CohereTranscriber`).
@@ -397,6 +400,33 @@ class TextSources(StepCore):
             language=detected.language,
             asr_model=heard.model,
         )
+
+    async def _transcript_language(
+        self, job: JobRef, transcriber: ports.Transcriber, target: str, sheet_languages: Sequence[str]
+    ) -> str | None:
+        """The language to transcribe `target` in: an untimed sheet's when whisper hears it there, else the
+        job's declared one, None letting whisper detect it. A declared language that is not the sheet's makes
+        Spanish come back as English gibberish no sheet line matches (#6288, docs/arch/04-alignment.md §9).
+
+        No odds are read when every sheet language is the declared one, so that case transcribes as before.
+        """
+        declared = job.param_str("language")
+        candidates = [code for code in dict.fromkeys(sheet_languages) if code]
+        odds_of = getattr(transcriber, "voiced_odds", None)
+        if not callable(odds_of) or all(code == declared for code in candidates):
+            return declared
+        odds: list[tuple[str, float]] = await asyncio.to_thread(cli.in_job, odds_of, target)
+        picked = language.sheet_language(candidates, odds)
+        if picked is None or picked[0] == declared:
+            return declared
+        top = f"{odds[0][0]!r} at {odds[0][1]:.2f}" if odds else "nothing"
+        instead = f"the declared {declared!r}" if declared else "whisper's own detection"
+        why = (
+            f"transcribing in {picked[0]!r}, the sheet's language, at whisper odds {picked[1]:.2f} on the "
+            f"first voiced 30 s (top {top}), instead of {instead}"
+        )
+        await self.note(job, "asr-language", 0, "sheet-language", why, None)
+        return picked[0]
 
     def _transcriber(self, checkpoint: str) -> ports.Transcriber | None:
         """The transcriber for `checkpoint`: the startup one when it IS that checkpoint (or when this box
