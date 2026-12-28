@@ -1,5 +1,5 @@
-// G-07 The room loves (See all) on an ENCORE_FIXTURES=1 build: at `theo` Sam's Valerie is in their songs, so its row
-// shows the "Added" row in place of the round +.
+// G-07 The room loves (See all) on an ENCORE_FIXTURES=1 build: at `theo` Sam's Valerie is in their songs, so its flat
+// row shows In the line in place of its Add.
 import { test, expect } from '../../world/flow-room';
 
 // #4449: the row once ran 13 px past a 320 phone's edge, and the page scrolled sideways.
@@ -10,14 +10,15 @@ for (const width of [390, 320])
 		const { guest } = await room.open('theo', { guest: '/browse/room', host: '/search', tv: '/tv' });
 		const page = guest.page;
 		await page.setViewportSize({ width, height: width === 390 ? 844 : 640 });
-		const row = page.locator('[data-region="browse-list"] [data-song-card="row"]').filter({ hasText: 'Valerie' });
+		// The phone's flat row (ENC-NGRM-002): In the line in place of its Add.
+		const row = page.locator('[data-region="browse-list"] [data-song-row]').filter({ hasText: 'Valerie' });
 		await expect(row).toBeVisible();
 		await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
 		const box = await row.boundingBox();
 		expect(box!.x + box!.width).toBeLessThanOrEqual(width);
 		// DL-BLD-79: no title or artist breaks inside a word ("Valeri/e", "Wineh/ouse" once did at 320).
 		const broken = await page
-			.locator('[data-region="browse-list"] [data-song-card="row"] .tx > :is(b, .ar)')
+			.locator('[data-region="browse-list"] [data-song-row] .tx > span')
 			.evaluateAll((els) =>
 				els.flatMap((el) => {
 					const range = document.createRange();
@@ -49,7 +50,7 @@ test('G-07 #4913: while a chip reloads, the chips stay mounted and the pressed c
 		for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
 	});
 	await page.reload();
-	await expect(page.locator('[data-region="browse-list"] [data-song-card="row"]').first()).toBeVisible();
+	await expect(page.locator('[data-region="browse-list"] [data-song-row]').first()).toBeVisible();
 	let release = () => {};
 	const held = new Promise<void>((r) => (release = r));
 	let asked = false;

@@ -168,8 +168,12 @@ test.describe('previewed', () => {
 		// leaves this page for his turn before Edit crate is back (main's Probes on 916b8ef).
 		await queueReady(alex, 'bohemian');
 		await holdStage(alex);
+		// From the page's start: the first flat row's peek (NG-059) is motion, so it is the reduced setting's to skip.
 		await page.emulateMedia({ reducedMotion: 'reduce' });
-		await page.waitForTimeout(100);
+		await page.evaluate(() => sessionStorage.clear());
+		await page.reload();
+		await expect(page.locator('[data-song-row]')).toHaveCount(3, { timeout: 15_000 });
+		await page.waitForTimeout(1_500);
 		const running = await page.evaluate(
 			() =>
 				document.getAnimations().filter((a) => a.playState === 'running' && Number(a.effect?.getTiming().duration) > 1)

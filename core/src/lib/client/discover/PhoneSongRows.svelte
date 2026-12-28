@@ -6,6 +6,7 @@
 	import { t } from '$lib/copy';
 	import { SONG_ROW_WORDS } from '$lib/copy/kit';
 	import type { SongView } from '$lib/party/types';
+	import { SEP } from '$lib/text/dots';
 	import type { AddSong } from '$lib/client/songs/add.svelte';
 	import { keepRowFocus } from '$lib/client/shell/focus';
 	import { openDuetSheet, openReportHere, openSaveSheet, openSongSheet } from '$lib/client/shell/history.svelte';
@@ -33,6 +34,9 @@
 		menu: t.song.more(song.title),
 		...(song.state === 'cant' && { banned: '' })
 	});
+	// The artist, then the card's tags in words (#5160's clock "7 min" or "To make", Duet, "Sung 6× here"), so a
+	// flat row still says why a song can't be sung at once.
+	const subOf = (song: SongView) => [song.artist, ...song.tags.map((x) => x.label)].filter(Boolean).join(SEP);
 	function add(song: SongView): void {
 		if (adder.mine.has(song.id)) adder.dup();
 		else adder.add(song);
@@ -66,7 +70,7 @@
 		<li>
 			<SongRow
 				song={song}
-				sub={song.artist}
+				sub={subOf(song)}
 				words={wordsOf(song)}
 				status={song.state === 'cant' ? 'banned' : inLine(song.id) ? 'inline' : 'ready'}
 				peek={i === 0}
