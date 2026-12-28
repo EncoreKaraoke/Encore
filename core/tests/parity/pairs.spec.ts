@@ -1351,12 +1351,13 @@ async function openFirstMineMenu(page: Page): Promise<void> {
 }
 
 /** G-21's Swap flow: Mine's first song (Valerie), ⋯ › Swap song (the prototype's Swap for another song, #4656),
- *  then Discover with its swap plate. */
+ *  then Discover with its swap plate (the phone app's slim line, ENC-NGRM-003). */
 async function startSwap(page: Page): Promise<void> {
 	await openFirstMineMenu(page);
 	await page.getByRole('menuitem', { name: /^Swap (song|for another song)$/ }).click();
 	await page
-		.getByText(/^Swapping\b/)
+		.getByText(/^(Swapping\b|Pick a song for )/)
+		.filter({ visible: true })
 		.first()
 		.waitFor();
 }
@@ -1395,10 +1396,15 @@ async function removeYours(page: Page, message: string): Promise<void> {
 	await still(page);
 }
 
-/** G-25: the failed turn's Pick another song, so Discover is in turn-swap mode under its plate. */
+/** G-25: the failed turn's Pick another song, so Discover is in turn-swap mode under its plate (the phone app's slim
+ *  line, ENC-NGRM-003). */
 async function pickAnother(page: Page): Promise<void> {
 	await page.getByRole('button', { name: 'Pick another song' }).click();
-	await page.getByText('Pick a ready song instead').first().waitFor();
+	await page
+		.getByText('Pick a ready song instead')
+		.or(page.getByText('Pick a ready song · spot kept'))
+		.first()
+		.waitFor();
 }
 
 /** The app's TV draws as its socket's snapshot lands and its fit settles: read until it has drawn its hero and the
