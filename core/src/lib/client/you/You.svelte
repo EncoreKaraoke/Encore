@@ -25,7 +25,7 @@
 	import EncHero from '$lib/components/enc/hero/EncHero.svelte';
 	import LineSlice from './LineSlice.svelte';
 	import InviteRow from './InviteRow.svelte';
-	import { sliceOf } from './slice';
+	import { BLOCK_PX, sliceOf } from './slice';
 	import { playlists } from '$lib/client/playlists/playlists.svelte';
 	import { ownerOf } from '$lib/client/playlists/cache';
 	import { focusPageHeading } from '$lib/components/enc/page-heading';
@@ -76,16 +76,18 @@
 	// ENC-NGYOU-001: from 64em the page is today's (the issue's DoD); under it, the hero and Tonight.
 	const wide = $derived(layout.size === 'wide');
 	const mineIds = $derived(mineIdsOf(party.lineOrder, party.turns));
-	// With no history to count: a guest's songs tonight (sung and to come), else New here.
+	// With no history to count: your songs tonight (sung and to come), guest or kept (#6304), else New here.
 	const heroLine = $derived.by(() => {
 		if (statsLine) return statsLine;
 		const n = (me?.sungTonight ?? 0) + mineIds.length;
-		return !party.me?.kept && !party.me?.hasLogin && n ? h.tonightCount(n) : h.newHere;
+		return n ? h.tonightCount(n) : h.newHere;
 	});
 
 	// Tonight (AT-YOU-01): every waiting song up to your last, split at the line's round markers as G-20 counts them
 	// (PartyLine's rule: the On deck row held by its singer).
 	const everyoneIds = $derived(fullLineOf(party.lineOrder, party.turns));
+	// The slice's measured block pitch, so the labels lay out at this column's width (#6304).
+	let blockPx = $state(BLOCK_PX);
 	const groups = $derived.by(() => {
 		const next = party.nextUp;
 		const nextTurn = next && !next.again ? party.turns.get(next.turnId) : undefined;
@@ -106,7 +108,7 @@
 		const titleOf = (id: string) => party.turnView(id)?.song.title ?? '';
 		const line = everyoneIds.map((id) => ({ id, mine: !!party.turns.get(id)?.mine, title: titleOf(id) }));
 		const out = mineIds.filter((id) => party.turns.get(id)?.out).map((id) => ({ id, title: titleOf(id) }));
-		return sliceOf(line, markers, out);
+		return sliceOf(line, markers, out, blockPx);
 	});
 	const outN = $derived(groups.at(-1)?.[0]?.held ? groups.at(-1)!.length : 0);
 	const online = $derived(party.connection === 'online');
@@ -178,7 +180,7 @@
 				</p>
 			{/if}
 			{#if groups.length}
-				<LineSlice groups={groups} />
+				<LineSlice groups={groups} bind:blockPx={blockPx} />
 			{:else if party.room}
 				<Button href={resolve('/(client)/search')} block>{t.line.findSong}</Button>
 			{/if}
