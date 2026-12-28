@@ -67,6 +67,12 @@ def test_a_span_reclock_moves_only_its_own_lines() -> None:
     assert ws.reclock_of({"lines": [{"start": 0.0}] * 2, "reclocked": {"shift_sec": 2.0}}) == {0: 2.0, 1: 2.0}
 
 
+def test_a_shift_already_in_the_file_is_not_subtracted_again() -> None:
+    ws = _load("wreck_score")
+    truth = {"lines": [{"start": 2.0}] * 2, "reclocked": {"shift_sec": 2.0, "in_file": True}}
+    assert ws.reclock_of(truth) == {}
+
+
 def _cut(audio: dict[str, float]) -> dict[str, Any]:
     return {
         "lines": [{"start": 10.0 * i} for i in range(12)],

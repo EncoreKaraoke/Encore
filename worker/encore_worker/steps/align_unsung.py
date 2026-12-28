@@ -13,8 +13,10 @@ from typing import Any
 
 from encore_worker.adapters.ports import InfraFault
 from encore_worker.domain.lyrics import (
+    report,
     units,
 )
+from encore_worker.domain.lyrics.generate import Line
 
 #: The never-sung rule's three thresholds, ALL required (the drop block in `_time_text_global`). ABSOLUTE on
 #: a P95-normalised envelope, and INERT on the MIX — LOG.md, "The never-sung floor", has every reading.
@@ -37,6 +39,16 @@ _SPOKEN_RATIO = 0.6
 #: decode's own lines is under this cannot vouch for one, the ratio above being a fraction of nothing there.
 #: The two populations: docs/benchmarks/forced-alignment/LOG.md, "What brings a SPARED line back".
 _SPOKEN_FLOOR = 0.06
+
+
+def _held_span(line: Line) -> tuple[float, float]:
+    """`line`'s span as the never-sung rule reads it: each word held at most `report.MAX_WORD_SEC`, so a word
+    smeared into the break after the line does not make it read silent. A one-word line keeps its span: its
+    smear is all the line has (docs/arch/04-alignment.md §4)."""
+    if len(line.words) < 2 or not any(w.end - w.start > report.MAX_WORD_SEC for w in line.words):
+        return line.start, line.end
+    held = max(min(w.end, w.start + report.MAX_WORD_SEC) for w in line.words)
+    return line.start, min(line.end, held)
 
 
 def _speech_mass(matrix: Any, start: float, end: float) -> float | None:
