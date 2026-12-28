@@ -80,7 +80,7 @@ test('test 8: the mini-player opens Now in the same state, and the banner goes',
 test.describe('up after', () => {
 	// 40 s songs, the library's as long as the worker's: Sam's turn is up after Maya's for its last 30 s (UP_AFTER_SEC).
 	test.use({ demoLibrary: [DEMO_LIBRARY.map((t) => ({ ...t, seconds: 40 })), { scope: 'test' }] });
-	test("test 7: told up after Maya's song, the banner shows over it, and its tap opens Now on that song", async ({
+	test("AT-SH-06 (test 7): told up after Maya's song, the banner shows over it, and its tap opens Now on that song", async ({
 		world
 	}) => {
 		test.setTimeout(180_000);
