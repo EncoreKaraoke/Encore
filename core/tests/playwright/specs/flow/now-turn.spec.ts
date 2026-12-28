@@ -1,8 +1,9 @@
 // ENC-NGNOW-004 (now.md, #5906) on an ENCORE_FIXTURES=1 build: Now leads with Sam's turn. `duet`: Sam's Valerie is next
 // after Shallow (AT-NOW-08); `up-after`, Shallow 12 s from its end with the server's `me.upAfter` (#6237, rules.md
 // NG-037 test 7); at `theo`, `failed-has-next`: Sam's song couldn't play, Jolene ready behind it (AT-NOW-10);
-// `partner-missing`, the duet up with Priya away (now-up-partner); `out-of-line` (now-left-line). Committed baselines
-// at 390 and 360, checked against now-b-next, now-b-upafter, now-b-failed, now-up-partner and now-left-line.
+// `partner-missing`, the duet up with Priya away (now-up-partner); `out-of-line` (now-left-line); at `duet`,
+// `deck-ready`: I'm ready said, Priya on stage (now-next-ready); `singing,paused`, Sam's song paused by Alex (now-singing-paused). Committed baselines
+// at 390 and 360, checked against those wireframes and now-b-next, now-b-upafter and now-b-failed.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/flow-room';
 import { en } from '$lib/copy/en';
@@ -105,6 +106,30 @@ test("now-up-partner: on Priya's phone, Sam away, the plate names Sam", async ({
 	await expect(turn.getByRole('button', { name: en.turn.up.moveLater })).toBeVisible();
 });
 
+test("now-next-ready: I'm ready said, Now says who it waits for and offers only I'm not ready after all", async ({
+	world
+}) => {
+	const page = await world.openPhone('Sam');
+	await open(page, 390, 'duet&state=deck-ready');
+	await expect(page.locator(HEAD)).toHaveAttribute('data-now-turn', 'next');
+	const turn = page.locator(TURN);
+	await expect(turn.locator('[data-region="turn-ready"]')).toHaveText(en.turn.deck.readyTag('Priya'));
+	await expect(turn.getByRole('button', { name: en.turn.imReady })).toHaveCount(0);
+	await expect(turn.getByRole('button', { name: en.turn.notReady })).toBeVisible();
+	await expect(turn.locator('[data-region="your-song"]')).toContainText('Valerie');
+});
+
+test('now-singing-paused: your song paused, Now names who paused it beside the time left', async ({ world }) => {
+	const page = await world.openPhone('Sam');
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto('/now?at=theo&state=singing,paused');
+	await expect(page.locator(`${NOW} [data-region="now-paused"]`)).toHaveText(en.turn.singing.paused('Alex'), {
+		timeout: 15_000
+	});
+	await expect(page.locator(HEAD)).toHaveCount(0);
+});
+
 test('now-left-line: out of the line, Now keeps the song on stage and offers Get back in', async ({ world }) => {
 	const page = await world.openPhone('Sam');
 	await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -137,7 +162,7 @@ test('now-left-line: with songs still in the line, Now is not out; Mine alone br
 });
 
 for (const w of [390, 360] as const)
-	test(`ENC-NGNOW-004: Now next, up after this, couldn't play, partner and out at ${w} px match their baselines`, async ({
+	test(`ENC-NGNOW-004: Now next, up after this, couldn't play, partner, out, ready and paused at ${w} px match their baselines`, async ({
 		world
 	}) => {
 		const page = await world.openPhone('Sam');
@@ -167,4 +192,10 @@ for (const w of [390, 360] as const)
 		await page.goto('/now?at=theo&state=out-of-line');
 		await expect(page.locator('[data-region="now-out"]')).toBeVisible({ timeout: 15_000 });
 		await shot('out');
+		await open(page, w, 'duet&state=deck-ready');
+		await expect(page.locator('[data-region="turn-ready"]')).toBeVisible();
+		await shot('ready');
+		await page.goto('/now?at=theo&state=singing,paused');
+		await expect(page.locator('[data-region="now-paused"]')).toBeVisible({ timeout: 15_000 });
+		await shot('paused');
 	});
