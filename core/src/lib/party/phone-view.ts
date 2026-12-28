@@ -2,7 +2,6 @@
 // from here, never from $lib/contract, so a wire change lands in this one file. Today each is the wire shape or limit
 // as it is. The TV's are in tv-view.ts.
 export type {
-	AddAllReport,
 	ApiError,
 	CheckId,
 	Crate,

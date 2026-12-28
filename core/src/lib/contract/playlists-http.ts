@@ -34,18 +34,3 @@ export type PlaylistItemOp =
 	| { op: 'remove'; itemId: string }
 	| { op: 'move'; itemId: string; toIndex: number }
 	| { op: 'undo'; undo: string };
-
-/** G-16's counts. The first five partition the list; Add all adds `ready + needPrep - dontFit` of them. */
-export interface AddAllReport {
-	ready: number;
-	needPrep: number;
-	/** With `needPrep`: whole minutes the longest of them takes to make (#5160). Absent while the box can't tell. */
-	prepMin?: number;
-	cantMake: number;
-	already: number;
-	dontFit: number;
-	/** The turns `POST …/add-all` added. */
-	added?: string[];
-	/** `POST …/add-all`: your place in the line after it (D-25), null with none; the toast names it (#5456). */
-	place?: number | null;
-}

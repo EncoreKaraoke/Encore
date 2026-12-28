@@ -68,13 +68,6 @@ export function undoSender(d: UndoSenderDeps): UndoSender {
 			if (!res.ok) throw new Error(`phase ${res.code}`);
 			return { ok: true };
 		}
-		if (op.kind === 'add-all') {
-			// Your own picks, so never locked; one that went on stage stays, which the server checks (#5298).
-			const url = `/api/me/playlists/${encodeURIComponent(op.id)}/add-all/undo`;
-			const res = await api.post(url, { turnIds: op.turnIds }, fetchFn);
-			if (!res.ok) throw new Error(`add-all undo ${res.code}`);
-			return { ok: true };
-		}
 		if (!('id' in op)) throw new Error(`no ${op.kind} undo`);
 		const res = await api.post(RESTORE[op.kind](op.id), { undo: op.undo }, fetchFn);
 		if (res.ok) return { ok: true };
