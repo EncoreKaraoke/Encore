@@ -14,6 +14,7 @@ import { en } from '$lib/copy/en';
 const s = en.wide.shelves;
 const LEAD = '[data-shelf="featured-crate"]';
 const MORE = '[data-region="crate-tiles"]';
+const READY = '[data-shelf="ready-tonight"]';
 const PAGE = '[data-screen="shelf-options"]';
 
 async function room(world: World) {
@@ -63,11 +64,11 @@ test.describe('previewed', () => {
 		// Every shelf on screen has one, named for the shelf.
 		const shelves = sam.locator(`[data-shelf], ${MORE}, [data-region="playlists"]`);
 		await expect(sam.locator('a[data-cog-for]')).toHaveCount(await shelves.count());
-		const loves = cog(sam, '[data-shelf="room-loves"]');
-		await expect(loves).toHaveAccessibleName(en.discover.shelfOptions(en.shelf['room-loves'].title));
-		await loves.click();
-		await expect(sam).toHaveURL(/\/profile\/shelves\/room-loves$/);
-		await expect(sam.getByRole('heading', { level: 1, name: en.shelf['room-loves'].title })).toBeVisible();
+		const ready = cog(sam, READY);
+		await expect(ready).toHaveAccessibleName(en.discover.shelfOptions(en.shelf['ready-tonight'].title));
+		await ready.click();
+		await expect(sam).toHaveURL(/\/profile\/shelves\/ready-tonight$/);
+		await expect(sam.getByRole('heading', { level: 1, name: en.shelf['ready-tonight'].title })).toBeVisible();
 		const show = options(sam).getByRole('switch', { name: s.show });
 		await expect(show).toBeChecked();
 		await expect(options(sam).getByText(s.justHere, { exact: true })).toBeVisible();
@@ -77,7 +78,7 @@ test.describe('previewed', () => {
 		await expect(show).not.toBeChecked();
 		await back(sam).click();
 		await expect(sam.locator(MORE)).toBeVisible({ timeout: 15_000 });
-		await expect(sam.locator('[data-shelf="room-loves"]')).toHaveCount(0);
+		await expect(sam.locator(READY)).toHaveCount(0);
 
 		// More crates: its Feature row opens Crates, where featuring one of several lives.
 		await cog(sam, MORE).click();
@@ -145,7 +146,7 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
-	test('H-10-AT-08, AT-SET-23: with Crates locked by Alex, the row shows the lock and opens C-24; nothing changes', async ({
+	test('H-10-AT-08, AT-SET-23: with Crates locked by Alex, the row shows the lock and its tap says so; nothing changes', async ({
 		world
 	}) => {
 		test.setTimeout(240_000);
@@ -162,35 +163,32 @@ test.describe('previewed', () => {
 		const locked = options(sam).getByRole('button', { name: new RegExp(`^${s.feature}`) });
 		await expect(locked).toContainText(en.host.locked.plateLead('Alex'));
 		await locked.click();
-		await expect(sam.getByRole('dialog', { name: en.host.locked.title(en.host.control.crates.label) })).toBeVisible({
-			timeout: 10_000
-		});
+		await expect(toast(sam).getByText(en.host.locked.toast('Alex'))).toBeVisible({ timeout: 10_000 });
 		expect(puts).toEqual([]);
 		expect(await featured(sam, ids.Belters!)).toBe(true);
 		await worker.stop();
 	});
 
 	// Discover lists only crates with 3 ready songs (D-09), so the "Needs 3 ready songs" reason is for a crate that
-	// drops under 3 while shown (shelf-menu.test.ts); offline is the reason a phone meets, said on the tap.
-	test('#2782: offline, the Feature switch is held and a tap says why; online again it is not', async ({ world }) => {
+	// drops under 3 while shown (shelf-menu.test.ts); offline is the reason a phone meets, said once, by the page's
+	// connection line, as every settings row offline.
+	test('#2782: offline, the Feature switch waits and the page says why once; online again it is back', async ({
+		world
+	}) => {
 		test.setTimeout(240_000);
 		const { worker, sam, ids } = await room(world);
 		expect((await sam.request.put('/api/room/featured-crate', { data: { crateId: ids.Belters } })).ok()).toBe(true);
 		await discover(sam);
 		await cog(sam, LEAD).click();
-		await expect(featureSwitch(sam)).not.toHaveAttribute('aria-disabled', 'true');
-		const puts: string[] = [];
-		sam.on('request', (r) => r.method() === 'PUT' && r.url().endsWith('/featured-crate') && puts.push(r.url()));
+		await expect(featureSwitch(sam)).toBeEnabled();
 		await sam.context().setOffline(true);
 		try {
-			await expect(featureSwitch(sam)).toHaveAttribute('aria-disabled', 'true', { timeout: 10_000 });
-			await featureSwitch(sam).click();
-			await expect(toast(sam).getByText(en.state.conn.tapToast)).toBeVisible({ timeout: 10_000 });
-			expect(puts).toEqual([]);
+			await expect(featureSwitch(sam)).toBeDisabled({ timeout: 15_000 });
+			await expect(sam.getByText(en.state.conn.chip, { exact: true }).first()).toBeVisible();
 		} finally {
 			await sam.context().setOffline(false);
 		}
-		await expect(featureSwitch(sam)).not.toHaveAttribute('aria-disabled', 'true', { timeout: 15_000 });
+		await expect(featureSwitch(sam)).toBeEnabled({ timeout: 15_000 });
 		await worker.stop();
 	});
 });

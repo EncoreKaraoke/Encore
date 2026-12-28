@@ -1,11 +1,11 @@
 <!-- ENC-NGRM-002 (AT-RM-04; NG-059, NG-060): a phone list's songs as flat rows. A row swipes or taps + to add (G-05's
-  Add: one `line.add` through the ops queue, so it queues offline), its body opens G-10's sheet, and its ⋯ has Add,
+  Add: one `line.add` through the ops queue, so it stays offline and queues, AR-23, as the cards' did), its body opens
+  G-10's sheet, and its ⋯ has Add,
   Save, Sing with someone and Report a problem, as Sung before's. A song the room can't play has no Add. -->
 <script lang="ts">
 	import { t } from '$lib/copy';
 	import { SONG_ROW_WORDS } from '$lib/copy/kit';
 	import type { SongView } from '$lib/party/types';
-	import { party } from '$lib/party/store.svelte';
 	import type { AddSong } from '$lib/client/songs/add.svelte';
 	import { keepRowFocus } from '$lib/client/shell/focus';
 	import { openDuetSheet, openReportHere, openSaveSheet, openSongSheet } from '$lib/client/shell/history.svelte';
@@ -23,8 +23,9 @@
 		list = $bindable(null)
 	}: { songs: SongView[]; adder: AddSong; list?: HTMLElement | null } = $props();
 
-	const online = $derived(party.connection === 'online');
-	const inLine = (id: string) => adder.added.has(id) || adder.mine.has(id);
+	// In the line once the room has it (as Sung before's): an Add on its way keeps its button, so a refusal's popup
+	// (G-06) gives focus back to it.
+	const inLine = (id: string) => adder.mine.has(id);
 	// Each row's Add and ⋯ name its own song, as Search's.
 	const wordsOf = (song: SongView) => ({
 		...SONG_ROW_WORDS,
@@ -68,7 +69,6 @@
 				sub={song.artist}
 				words={wordsOf(song)}
 				status={song.state === 'cant' ? 'banned' : inLine(song.id) ? 'inline' : 'ready'}
-				offline={!online}
 				peek={i === 0}
 				onopen={() => openSongSheet(song.id)}
 				onadd={() => add(song)}
