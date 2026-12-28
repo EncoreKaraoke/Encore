@@ -18,13 +18,16 @@ const field = (page: Page) => page.getByLabel('Your name', { exact: true });
 const slots = (page: Page) => page.getByRole('group', { name: 'Your colour' }).getByRole('button');
 
 test.describe('previewed', () => {
-	test('G-30-AT-03, AT-07, AT-08: You → Name and colour; Space picks a slot, Enter saves; the toast, then /you shows the new name; Back skips /you/name', async ({
+	// ENC-NGYOU-001: Name and colour is Profile's hero, the You tab's avatar's page.
+	test('G-30-AT-03, AT-07, AT-08: You → Profile → Name and colour; Space picks a slot, Enter saves; the toast, then Profile and /you show the new name; Back skips /you/name', async ({
 		world
 	}) => {
 		const sam = await world.openPhone('Sam');
 		await sam.goto('/');
 		await sam.goto('/you');
-		await sam.getByRole('link', { name: /^Name and colour/ }).click();
+		await sam.getByRole('link', { name: en.nav.profile, exact: true }).click();
+		await expect(sam).toHaveURL(/\/profile$/);
+		await sam.locator('[data-region="profile-hero"]').click();
 		await expect(sam).toHaveURL(/\/you\/name$/);
 		await expect(sam.locator('h1')).toBeFocused();
 		await expect(field(sam)).toHaveValue('Sam');
@@ -39,9 +42,12 @@ test.describe('previewed', () => {
 		await expect(sam.locator('[data-region="preview"]')).toContainText('Sammy');
 		await field(sam).press('Enter');
 		await expect(sam.locator('[data-sonner-toast]')).toContainText('Saved. The TV and the line show Sammy now.');
+		// Save goes Back to its opener: Profile, then You, never to /you/name.
+		await expect(sam).toHaveURL(/\/profile$/);
+		await expect(sam.locator('main')).toContainText('Sammy');
+		await sam.goBack();
 		await expect(sam).toHaveURL(/\/you$/);
 		await expect(sam.locator('main')).toContainText('Sammy');
-		// Save replaced /you/name with /you: Back goes to the page before You, never to /you/name.
 		await sam.goBack();
 		await expect(sam).toHaveURL(/:\d+\/$/);
 	});

@@ -205,6 +205,8 @@ export const STATES = {
 	/** #5675: the line is Jo 3, Priya 1 and Sam 2 in mixed rounds (Dancing Queen, Shallow, Valerie, Rolling in the Deep,
 	 *  Toxic, Africa), as the design's exploration draws it. */
 	rounds: 'rounds',
+	/** ENC-NGYOU-001 (AT-YOU-03): Jo, Priya, Alex, Kai and Sam three songs each, round by round; Sam's last is 15th. */
+	'long-line': 'long-line',
 	/** H-06 at `duet`: before the song on stage ends, so before Kai's song fails (party.js `failures`, `after: 'song'`):
 	 *  Kai's turn is still being made, not picking another, as the phone prototype draws it. */
 	'before-fail': 'before-fail',

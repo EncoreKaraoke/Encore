@@ -13,12 +13,13 @@ const OFF = en.you.account.keepOffConfirm;
 const length = (page: Page) => page.evaluate(() => history.length);
 const confirmSheet = (page: Page) => page.getByRole('alertdialog');
 
-/** Account, kept, reached in the app (You's row), so the entry under it is the app's and Back is the app's to hold. */
+/** Account, kept, reached in the app (Profile's row, ENC-NGYOU-001), so the entry under it is the app's and Back is
+ *  the app's to hold. */
 async function account(page: Page): Promise<void> {
 	expect((await page.request.post('/api/me/keep', { data: {} })).ok()).toBe(true);
-	await page.goto('/you');
+	await page.goto('/profile');
 	await page
-		.locator('[data-screen="G-29"]')
+		.locator('[data-screen="profile"]')
 		.getByRole('link', { name: new RegExp(`^${en.you.account.title}`) })
 		.click();
 	await expect(page.locator(`${ACCOUNT} h1`)).toBeFocused({ timeout: 15_000 });

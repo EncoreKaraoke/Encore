@@ -110,9 +110,11 @@ for (const size of SIZES)
 			await you.click();
 			await expectScreen(page, 'G-29');
 			// ENC-NGSET-011: Phone settings' switches are Profile's own rows now, and Help and about is Profile's door.
+			// ENC-NGYOU-001: under 64em You holds no settings, so Name and colour (Profile's hero) and Account are Profile's.
+			const wide = size.width >= 1024;
 			for (const [from, name, path, id] of [
-				['/you', 'Name and colour', '/you/name', 'G-30'],
-				['/you', 'Account', '/you/account', 'G-31'],
+				wide ? ['/you', 'Name and colour', '/you/name', 'G-30'] : ['/profile', en.you.name.edit, '/you/name', 'G-30'],
+				[wide ? '/you' : '/profile', 'Account', '/you/account', 'G-31'],
 				['/you', 'Your nights', '/you/nights', 'G-33'],
 				['/profile', 'Help and about', '/you/help', 'G-36']
 			] as const)
