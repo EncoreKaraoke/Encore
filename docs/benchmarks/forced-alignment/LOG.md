@@ -10617,6 +10617,8 @@ Lines that go missing, per set:
 | Hotel California (live) | wrong, 219.41 s | wrong, 89.36 s (talk floor at 140.2 s) |
 | Hallelujah | wrong, 20.63 s | unchanged |
 
+Note (2026-12-28): `--reclocked` subtracted the shifts these truth files already hold a second time. Scored once (`in_file`, "A smeared last word is not a silent line"), Hotel California's worst is 2.48 s, still wrong on its share of lines past 2 s, and Hallelujah and Where Did You Sleep are ok.
+
 **Byte-identical where no rule fires.** Every published blind document was hashed against the base:
 - core-28: 56 of 56 files identical.
 - The other sets: only the five songs above with a floor or an untimed line differ: Tom's Diner, No Woman No Cry, Where Did You Sleep, Someone Like You and Hotel California. Every other document is identical.
@@ -10669,6 +10671,8 @@ A margin of 0.1 would keep three of them (Pal Pal, Lag Jaa, No Woman No Cry) in 
 | intro | 1/7 → 1/7 | 14/14 | 0 |
 | core-28 | 6/28 → 6/28 | 56/56 | 0 |
 
+Note (2026-12-28): these wreck counts subtracted in-file shifts twice. Scored once, Choppers, Hallelujah and Where Did You Sleep are not wrecks; the rescored counts are in "A smeared last word is not a silent line".
+
 No song got worse: every document in every set is byte-identical, including the ten songs now transcribed in their own language. No song was saved either. What changed is how much of the sheet the floor and the untime rules can read:
 
 | song | heard the sheet, English → own language | readable before → after |
@@ -10718,9 +10722,14 @@ A one-word line keeps its whole span, because the smeared word is all of it. The
 
 **Not fixed: `wc-rap-cream`.** Its last line, one 5-character word, is sung at 236.0 s and was placed at 236.35 s, but it is dropped either way: held for 3 s it still runs at 1.7 characters a second. The line before it (an ad-lib Whisper medium does not hear) then lands in the last 0.6 s of the audio, 6.0 s late. Sparing short lines would be a new rule, not this fix.
 
-**Result, blind mode with lingua.** Before is main at 67ff57452c (main's worker and bench code are the same at a8a237eb8f). After is 64dd965f05. Each comes from one run of a worktree pinned to its commit, scored with `wreck_score.py ROOT blind RUN`, without `--reclocked`: these truth files already hold their shift, so applying it again counts it twice.
+**Result, blind mode with lingua.** Before is main at 67ff57452c (main's worker and bench code are the same at a8a237eb8f). After is 64dd965f05. Each comes from one run of a worktree pinned to its commit, scored with `wreck_score.py ROOT blind RUN --reclocked`. Eleven truth files already hold their re-clock shift in their starts, and `--reclocked` used to subtract it again: Choppers' starts are its sheet's plus 2.08 s, and its raw line errors are about 0.1 s. Those records are now marked `in_file`, and `--reclocked` skips them. Only Buckley's per-line spans are still applied on top of its starts. Four sheets were also found wrong against Whisper medium and are scored only on their grounded lines (`another_cut`): Águas de Março, Lạc Trôi, Pancho and Lefty (one line every 5.00 s) and Pink Moon.
 - Every #6113 group and the new, live and intro sets: 89 songs. Every document is byte-identical except `wc-rap-sicko`.
   - Sicko goes from wrong (one line 13.45 s off, one line dropped) to ok: 98/98 lines, worst 1.29 s.
   - Wrecked songs: 19/89 before, 18/89 after.
 - core-28: 56 documents. All are byte-identical except Fire Inside, whose line 39 the rule used to drop. It is now kept, 0.57 s off, and its other lines are unchanged. Wrecked songs: 6/28 before and after.
 - ASR cost is unchanged: the rule reads the decode it already has.
+
+**Claim path (the sheet's line times), same two commits.**
+- Sicko goes from missing (line 47 dropped) to ok: 98/98 lines, worst 0.56 s.
+- core-28: 56 documents, all byte-identical except Fire Inside, whose line 39 is kept at 0.00 s.
+- Wrecked songs: 0/28 before and after, with 3 missing either way.

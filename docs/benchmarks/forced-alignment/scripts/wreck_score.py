@@ -1,7 +1,8 @@
 """Wrecked songs from `e2e.py` rows, over sung lines: `wrong` timing shown (the only wreck), a `missing` line,
 `no-timing` (a refusal or the ASR transcript), `no-truth` (a sheet for another cut, scored only on its
-audio-grounded lines), or `ok`. `--reclocked` subtracts a truth file's audio-grounded shift, for runs made
-before it. LOG.md, "Three wrecks were truth sheets for another cut".
+audio-grounded lines), or `ok`. `--reclocked` subtracts a truth file's audio-grounded shift, except one
+marked `in_file` (its starts were moved, so a run made after it already measured against them). LOG.md,
+"Three wrecks were truth sheets for another cut" and "A smeared last word is not a silent line".
 
 Usage: wreck_score.py ROOT MODE RUN_DIR... [--reclocked] [--json OUT]
 """
@@ -43,8 +44,11 @@ def truth_of(root: pathlib.Path, slug: str) -> dict[str, Any]:
 
 
 def reclock_of(truth: Mapping[str, Any]) -> dict[int, float]:
-    """Each line's audio-grounded shift: one for the whole sheet, or one per span of lines."""
+    """Each line's audio-grounded shift: one for the whole sheet, or one per span of lines. None for a record
+    marked `in_file`, whose starts already hold the shift: subtracting it again counts it twice."""
     clock = truth.get("reclocked") or {}
+    if clock.get("in_file"):
+        return {}
     lines = range(len(truth.get("lines") or []))
     if "spans" not in clock:
         return {i: float(clock.get("shift_sec", 0.0)) for i in lines}
