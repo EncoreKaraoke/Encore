@@ -39,7 +39,7 @@ async function kitchen(p: Page): Promise<string> {
 }
 
 test.describe('previewed', () => {
-	test('AT-SET-16: a row opens in place, one at a time; Name edits in the row and Enter saves; a cold /room/screens/{id} opens its row', async ({
+	test('AT-SET-16: a row opens in place, one at a time; Name edits in the row and Enter saves; an old /room/screens/{id} lands on Screens', async ({
 		browser,
 		world
 	}) => {
@@ -81,10 +81,9 @@ test.describe('previewed', () => {
 		await field.press('Escape');
 		await expect(open.getByRole('button', { name: 'Name Kitchen tablet' })).toBeFocused();
 
+		// ENC-NGSET-090 (AT-SET-35): a screen's old page lands on Screens, every row closed.
 		await sam.goto(`/room/screens/${id}`);
-		await expect(sam.locator(PAGE)).toBeVisible();
-		await expect(head(sam, 'Kitchen tablet')).toHaveAttribute('aria-expanded', 'true');
-		await sam.goto('/room/screens/nope');
+		await expect(sam).toHaveURL(/\/room\/screens$/);
 		await expect(heads(sam)).toHaveCount(2, { timeout: 15_000 });
 		await expect(opened(sam)).toHaveCount(0);
 	});
@@ -192,12 +191,6 @@ test.describe('previewed', () => {
 		const forced = await sam.request.patch('/api/room/screens/tv', { data: { name: 'Mine' } });
 		expect(forced.status()).toBe(403);
 		await expect(locked).toBeHidden(gone);
-		// A cold load of a screen's own URL while locked toasts, never the open row.
-		const id = await list(sam).locator('[data-screen-id]').first().getAttribute('data-screen-id');
-		await sam.goto(`/room/screens/${id}`);
-		await expect(locked).toBeVisible();
-		await expect(opened(sam)).toHaveCount(0);
-		await expect(sam.getByRole('button', { name: 'Forget this screen' })).toHaveCount(0);
 
 		await openScreens(alex, 2);
 		await alex.context().setOffline(true);

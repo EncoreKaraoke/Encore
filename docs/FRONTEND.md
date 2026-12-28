@@ -2066,10 +2066,10 @@ instruction (#4655). `AddScreenInvite` (`add-screen-invite.svelte.ts`) fetches t
 joins, for both places it shows:
 
 - **On Screens (ENC-NGSET-005, AT-SET-17):** in Add a screen's own row, open in place (`openAddScreenRow`, on the
-  entry's state, no sheet, page or entry). A cold `/room/screens/add` (`screens/add/+page.svelte`, which wins over
-  `[screenId]`, until ENC-NGSET-090) is Screens with it open.
-- **From People:** People's Show the code still opens `AddScreenSheet`, the C9 sheet around the body, which
-  `PartyAddScreen` in the (client) layout mounts while the shallow entry says `sheet: 'add-screen'` (`openAddScreen`).
+  entry's state, no sheet, page or entry). The old `/room/screens/add` lands on Screens with nothing open
+  (ENC-NGSET-090, AT-SET-35; `screens/[old]/+server.ts`, a 308 that keeps the query).
+- **From People:** Show the join code pushes Screens with Add a screen open in its row (`openAddScreen`, state
+  `addScreen`), so Back returns to People. The C9 sheet (`AddScreenSheet`, `PartyAddScreen`) is gone.
 
 The pure rules are `add-screen.ts`, unit-tested.
 
@@ -2110,17 +2110,16 @@ from the hub's "Screens" row. It reads D-41's `room.screens`, live by `room.patc
   Esc puts it back), Show is a segmented row that saves on change (Lyrics and line, Lyrics, Up next: the spec's two,
   then the board, so no layout is lost; the TV's row only says Lyrics and line, as D-41 refuses another layout for
   the seat), then the TV's note ("The main TV can't be forgotten.") or **Forget this screen**, the in-row confirm
-  (`SettingsConfirmRow`: "Forget {name}?", Keep first and focused, Forget in danger ink). A cold
-  `/room/screens/{id}` (`[screenId]/+page.svelte`, until ENC-NGSET-090) is Screens with that row open; an id not in
-  the list opens nothing. "Only the TV" is a heading with no line under it.
+  (`SettingsConfirmRow`: "Forget {name}?", Keep first and focused, Forget in danger ink). A
+  screen's old page, `/room/screens/{id}`, lands on Screens with every row closed (ENC-NGSET-090). "Only the TV" is a heading with no line under it.
 - **Forget and Let it back in:** Forget closes the row, moves the screen to "Taken out tonight" at once, puts focus on
   the row that takes its place and toasts with Undo (the screen restore, D-41) and the TV line; Let it back in waits
   for `…/restore`.
 - **Optimistic edits:** a name, a layout or a forget shows at once; after the answer it holds until the room's
   screens next change, at most SaveHold's `HOLD_MS`. A failure rolls back with "Couldn't save · Try again"; `403` is the locked toast.
 - **Locked / offline:** the C-24 plate; RoomShell's `ownLocked` leaves the fieldset on, so a row or Add a screen
-  opens C-24's shared sheet (`openLocked('screens')`, #5120) and Fix, Reload and Let it back in are off. A cold load
-  of `/room/screens/{id}` opens C-24, never the row, and a lock arriving with a row open closes it and opens C-24.
+  opens C-24's shared sheet (`openLocked('screens')`, #5120) and Fix, Reload and Let it back in are off. A lock
+  arriving with a row open (or People's Show the join code while locked) closes it and opens C-24.
   Offline, Show and the buttons are off, nothing is queued.
 - **Add a screen (AT-SET-17)** is the dashed ＋ row ending the list (no longer pinned over the Now bar). It opens in
   place to C-09's invite (`AddScreenBody`), one open row at a time with the screens' rows; a screen that joins shows as
@@ -2625,7 +2624,8 @@ RoomShell with the `people` control, from Room settings' Everyone row. It reads 
   `ownLocked` leave its fieldset on.
 - **Back from C-11** focuses the row of the person opened, after the shell's h1; after a removal the h1 keeps it.
 - **Forward** to the page of someone no longer in the room stays here (C-11 §6, QA-11).
-- **Show the join code** opens C-09's sheet over this page (`openAddScreen`); closing it is Back to People.
+- **Show the join code** pushes Screens with Add a screen open in its row (`openAddScreen`, ENC-NGSET-090); Back
+  returns to People.
 
 ### C-11 Person
 

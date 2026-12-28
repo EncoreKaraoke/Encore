@@ -1,7 +1,7 @@
 // ENC-ROOM-409 (C-09), ENC-NGSET-005 (AT-SET-17): Add a screen in its own row on C-08, on a real build, previewed
 // (DL-BLD-58), in a real room with a real TV: today's invite (code, link, Copy), waiting until a screen joins as a row.
-// No sheet, no page. The body's own states are tests/component/c09.spec.ts (the sheet People still opens).
-// ADD_SHOTS=<dir> writes the frames.
+// No sheet, no page: the old `/room/screens/add` lands on Screens (ENC-NGSET-090, AT-SET-35), and People's Show the
+// join code opens it here. ADD_SHOTS=<dir> writes the frames.
 import type { Browser, Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { en } from '$lib/copy/en';
@@ -30,7 +30,7 @@ async function openAdd(p: Page): Promise<void> {
 }
 
 test.describe('previewed', () => {
-	test('AT-SET-17: Add a screen opens in its row with the invite, no sheet and no entry; tapping it again closes it; a cold /room/screens/add opens it in place', async ({
+	test('AT-SET-17: Add a screen opens in its row with the invite, no sheet and no entry; tapping it again closes it', async ({
 		browser,
 		world
 	}) => {
@@ -56,14 +56,36 @@ test.describe('previewed', () => {
 		// No entry of its own: Back leaves Screens.
 		await sam.goBack();
 		await expect(sam).toHaveURL(/\/room$/);
+	});
 
-		// Cold: Screens with Add open, on the load's own entry. The room's TV, in the snapshot that lands after it
-		// opens, is no new screen.
+	test("AT-SET-35: the old pages' URLs land on Screens, query kept; People's Show the join code opens Add in its row", async ({
+		browser,
+		world
+	}) => {
+		await openScreen(browser, world, true);
+		const sam = await world.openPhone('Sam');
+		for (const old of ['/room/screens/add', '/room/screens/tv-1']) {
+			const res = await sam.request.get(`${old}?at=x`, { maxRedirects: 0 });
+			expect(res.status()).toBe(308);
+			expect(res.headers()['location']).toBe('/room/screens?at=x');
+		}
 		await sam.goto('/room/screens/add');
-		await expect(sam.locator(ADD)).toBeVisible();
-		await expect(sam.locator('[data-screen="C-08"]')).toBeAttached();
+		await expect(sam).toHaveURL(/\/room\/screens$/);
+		await expect(sam.locator('[data-screen="C-08"]')).toBeVisible();
+		await expect(sam.locator(ADD)).toHaveCount(0);
+
+		// From People: Screens pushed with Add open; the room's TV, in the snapshot after it opens, is no new screen.
+		await sam.goto('/room/people');
+		// A tap before hydration opens nothing, so it taps again only while People is still up.
+		await expect(async () => {
+			if (/\/room\/people$/.test(sam.url())) await sam.getByRole('button', { name: en.room.people.showCode }).click();
+			await expect(sam.locator(ADD)).toBeVisible({ timeout: 1_000 });
+		}).toPass({ timeout: 15_000 });
+		await expect(sam).toHaveURL(/\/room\/screens$/);
 		await expect(sam.locator(`${ADD} [data-region="qr"]`)).toContainText(a.caption, { timeout: 10_000 });
 		await expect(sam.locator(ADD)).not.toContainText('Added');
+		await sam.goBack();
+		await expect(sam).toHaveURL(/\/room\/people$/);
 	});
 
 	test('AT-SET-17 at 390: opened, the invite scrolls into view, its foot clear of the Now bar', async ({
@@ -103,7 +125,9 @@ test.describe('previewed', () => {
 		await expect(sam.locator(ADD)).toHaveCount(0);
 	});
 
-	test('C-09-AT-08, AT-SET-23: with screens locked, the row and a cold /room/screens/add toast, never the invite', async ({
+	// People's Show the join code only shows to someone alone, and a locked guest never is (the host is here), so the
+	// row is the locked path; People's own check is the same `openLocked('screens')`.
+	test('C-09-AT-08, AT-SET-23: with screens locked, Add a screen toasts, never the invite', async ({
 		browser,
 		world
 	}) => {
@@ -114,16 +138,15 @@ test.describe('previewed', () => {
 			true
 		);
 		const sam = await world.openPhone('Sam');
-		await sam.goto('/room/screens/add');
 		const locked = sam.locator('[data-sonner-toast]').filter({ hasText: 'Alex locked this' });
-		await expect(locked).toBeVisible();
+		await openScreens(sam);
+		await expect(async () => {
+			if (!(await locked.isVisible())) await addRow(sam).click();
+			await expect(locked).toBeVisible({ timeout: 1_000 });
+		}).toPass({ timeout: 15_000 });
 		await expect(sam.getByRole('dialog')).toHaveCount(0);
 		await expect(sam.locator(ADD)).toHaveCount(0);
 		expect((await sam.request.post('/api/room/screens/invite', { data: {} })).status()).toBe(403);
-		await expect(locked).toBeHidden({ timeout: 15_000 });
-		await addRow(sam).click();
-		await expect(locked).toBeVisible();
-		await expect(sam.locator(ADD)).toHaveCount(0);
 	});
 
 	test('#5021: a refetch at expiry that fails shows Try again and posts nothing more until it is tapped', async ({
@@ -162,7 +185,8 @@ test.describe('previewed', () => {
 			[1280, 800]
 		] as const) {
 			await sam.setViewportSize({ width, height });
-			await sam.goto('/room/screens/add');
+			await openScreens(sam);
+			await openAdd(sam);
 			await expect(sam.locator(`${ADD} [data-region="qr"]`)).toContainText(a.caption, { timeout: 10_000 });
 			await sam.waitForTimeout(500);
 			await sam.screenshot({ path: `${dir}/c09-row-${width}.png`, fullPage: true });

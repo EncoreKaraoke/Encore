@@ -128,9 +128,9 @@
 	}
 
 	// AT-SET-16: one row open at a time, kept on the entry's state (`openScreenRow`), so it outlives the shell's swap at
-	// a breakpoint. A cold `/room/screens/{id}` starts with it open.
+	// a breakpoint.
 	const openId = $derived(page.state.screen ?? null);
-	// AT-SET-17: Add a screen open in its row (`openAddScreenRow`; a cold `/room/screens/add` too), with its invite.
+	// AT-SET-17: Add a screen open in its row (`openAddScreenRow`; People's Show the join code too), with its invite.
 	const adding = $derived(!!page.state.addScreen);
 	const inv = new AddScreenInvite(() => adding && !locked);
 	// A lock arriving with a row open (or a cold load while locked) closes it and toasts who locked it, so a locked guest never
