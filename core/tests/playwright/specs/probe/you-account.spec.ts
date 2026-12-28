@@ -43,7 +43,9 @@ test.describe('previewed', () => {
 		] as const) {
 			await page.setViewportSize({ width, height });
 			await page.goto('/you/account');
-			await expect(page.locator(`${G31} h1`)).toHaveText(a.title);
+			// ENC-NGSET-015: from 600 px Account is Profile's right side, named by its lit row.
+			if (width >= 600) await expect(page.getByRole('region', { name: a.title }).locator(G31)).toBeVisible();
+			else await expect(page.locator(`${G31} h1`)).toHaveText(a.title);
 			if (width === 320) {
 				// In view and clear of the Now bar.
 				const sw = (await keep(page).locator('.tgl').boundingBox())!;
