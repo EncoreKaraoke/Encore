@@ -1,0 +1,179 @@
+{
+  "scenario": "wide-cheer-hold-1180",
+  "what": "Wide 1180, the band: Clap pressed and held from ×0, 8 cheers a second, lit from ×10",
+  "capturedAt": "2026-12-28T17:33:16.543Z",
+  "stepMs": 33,
+  "scale": 2,
+  "declared": [
+    {
+      "kind": "CSSAnimation",
+      "name": "svelte-wc4834-wiggle",
+      "target": "span.ic",
+      "durationMs": 320,
+      "delayMs": 0,
+      "endTimeMs": 320,
+      "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+      "iterations": 1,
+      "fill": "none",
+      "properties": [
+        "rotate"
+      ],
+      "vestibular": true,
+      "source": {
+        "duration": "svelte-wc4834-wiggle var(--enc-motion-duration-ui) var(--enc-motion-easing-out)",
+        "durationIsToken": true,
+        "literalTimings": [],
+        "colours": [],
+        "literalColours": []
+      }
+    }
+  ],
+  "tokens": {
+    "problems": [],
+    "waived": [],
+    "waiver": null,
+    "unchecked": [],
+    "summary": "tokens: durations and colours are var() tokens"
+  },
+  "motionEndMs": 320,
+  "seekFrames": 12,
+  "seekObserved": {
+    "combo": "hot",
+    "badge": "×23",
+    "wiggle": true
+  },
+  "subject": {
+    "selector": "[data-region=\"band\"] [data-rx=\"clap\"]",
+    "missingMs": {
+      "seek": [],
+      "reduced": []
+    }
+  },
+  "heldTimers": null,
+  "live": {
+    "runs": 3,
+    "animations": [
+      {
+        "kind": "CSSAnimation",
+        "name": "svelte-wc4834-wiggle",
+        "target": "span.ic",
+        "durationMs": 320,
+        "delayMs": 0,
+        "endTimeMs": 320,
+        "easing": "",
+        "iterations": 1,
+        "fill": "none",
+        "properties": [
+          "rotate"
+        ],
+        "vestibular": true,
+        "source": {
+          "duration": "svelte-wc4834-wiggle var(--enc-motion-duration-ui) var(--enc-motion-easing-out)",
+          "durationIsToken": true,
+          "literalTimings": [],
+          "colours": [],
+          "literalColours": []
+        }
+      }
+    ],
+    "others": [],
+    "observed": {
+      "combo": "hot",
+      "badge": "×20",
+      "wiggle": true
+    },
+    "droppedFrames": {
+      "median": 6,
+      "min": 6,
+      "max": 10
+    },
+    "longAnimationFrames": {
+      "median": 6,
+      "min": 6,
+      "max": 8
+    },
+    "longAnimationFramesSupported": true,
+    "frameIntervalP50Ms": {
+      "median": 33.3,
+      "min": 33.3,
+      "max": 33.3
+    },
+    "frameIntervalP95Ms": {
+      "median": 50,
+      "min": 50,
+      "max": 50
+    },
+    "clsMax": 0
+  },
+  "reducedMotion": {
+    "animationsStarted": 0,
+    "animations": [],
+    "honoured": true,
+    "noVestibularMotion": true,
+    "others": [],
+    "burstFrames": 19,
+    "observed": {
+      "combo": "hot",
+      "badge": "×21",
+      "wiggle": true
+    }
+  },
+  "realtime": {
+    "realtime": {
+      "throttle": 1,
+      "throttleRatio": null,
+      "stall": null,
+      "windowMs": 2500,
+      "sampledFrames": 90,
+      "screencastFrames": 50,
+      "droppedFrames": 6,
+      "rafIntervals": 89,
+      "overlap": {
+        "frames": 0,
+        "eachFrames": 0,
+        "avoidFrames": 0,
+        "worstPx": 0,
+        "first": []
+      },
+      "hiddenOverlap": 0,
+      "minGapPx": null,
+      "blankFrames": 0,
+      "firstFrameMs": {
+        "worst": null,
+        "each": []
+      },
+      "travelPx": {
+        "max": 0,
+        "each": [
+          {
+            "id": "#1",
+            "px": 0
+          }
+        ]
+      },
+      "line": "realtime 1×        overlap 0 frames · min gap — px · blank 0 · dropped 6/89 · first frame —",
+      "gif": {
+        "frames": 50,
+        "merged": 0,
+        "halved": false
+      }
+    }
+  },
+  "timingsMs": {
+    "seekMs": 16679,
+    "encodeMs": 1414,
+    "liveMs": 11377,
+    "reducedMs": 3827,
+    "reducedEncodeMs": 620,
+    "realtimeMs": 3876,
+    "realtimeEncodeMs": 2658
+  },
+  "files": {
+    "clip.gif": 360568,
+    "clip-slow4x.gif": 360568,
+    "filmstrip.png": 38592,
+    "filmstrip-reduced.png": 45128,
+    "realtime.gif": 501996,
+    "filmstrip-realtime.png": 65726
+  }
+}
