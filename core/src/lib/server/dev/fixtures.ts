@@ -825,6 +825,8 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 	if ((name === 'waiting-duet' || name === 'deck-duet') && mine[0])
 		Object.assign(mine[0], { partner: { singerId: 'priya' }, duet: { state: 'joined' } });
 	if (name === 'deck-ready' && mine[0]) mine[0].ready = true;
+	// ENC-NGW-004 (AT-W-11): my next turn's song is still being made.
+	if (name === 'deck-prep' && mine[0]) mine[0].status = 'preparing';
 	// NG-037 (#6237, #5906): my next turn starts after the song on stage, 25 s from its end (inside UP_AFTER_SEC, with
 	// time for a spec to look before it ends).
 	if (name === 'up-after' && mine[0] && s.now && s.me) {

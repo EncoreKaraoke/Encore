@@ -48,6 +48,8 @@ export const wide = {
 		startsIn: (title: string) => `${title} · starts in `,
 		startNow: 'Start now',
 		singingLeft: (time: string) => `You · ${time} left`,
+		/** The Line's head row while you sing (wide.md §4, the Line agrees with the band). */
+		youSinging: 'You · singing',
 		skip: 'Skip (ends your song)',
 		endAsk: (title: string) => `End ${title}?`,
 		stillCounts: 'It still counts',

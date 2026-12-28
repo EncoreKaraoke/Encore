@@ -210,6 +210,8 @@ export const STATES = {
 	'before-fail': 'before-fail',
 	/** G-23 on the phone's next turn: I'm ready said; a duet with Priya joined; an open duet nobody claimed. */
 	'deck-ready': 'deck-ready',
+	/** ENC-NGW-004 (AT-W-11): G-23 with my next turn's song still being made (the band's "Getting <song> ready"). */
+	'deck-prep': 'deck-prep',
 	/** NG-037 (#5906): my next turn starts after the song on stage, 25 s from its end (`me.upAfter`, #6237). */
 	'up-after': 'up-after',
 	'deck-duet': 'deck-duet',

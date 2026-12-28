@@ -1131,6 +1131,9 @@ const PART_MARKS: { part: string; why: string; runs: [string, (keyof typeof VIEW
 		why: G27_SNAP,
 		runs: [
 			['G-27 Accordion closed', ['p390', 'p320', 't768']],
+			// #5909 (intended diff): at finale you sing, so the phone's Now also has ENC-NGNOW-007's Report a problem
+			// row (now-b-sing), which the prototype's `#now/now` doesn't draw: this run and H-05 Your own song's, both
+			// failing on the snap already.
 			["G-27 Singer's ripple", ['p390', 'p320', 't768']],
 			['H-05 Song card, no host', ['p390', 'p320', 't768']],
 			['H-05 Someone else host, Skip locked', ['p390', 'p320', 't768']],
