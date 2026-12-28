@@ -2,7 +2,8 @@
   playlist, which opens the new list in the sheet's place, or Save name for a rename. An empty name is the error plate;
   a failed save keeps the sheet and the name. The draft of a new one is kept for the session. Never locked: the list
   is yours. Offline, Save name goes on the own-edit queue (AR-23c, #5292); Create waits.
-  shortcut: tablet and wide are phase 5. -->
+  On the canvas (#6047, spot-playlist-name) a new list and a rename are a centre page instead; song mode keeps the sheet,
+  as Save does there. -->
 <script lang="ts" module>
 	/** The new playlist's draft, kept while the phone keeps this page (§6: closing keeps it). */
 	let draft = '';
@@ -21,6 +22,8 @@
 	import { Alert, AlertTitle } from '$lib/components/ui/alert';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
 	import SheetActions from '$lib/components/enc/sheet/SheetActions.svelte';
+	import EncPushPage from '$lib/client/shell/push/EncPushPage.svelte';
+	import { hasAppEntryBefore } from '$lib/client/shell/back';
 	import AlertIcon from '$lib/components/enc/icons/Alert.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Heart from '$lib/components/enc/icons/Heart.svelte';
@@ -36,12 +39,20 @@
 
 	/** `id`: the list to rename; none for a new one. `song`: song mode, from G-15 (the new list gets it first);
 	 *  `saveCold`: that G-15 came from a cold load, so there's no song sheet under it. */
+	/** `page`: #6047 (spot-playlist-name), the canvas's centre page at `/playlists/new` or `/playlists/{id}/name`, which
+	 *  closes by going Back; a new list then takes the page's entry. */
 	let {
 		id,
 		song,
 		saveCold = false,
-		onclose
-	}: { id?: string; song?: string; saveCold?: boolean; onclose: () => void } = $props();
+		page: asPage = false,
+		onclose: closeSheet = () => {}
+	}: { id?: string; song?: string; saveCold?: boolean; page?: boolean; onclose?: () => void } = $props();
+	const onclose = (): void => {
+		if (!asPage) return closeSheet();
+		if (hasAppEntryBefore()) history.back();
+		else void goto(parent, { replaceState: true });
+	};
 	const n = t.playlist.name;
 	// The layout mounts the sheet afresh for each opening, so its list and song never change while it is open.
 	// svelte-ignore state_referenced_locally
@@ -49,6 +60,8 @@
 	// svelte-ignore state_referenced_locally
 	const songId = listId ? undefined : song;
 	const renaming = !!listId;
+	// The centre page's Back with no app entry before it: the list it renames, else Playlists.
+	const parent = listId ? resolve('/(client)/playlists/[id]', { id: listId }) : resolve('/playlists');
 	// Song mode's card: the store's copy when it has one, else the detail's (D-36).
 	const known = songId ? party.songView(songId) : null;
 	let songTitle = $state(known?.title ?? '');
@@ -142,6 +155,9 @@
 			} else {
 				draft = '';
 				toast.info(t.playlist.toast.made(body.data.name), { icon: Heart });
+				const made = resolve('/(client)/playlists/[id]', { id: body.data.id });
+				// The centre page: the new list in its place, so Back from it is Playlists.
+				if (asPage) return void (await goto(made, { replaceState: true }));
 				// In the sheet's place, so Back goes to the page under it, never to the sheet (AT-03): the sheet's shallow
 				// entry is taken back first, then the list is a real navigation from that page. (A `replaceState` goto over
 				// the shallow entry left SvelteKit showing the list when Back popped it.)
@@ -151,7 +167,7 @@
 				const closed = new Promise<void>((done) => addEventListener('popstate', () => done(), { once: true }));
 				onclose();
 				await closed;
-				await goto(resolve('/(client)/playlists/[id]', { id: body.data.id }));
+				await goto(made);
 			}
 		} catch {
 			toast.fail(t.state.couldntSave);
@@ -161,14 +177,42 @@
 	}
 </script>
 
-<ResponsiveSheet
-	open={true}
-	title={renaming ? n.titleRename : t.playlist.list.new}
-	size="auto"
-	data-screen="G-14"
-	data-region="sheet"
-	onclose={onclose}
->
+{#snippet primary()}
+	<SheetActions
+		primary={{
+			type: 'submit',
+			form: 'plname-form',
+			label: renaming ? n.saveName : n.create,
+			icon: Check,
+			loading: saving,
+			loadingLabel: t.state.saving,
+			offline: !online && !renaming
+		}}
+	/>
+{/snippet}
+
+{#if asPage}
+	<EncPushPage title={renaming ? n.titleRename : t.playlist.list.new} parent={parent}>
+		<div class="pg" data-screen="G-14" data-region="name-page">
+			{@render body()}
+			{@render primary()}
+		</div>
+	</EncPushPage>
+{:else}
+	<ResponsiveSheet
+		open={true}
+		title={renaming ? n.titleRename : t.playlist.list.new}
+		size="auto"
+		data-screen="G-14"
+		data-region="sheet"
+		onclose={onclose}
+	>
+		{@render body()}
+		{#snippet footer()}{@render primary()}{/snippet}
+	</ResponsiveSheet>
+{/if}
+
+{#snippet body()}
 	<form
 		id="plname-form"
 		class="form"
@@ -179,7 +223,8 @@
 		}}
 	>
 		<div class="field">
-			<label for="plname">{n.label}</label>
+			<!-- The centre page's title already names the field (spot-playlist-name), so its label is for screen readers. -->
+			<label for="plname" class:vh={asPage}>{n.label}</label>
 			<input
 				id="plname"
 				bind:this={field}
@@ -202,7 +247,7 @@
 		</div>
 		{#if !renaming}
 			<div class="field ideas">
-				<span class="ctlab">{n.ideas}</span>
+				<span class="ctlab" class:vh={asPage}>{n.ideas}</span>
 				<IdeaChips ideas={n.ideaChips} onpick={pick} />
 			</div>
 		{/if}
@@ -216,25 +261,21 @@
 			</p>
 		{/if}
 	</form>
-	{#snippet footer()}
-		<SheetActions
-			primary={{
-				type: 'submit',
-				form: 'plname-form',
-				label: renaming ? n.saveName : n.create,
-				icon: Check,
-				loading: saving,
-				loadingLabel: t.state.saving,
-				offline: !online && !renaming
-			}}
-		/>
-	{/snippet}
-</ResponsiveSheet>
+{/snippet}
 
 <style>
-	.form {
+	.form,
+	.pg {
 		display: grid;
 		gap: var(--enc-space-base);
+	}
+	.vh {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 	.field {
 		display: grid;

@@ -97,6 +97,72 @@ test.describe('previewed', () => {
 		await expect(page).toHaveURL(/\/playlists$/);
 	});
 
+	test('wide (spot-playlists, spot-playlist-name): flat rows; New playlist is a centre page; Create takes its entry', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Wy');
+		await page.setViewportSize({ width: 1180, height: 820 });
+		await page.request.post('/api/me/playlists', { data: { name: 'Road trip' } });
+		await page.goto('/playlists');
+		const line = page.getByRole('link', { name: 'Road trip, 0 songs' });
+		await expect(line).toHaveClass(/flat/);
+		await expect(line.locator('.stack')).toHaveCount(0);
+		await page.getByRole('button', { name: 'New playlist' }).click();
+		await expect(page).toHaveURL(/\/playlists\/new$/);
+		await expect(page.getByRole('heading', { level: 1, name: 'New playlist' })).toBeVisible();
+		await expect(page.locator(`${SHEET}[data-region="name-page"]`)).toBeVisible();
+		// Back is where it came from.
+		await page.getByRole('button', { name: 'Back' }).first().click();
+		await expect(page).toHaveURL(/\/playlists$/);
+		await page.getByRole('button', { name: 'New playlist' }).click();
+		await page.getByRole('textbox', { name: 'Name' }).fill('Go-tos');
+		await page.getByRole('button', { name: 'Create playlist' }).click();
+		await expect(page).toHaveURL(/\/playlists\/[^/]+$/);
+		await expect(page).not.toHaveURL(/\/new$/);
+		await expect(page.locator(TOAST)).toContainText('Made Go-tos');
+		// The made list took the page's entry: Back is Playlists, never New playlist again.
+		await page.goBack();
+		await expect(page).toHaveURL(/\/playlists$/);
+		await expect(page.getByRole('link', { name: 'Go-tos, 0 songs' })).toBeVisible();
+	});
+
+	test('wide (spot-playlist-name): Rename is a centre page at /name; Save returns to the list, renamed', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Xa');
+		await page.setViewportSize({ width: 820, height: 1180 });
+		const made = (await page.request
+			.post('/api/me/playlists', { data: { name: 'Road trip' } })
+			.then((r) => r.json())) as { data: { id: string } };
+		await page.goto(`/playlists/${made.data.id}`);
+		// spot-playlist: the compact header names the list beside Back.
+		await expect(page.locator('[data-region="page-header"] h1')).toHaveText('Road trip');
+		// The ⋯ is Playlist options (spot-playlist-menu); its Rename goes over the playlist, not over Options.
+		await page.locator('[data-region="page-header"] [data-more]').click();
+		await page.getByRole('button', { name: 'Rename' }).click();
+		await expect(page).toHaveURL(new RegExp(`/playlists/${made.data.id}/name$`));
+		await expect(page.getByRole('heading', { level: 1, name: 'Rename playlist' })).toBeVisible();
+		const field = page.getByRole('textbox', { name: 'Name' });
+		await expect(field).toHaveValue('Road trip');
+		await field.fill('Road trip 2');
+		await page.getByRole('button', { name: 'Save name' }).click();
+		await expect(page.locator(TOAST)).toContainText('Renamed to Road trip 2');
+		await expect(page).toHaveURL(new RegExp(`/playlists/${made.data.id}$`));
+		await expect(page.getByRole('heading', { level: 1, name: 'Road trip 2' })).toBeVisible();
+		// Neither Rename nor Options is left before it: Back leaves the playlist.
+		await page.goBack();
+		await expect(page).not.toHaveURL(/\/playlists\//);
+	});
+
+	test('wide, cold (spot-playlist-name): a loaded /playlists/new has Back to Playlists', async ({ world }) => {
+		const page = await world.openPhone('Yu');
+		await page.setViewportSize({ width: 1180, height: 820 });
+		await page.goto('/playlists/new');
+		await expect(page.getByRole('heading', { level: 1, name: 'New playlist' })).toBeVisible();
+		await page.getByRole('button', { name: 'Back' }).first().click();
+		await expect(page).toHaveURL(/\/playlists$/);
+	});
+
 	test('G-14-AT-08: Rename Road trip to Road trip 2: the toast, the page’s heading, and My playlists', async ({
 		world
 	}) => {
