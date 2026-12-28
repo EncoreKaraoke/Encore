@@ -3,6 +3,7 @@
   only the server's 429 (R20). No length rule here: a password that is too short is simply wrong (§7).
   Use a reset code (G-04 §3, §5–§8, EncoreUI-Assets#6) swaps the password for the box's admin's
   one-time code and a new password (`POST /api/account/reset`), which keeps this phone as a login does.
+  On the canvas (ENC-NGW-011, `inline`) it is a solo page in the join's column, with Cancel in place of the sheet's ×.
   shortcut: a 500 is a plate in the sheet rather than S-02, until the sheet can hand a fault to the page. -->
 <script module lang="ts">
 	// vite.config.ts `define`: true in dev and fixture builds only.
@@ -19,6 +20,7 @@
 	import { api } from '$lib/party/api';
 	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
 	import { Spinner } from '$lib/components/ui/spinner';
+	import { Button } from '$lib/components/ui/button';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
 	import SheetActions from '$lib/components/enc/sheet/SheetActions.svelte';
 	import AlertIcon from '$lib/components/enc/icons/Alert.svelte';
@@ -32,8 +34,10 @@
 		onclose: () => void;
 		/** Logged in as `name`: the page joins as returning. */
 		onin: (name: string) => Promise<void>;
+		/** ENC-NGW-011: on the canvas G-04 is a solo page in the join's column, not a sheet over it; the same entry. */
+		inline?: boolean;
 	}
-	let { open, prefill, onclose, onin }: Props = $props();
+	let { open, prefill, onclose, onin, inline = false }: Props = $props();
 	const fixtures = typeof __ENCORE_FIXTURES__ !== 'undefined' && __ENCORE_FIXTURES__;
 
 	// shortcut: the name field takes the server's username length (24), not §4's 16, so no saved login is cut off;
@@ -45,6 +49,7 @@
 	/** The server's own sentence for a new password it refuses (400), e.g. too short. */
 	let rule = $state('');
 	let pw = $state<HTMLInputElement | null>(null);
+	let head = $state<HTMLElement | null>(null);
 	// The reset step: the admin's code and a new password in place of the password.
 	let resetting = $state(false);
 	let code = $state('');
@@ -53,6 +58,7 @@
 	const offline = $derived(offlineNow(party.connection));
 	const missing = $derived(resetting ? !name.trim() || !code.trim() || !password : !name.trim() || !password);
 	const reason = $derived(missing ? (resetting ? l.needAll : l.needBoth) : undefined);
+	const cta = $derived(resetting ? l.resetCta : l.cta);
 
 	function useReset(on: boolean): void {
 		resetting = on;
@@ -73,6 +79,8 @@
 			// `busy` is the request's own: a sheet reopened while one is out stays busy, so no second one goes (#4916).
 			plate = fixtures ? fixtureLoginPlate(page.url) : null;
 		});
+		// The page has no dialog to move focus in, so it starts on its title, as the sheet does (AT-03).
+		if (inline) void tick().then(() => head?.focus());
 	});
 
 	async function submit(): Promise<void> {
@@ -108,15 +116,7 @@
 	}
 </script>
 
-<!-- S-06: ×, Escape and the scrim do nothing while "Logging in…" (#4916). -->
-<ResponsiveSheet
-	open={open}
-	title={resetting ? l.reset : l.title}
-	size="auto"
-	data-screen="G-04"
-	busy={busy}
-	onclose={onclose}
->
+{#snippet body()}
 	<form
 		id="login-form"
 		class="form"
@@ -190,33 +190,96 @@
 				{/if}
 			</Alert>
 		{/if}
-		<button type="button" class="lnk" onclick={() => useReset(!resetting)} disabled={busy}
-			>{resetting ? l.backToLogin : l.reset}</button
-		>
+		{#if inline}
+			<!-- The solo page's stack (r6 spot-join-login): Log in, Use a reset code, Cancel, each the column's width. -->
+			<div class="acts" data-region="moment-actions">
+				<Button
+					type="submit"
+					variant="primary"
+					size="action"
+					block
+					loading={busy}
+					loadingLabel={cta}
+					disabled={!!reason || busy}
+					disabledReason={reason}
+					reasonToast
+					offline={offline}>{cta}</Button
+				>
+				<!-- While Logging in… (its own loading state says so) these two do nothing, as the sheet's × does (S-06,
+				  #4916), rather than disable with no reason to give (C-BTN-02, as G-03's). -->
+				<Button variant="secondary" size="action" block onclick={() => busy || useReset(!resetting)}
+					>{resetting ? l.backToLogin : l.reset}</Button
+				>
+				<Button variant="secondary" size="action" block onclick={() => busy || onclose()}>{t.state.cancel}</Button>
+			</div>
+		{:else}
+			<button type="button" class="lnk" onclick={() => useReset(!resetting)} disabled={busy}
+				>{resetting ? l.backToLogin : l.reset}</button
+			>
+		{/if}
 		{#if busy}<p class="busy" aria-live="polite">
 				<Spinner aria-hidden="true" role="presentation" />{l.busy}
 			</p>{/if}
 	</form>
-	{#snippet footer()}
-		{@const cta = resetting ? l.resetCta : l.cta}
-		<SheetActions
-			primary={{
-				type: 'submit',
-				form: 'login-form',
-				label: cta,
-				icon: Check,
-				loading: busy,
-				loadingLabel: cta,
-				disabled: !!reason || busy,
-				disabledReason: reason,
-				reasonToast: true,
-				offline
-			}}
-		/>
-	{/snippet}
-</ResponsiveSheet>
+{/snippet}
+
+{#if inline}
+	<main data-region="moment" data-screen="G-04" class="solo">
+		<div class="col">
+			<!-- r6 draws no title; the page keeps one for a screen reader, which starts there. -->
+			<h1 class="vh" tabindex="-1" bind:this={head}>{resetting ? l.reset : l.title}</h1>
+			{@render body()}
+		</div>
+	</main>
+{:else}
+	<!-- S-06: ×, Escape and the scrim do nothing while "Logging in…" (#4916). -->
+	<ResponsiveSheet
+		open={open}
+		title={resetting ? l.reset : l.title}
+		size="auto"
+		data-screen="G-04"
+		busy={busy}
+		onclose={onclose}
+	>
+		{@render body()}
+		{#snippet footer()}
+			<SheetActions
+				primary={{
+					type: 'submit',
+					form: 'login-form',
+					label: cta,
+					icon: Check,
+					loading: busy,
+					loadingLabel: cta,
+					disabled: !!reason || busy,
+					disabledReason: reason,
+					reasonToast: true,
+					offline
+				}}
+			/>
+		{/snippet}
+	</ResponsiveSheet>
+{/if}
 
 <style>
+	/* ENC-NGW-011: the solo page, as G-01's on the canvas: one 32rem column, centred both ways. */
+	.solo {
+		box-sizing: border-box;
+		min-height: 100dvh;
+		display: flex;
+		width: 100%;
+	}
+	.col {
+		box-sizing: border-box;
+		width: 100%;
+		max-width: calc(32rem + var(--enc-space-base) * 2);
+		margin: auto;
+		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
+	}
+	.acts {
+		display: grid;
+		gap: var(--enc-space-sm);
+	}
 	/* The prototype's sheet body and field gaps (`.sbody`, `.field`), as the Password and Username sheets. */
 	.form {
 		display: grid;
