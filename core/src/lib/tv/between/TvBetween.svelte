@@ -99,7 +99,7 @@
 				<div class="burst" aria-hidden="true">
 					{#each burst as b, i (i)}
 						{@const Icon = ICON[b.kind]}
-						<span class="bz k-{b.kind}" style:--a="{b.angle}deg" style:--r="{b.radius}rem" style:--d="{b.delayMs}ms"
+						<span class="bz k-{b.kind}" style:--x="{b.x}rem" style:--y="{b.y}rem" style:--d="{b.delayMs}ms"
 							><Icon /></span
 						>
 					{/each}
@@ -244,20 +244,14 @@
 		inset-block-start: 50%;
 		inline-size: 0;
 		block-size: 0;
-		--kx: 0.9;
-		--ky: 0.85;
 	}
-	/* After a big night the burst reaches further up and down its box. */
-	.big .burst {
-		--kx: 0.62;
-		--ky: 1.05;
-	}
+	/* `burstOf` places each icon past the count and inside the box (#6277); a big night's reaches further. */
 	.bz {
 		position: absolute;
 		inline-size: 2.5rem;
 		block-size: 2.5rem;
 		margin: -1.25rem;
-		transform: translate(calc(cos(var(--a)) * var(--r) * var(--kx)), calc(sin(var(--a)) * var(--r) * var(--ky)));
+		transform: translate(var(--x), var(--y));
 		/* tv.md §2's 1400 ms: a cheer's flight and its bump (shortcut: no burst token yet; use one when EncoreUI adds it). */
 		animation: fly calc(var(--enc-motion-duration-cheer) + var(--enc-motion-duration-bump))
 			var(--enc-motion-easing-beat) var(--d) backwards;

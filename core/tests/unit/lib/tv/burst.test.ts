@@ -20,6 +20,21 @@ describe("Between's after-song burst (AT-TV-07)", () => {
 		}
 	});
 
+	test('#6277: every icon rests inside the 15 rem box and clear of the count and its label, a big total further out', () => {
+		const icon = 1.25;
+		for (const total of [1, 23, 99, 312, 1500, 99999]) {
+			const words = { x: Math.max(String(total).length * 1.41, 2.45), y: 4.55 };
+			for (const b of burstOf(total)) {
+				expect(Math.abs(b.x) + icon, `${total}: x ${b.x}`).toBeLessThanOrEqual(7.5);
+				expect(Math.abs(b.y) + icon, `${total}: y ${b.y}`).toBeLessThanOrEqual(12);
+				const clear = Math.abs(b.x) - icon >= words.x || Math.abs(b.y) - icon >= words.y;
+				expect(clear, `${total}: (${b.x}, ${b.y}) over the words`).toBe(true);
+			}
+		}
+		const reach = (total: number) => Math.max(...burstOf(total).map((b) => Math.hypot(b.x, b.y)));
+		expect(reach(312)).toBeGreaterThan(reach(23));
+	});
+
 	test('the moment lasts ~3 s from the end, and a skipped song has none', () => {
 		const end = Date.parse('2026-12-24T22:00:00Z');
 		const last = { endedAt: new Date(end).toISOString(), skipped: false };
