@@ -220,7 +220,8 @@ test.describe('previewed', () => {
 		await rows(sam).nth(0).locator('button.more').click();
 		await sam.getByRole('menuitem', { name: en.line.menuSwap }).click();
 		await expect(sam).toHaveURL(/:\d+\/$/);
-		await expect(toast(sam).getByText(en.toast.mineSwapPick)).toBeVisible();
+		// ENC-NGRM-003: on the phone the swap line says it, and no toast repeats it.
+		await expect(toast(sam).getByText(en.toast.mineSwapPick)).toHaveCount(0);
 		const plate = sam.locator('[data-region="swap-plate"]');
 		await expect(plate).toContainText(title);
 		// A ready song that isn't one of Sam's: its sheet takes the pick's place.

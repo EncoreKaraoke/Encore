@@ -1083,7 +1083,7 @@ for (const k of ['G-28 No invites', 'G-21 Swap flow at 200 %', 'G-23 On deck, af
 // ENC-NGRM-003 (#5912): on the phone, swap mode is one slim line in the Room tab's hero. A run is listed once, so the
 // reason joins any it already has.
 const SWAP_LINE =
-	'ENC-NGRM-003 (intended diff): swap mode is one slim line in the hero ("Pick a song for …", "Pick a ready song · spot kept"); the prototype draws the plate';
+	'ENC-NGRM-003 (intended diff): swap mode is one slim line in the hero ("Pick a song for …", "Pick a ready song · spot kept") and no toast; the prototype draws the plate and the toast';
 for (const k of ['G-05 Swapping a pick', 'G-21 Swap flow', 'G-25 Discover turn-swap plate'])
 	for (const vp of ['p390', 'p320'] as const) {
 		const marks = (PHONE_KNOWN[k] ??= {});

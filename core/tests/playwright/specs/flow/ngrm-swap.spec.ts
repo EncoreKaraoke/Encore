@@ -65,6 +65,8 @@ test('AT-RM-06: Swap puts one slim line in the hero; a shelf song’s ＋ takes 
 	const title = await startSwap(sam);
 	const line = sam.locator(`${HERO} ${SWAP}`);
 	await expect(line).toHaveText(`${en.discover.swapLineLead}${title}${en.state.cancel}`);
+	// The line says it, so no toast repeats it.
+	await expect(sam.getByText(en.toast.mineSwapPick)).toHaveCount(0);
 	// The old plate is the canvas's only.
 	await expect(sam.locator('[data-region="discover-plates"] [data-region="swap-plate"]')).toHaveCount(0);
 	await sam
@@ -103,10 +105,14 @@ for (const [w, h] of [
 		await expect(sam.locator('[data-region="discover-status"]')).toContainText('here');
 		const fits = await sam.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 		expect(fits, 'nothing runs past the screen').toBe(true);
-		await expect(sam.locator(HERO)).toHaveScreenshot(`room-swap-${w}.png`, {
+		await expect(sam).toHaveScreenshot(`room-swap-${w}.png`, {
 			animations: 'disabled',
-			// The night's word follows the clock.
-			mask: [sam.locator('[data-region="discover-status"]')]
+			// The night's word follows the clock, and the art's colour the song's id.
+			mask: [
+				sam.locator('[data-region="discover-status"]'),
+				sam.locator('[data-region="nowbar"]'),
+				sam.locator('[data-shelf] .art')
+			]
 		});
 		await worker.stop();
 	});
