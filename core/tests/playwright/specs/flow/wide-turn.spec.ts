@@ -53,6 +53,18 @@ test("AT-W-11: next, the band lights and offers I'm ready / Not yet", async ({ r
 	expect(new URL(page.url()).pathname).toBe('/');
 });
 
+test('AT-W-11: next with your song still being made, the band reads "Getting <song> ready" with Sing another', async ({
+	room
+}) => {
+	const page = await samWide(room);
+	await room.load('duet', 'deck-prep');
+	await shape(page, 'prep');
+	const band = page.locator(BAND);
+	await expect(band.locator('.st')).toHaveText(/^Getting Valerie ready\s·\safter Shallow$/);
+	await expect(band.getByRole('button', { name: 'Sing another' })).toBeVisible();
+	await expect(band.getByRole('button', { name: "I'm ready" })).toHaveCount(0);
+});
+
 test("#6042: next, the band's Key and Guide set your next turn; under 64em Guide's pill opens On deck", async ({
 	room
 }) => {
