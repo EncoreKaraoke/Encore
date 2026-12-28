@@ -20,6 +20,7 @@ import type { World } from '../../world/fixtures';
 import type { Turn } from '$lib/contract';
 import { nextUpOf } from '$lib/party/derive';
 import { STALL_FAIL_MS } from '$lib/tv/stall-watchdog';
+import { en } from '$lib/copy/en';
 
 test.setTimeout(180_000);
 
@@ -406,7 +407,8 @@ test('a dead file: the TV says whose song it was at once, and Theo keeps his spo
 		// he adds takes the same turn.
 		await pickOn(r.theo).click();
 		await r.theo.waitForURL((u) => u.pathname === '/');
-		await expect(r.theo.getByText('Pick a ready song instead')).toBeVisible();
+		// ENC-NGRM-003: on the phone the swap mode is the Room tab's one slim line.
+		await expect(r.theo.locator('[data-region="swap-plate"]')).toContainText(en.discover.turnSwapLine);
 		// A ready song's Add on Discover's shelf, which in swap mode swaps the turn's song (leaving Discover would end
 		// swap mode); it lands back on his turn.
 		await r.theo
