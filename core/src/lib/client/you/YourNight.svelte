@@ -24,6 +24,8 @@
 	import { saveNightPicture } from '$lib/night-picture';
 	import RecapCard from './RecapCard.svelte';
 	import { pastCards, tonightCards, type NightLoad, type RecapCardView } from './night';
+	import { inCanvas } from '$lib/components/enc/canvas';
+	import DotLine from '$lib/components/enc/DotLine.svelte';
 
 	/** `night` is null when its load failed (§5): the title row stays, with the error line and Try again (#5368).
 	 *  `loading`: the title row, live, over S-04's story card (§5). */
@@ -38,6 +40,17 @@
 	const nameOf = (p: PersonRef) => party.people.get(p.singerId)?.firstName ?? t.state.someone;
 	// ENC-NGYOU-003 (night.html): a past night is titled with its date; "Your night" only until it loads.
 	const title = $derived(tonight ? t.room.sheet.tonight : night?.kind === 'past' ? night.recap.date : n.title);
+	// #6047 (r6 spot-night): on the canvas one card fills the column at 4:5, with a past night's row line under it.
+	const canvas = inCanvas();
+	const meta = $derived(
+		night?.kind === 'past'
+			? t.you.nights.rowMeta(
+					night.recap.place || t.you.nights.placeUnknown,
+					night.recap.songs.length,
+					night.recap.cheers
+				)
+			: ''
+	);
 	const cards = $derived.by<RecapCardView[]>(() => {
 		if (!night) return [];
 		if (night.kind === 'past') return pastCards(night.recap, nameOf);
@@ -120,7 +133,7 @@
 			});
 </script>
 
-<main data-screen="G-34" class="g34">
+<main data-screen="G-34" class="g34" class:canvas={canvas}>
 	<div class="top" data-region="page-head">
 		<Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={back}><Back aria-hidden="true" /></Button>
 		<h1 tabindex="-1">{title}</h1>
@@ -151,6 +164,7 @@
 				>
 					{#each cards as card, i (i)}<RecapCard card={card} index={i} count={cards.length} />{/each}
 				</div>
+				{#if canvas && meta}<p class="meta" data-region="night-meta"><DotLine text={meta} /></p>{/if}
 			{/if}
 		</Loading>
 	</div>
@@ -165,7 +179,8 @@
 				loadingLabel={t.state.saving}
 				done={saved}
 				doneLabel={t.state.saved}
-				onclick={() => void save()}><Check aria-hidden="true" />{n.save}</Button
+				onclick={() => void save()}
+				>{#if !canvas}<Check aria-hidden="true" />{/if}{n.save}</Button
 			>
 		</div>
 	{/if}
@@ -258,5 +273,41 @@
 		.go {
 			bottom: var(--dock-h, 0rem);
 		}
+	}
+	/* The canvas (#6047, r6 spot-night): the centre column's page, titled in the body face beside Back; one card at a
+	   time across the column at 4:5, the row line under it, and Save picture right after, not pinned. */
+	.g34.canvas {
+		gap: var(--enc-space-md);
+		max-width: none;
+		min-height: 0;
+		margin-inline: 0;
+	}
+	.canvas h1 {
+		font-family: inherit;
+		font-weight: var(--enc-font-weight-semibold);
+		font-stretch: normal;
+		font-size: var(--enc-font-size-phone-title);
+	}
+	.canvas .rail {
+		margin: 0;
+		padding: 0;
+	}
+	/* Short of the screen's height less the header, the line, Save picture and the band, so Save stays in view (the
+	   main action, quality()); a landscape canvas draws it shorter than r6's 4:5. */
+	.canvas .rail :global([data-card]) {
+		width: 100%;
+		aspect-ratio: 4 / 5;
+		min-height: 0;
+		max-height: calc(100dvh - var(--dock-h, 0rem) - 16rem);
+	}
+	.meta {
+		margin: var(--enc-space-md) 0 0;
+		font-size: var(--enc-font-size-phone-small);
+	}
+	.canvas .go {
+		position: static;
+		margin-top: 0;
+		padding: 0 0 var(--enc-space-xl);
+		background: none;
 	}
 </style>
