@@ -604,6 +604,15 @@ const YOUR_ROW_NEAR =
 	"your row is already whole on screen, so the drawer keeps the card in view where the prototype's scrolls it mid-sheet (#5385)";
 const S04_WIDE_SKELETON =
 	"wide, each loading shelf fills the shelves' one-row grid; the prototype's draws 3 tiles (S-04, #4990)";
+// #5901 (ENC-NGSH-004): the shared states on the new shell; the pinned prototype draws the older ones.
+const NGSH_LINE =
+	"#5901 (intended diff): ENC-NGSH-004's connection banner is one slim line, no plate or icon; the prototype draws the warn plate";
+const NGSH_STATE =
+	"#5901 (intended diff): ENC-NGSH-004's shared state is its title and line alone, no disc, the action under them, in the next-gen words";
+const NGSH_ENDED =
+	"#5901 (intended diff): ENC-NGSH-004's S-07 says That's the night and its actions sit under the facts; the prototype's are pinned low";
+const NGSH_PHONE = { p390: NGSH_STATE, p320: NGSH_STATE };
+const NGSH_BANNER = { p390: NGSH_LINE, p320: NGSH_LINE };
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
 const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>>> = {
 	// StatusChip's plate (ADMIN_STATUS) is a part mark (PART_MARKS); these are each pair's own differences.
@@ -691,6 +700,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// The sign, its glow and the page under it are the other S-07 pairs', which pass at every size; here, at 320 only,
 	// the room's ground (EncShell's, under every moment) lands lighter behind "Night saved" than the prototype's.
 	'S-07 Night saved (you ended it)': {
+		p390: NGSH_ENDED,
 		p320: "the room's ground glow sits lighter behind the sign at 320 (EncShell's)"
 	},
 	"A-24 Couldn't be made (OOM, then hung twice)": A24_KNOWN,
@@ -830,12 +840,41 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'H-09 Confirm, nothing waiting': { p390: SING_TABS, p320: SING_TABS, t768: SING_TABS },
 	'G-26 Open over Singing': { t768: G24_NO_CAPTION },
 	'G-26 At the finale': { t768: G24_NO_CAPTION },
-	"S-01 You're up (count holds, R4C-05)": { w1024: S01_NO_SETNOW, w1280: S01_NO_SETNOW, w1440: S01_NO_SETNOW },
+	"S-01 You're up (count holds, R4C-05)": {
+		...NGSH_BANNER,
+		w1024: S01_NO_SETNOW,
+		w1280: S01_NO_SETNOW,
+		w1440: S01_NO_SETNOW
+	},
+	'S-01 Discover, browsing': NGSH_BANNER,
+	'S-01 Join, offline': NGSH_BANNER,
+	'S-01 Waiting': NGSH_BANNER,
+	'S-01 Wide': NGSH_BANNER,
+	'S-01 You / settings pages': NGSH_BANNER,
+	'S-01 You / settings pages 2': NGSH_BANNER,
+	'S-02 Default': NGSH_PHONE,
+	'S-03 Default': NGSH_PHONE,
+	'S-03 From a night': NGSH_PHONE,
+	'S-08 Removed by Alex': NGSH_PHONE,
+	'S-08 Removed, (Alex is host)': NGSH_PHONE,
+	'S-09 Default': NGSH_PHONE,
+	'S-09 130 %': NGSH_PHONE,
+	// The same moment column on Join (G-01, S-11) and S-03's page under a route's own not-found (C-11, C-13, G-34).
+	'G-01 Finding (L)': NGSH_PHONE,
+	'G-01 Ended (X)': NGSH_PHONE,
+	'G-01 Room full': NGSH_PHONE,
+	'S-11 Default': NGSH_PHONE,
+	'S-11 130 %': NGSH_PHONE,
+	'C-11 Unknown': NGSH_PHONE,
+	'C-13 Not found': NGSH_PHONE,
+	'G-34 Not found': NGSH_PHONE,
+	'H-09 Night saved (ender)': { p390: NGSH_ENDED, p320: NGSH_ENDED },
+	"S-07 Party's over, you didn't sing": { p390: NGSH_ENDED, p320: NGSH_ENDED },
 	'G-18 Nobody singing, empty': { p390: G18_NO_HINT, p320: G18_NO_HINT, t768: G18_NO_HINT },
 	'G-02 Default (empty)': { p320: G02_NO_REASON },
 	'G-13 empty (new list)': { p320: TWIN_WHOLE },
-	'S-07 Already kept (See your night is the button)': { p320: S07_DOTS },
-	"S-07 Party's over, you sang": { p320: S07_DOTS },
+	'S-07 Already kept (See your night is the button)': { p390: NGSH_ENDED, p320: `${S07_DOTS}; and ${NGSH_ENDED}` },
+	"S-07 Party's over, you sang": { p390: NGSH_ENDED, p320: `${S07_DOTS}; and ${NGSH_ENDED}` },
 	'S-10 base route': { p390: S10_PINNED, p320: S10_PINNED, t768: S10_PINNED },
 	'C-10 Only you': { p390: C10_ONLY, p320: C10_ONLY, t768: C10_QUIET, w1024: C10_QUIET, w1280: C10_QUIET },
 	'C-12 Default: Belters, Duets, Warm-up, Last call': {
@@ -1860,6 +1899,10 @@ const MINI_WIDE = "unmarked: the mini-player's mark is the phone's; at 1024 and 
 const TABS_WIDE = "unmarked: the tab bar's mark is the phone's; at 1024 and 1280 the pair passes on #6165's CI";
 const NO_STRIP = "skipped in the Dec 15 nightly: the prototype's moment has no Now bar strip";
 const ONE_PAGE_WIDE = "unmarked: ENC-NGSET-003's mark is the phone's; at 1024 and 1280 the pair passes on #6189's CI";
+const NGSH_WIDE =
+	"unmarked: ENC-NGSH-004's mark is the phone's; from 37.5em the state is the canvas's solo column (ENC-NGW-011)";
+const NGSH_BANNER_WIDE =
+	"unmarked: ENC-NGSH-004's slim-line banner mark is the phone's; beside the panel it is the same line, with no wide style";
 const ROOM_WIDE = "unmarked: ENC-NGRM-001's hero is the phone's; from 37.5em the Room tab keeps the canvas's pin";
 const WHO_WIDE =
 	"unmarked: ENC-NGSET-008's mark is the phone's; from 37.5em a client pair is the canvas, which runs at phone sizes only (ENC-NGW-001)";
@@ -1870,6 +1913,18 @@ const PANEL_ALL = ['@w1024 panel', '@w1280 panel', '@w1440 panel'];
 /** #5753: runs only the nightly's matrix makes of a pair marked at 100 % that need no mark: the pair (as its title
  *  starts, without `app `), why, and each run it covers (`@w1440 panel`), so a new matrix run still needs a look. */
 const MATRIX_UNMARKED: [string, string, string[]][] = [
+	['C-11 Unknown', NGSH_WIDE, W1440],
+	['C-13 Not found', NGSH_WIDE, W1440],
+	['G-34 Not found', NGSH_WIDE, WIDE_ALL],
+	// S-01 Discover, browsing and Wide: their panel runs are ROOM_WIDE's rows below (#6254).
+	['S-01 Join, offline', NGSH_BANNER_WIDE, PANEL_ALL],
+	['S-01 Waiting', NGSH_BANNER_WIDE, PANEL_ALL],
+	['S-01 You / settings pages', NGSH_BANNER_WIDE, PANEL_ALL],
+	['S-01 You / settings pages 2', NGSH_BANNER_WIDE, PANEL_ALL],
+	['H-09 Night saved (ender)', NGSH_WIDE, W1440],
+	["S-07 Party's over, you didn't sing", NGSH_WIDE, W1440],
+	['S-08-AT-05: S-08 Removed by Alex', NGSH_WIDE, W1440],
+	['S-08 Removed, (Alex is host)', NGSH_WIDE, W1440],
 	['G-05 Swapping a pick', ROOM_WIDE, WIDE_ALL],
 	['G-20 Everyone, Sam 3rd', ROOM_WIDE, W1440_ALL],
 	['G-20 Mine (3 songs + failed Zombie)', ROOM_WIDE, W1440_ALL],
