@@ -42,6 +42,7 @@
 	}: Props = $props();
 
 	const PEEK_DELAY_MS = 600;
+	let used = false;
 	const canAdd = $derived(status === 'ready' && !offline);
 	const swipe = new SwipeAdd(() => onadd());
 	let openBtn = $state<HTMLButtonElement>();
@@ -67,7 +68,8 @@
 		} catch {
 			return;
 		}
-		const id = setTimeout(() => !menuOpen && swipe.peek(), PEEK_DELAY_MS);
+		// Not once the row was used: a tap that opened its song's sheet or menu leaves it still behind them.
+		const id = setTimeout(() => !menuOpen && !used && swipe.peek(), PEEK_DELAY_MS);
 		return () => clearTimeout(id);
 	});
 	// The row stays still under its menu: a peek still out goes back as the menu opens.
@@ -86,7 +88,10 @@
 	onpointermove={canAdd ? swipe.move : undefined}
 	onpointerup={canAdd ? swipe.up : undefined}
 	onpointercancel={canAdd ? swipe.cancel : undefined}
-	onclickcapture={swipe.click}
+	onclickcapture={(e) => {
+		used = true;
+		swipe.click(e);
+	}}
 >
 	<!-- As wide as the row has moved, so its word is cut on purpose until the swipe uncovers it. Kept once the swipe
 	  added the song, so it closes with the row as it eases back instead of leaving a gap. -->
