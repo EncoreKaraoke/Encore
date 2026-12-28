@@ -26,7 +26,8 @@ test('F-22: a Search result pushes the Song page as a centre page; Back returns 
 	test.setTimeout(120_000);
 	const sam = await world.openPhone('Sam');
 	await canvas(sam, 1180, 820, '/search?q=Song%200');
-	const row = sam.locator('[data-group="ready"] li', { hasText: /Song 0/ }).first();
+	// ENC-NGSR-002: Search's rows are flat song rows, not list items.
+	const row = sam.locator('[data-group="ready"] [data-song-row]', { hasText: /Song 0/ }).first();
 	await row.locator('button.open').click({ timeout: 15_000 });
 	await expect(sam).toHaveURL(new RegExp(`/search/song/${SONG}$`));
 	await expect(sam.locator(CENTRE).locator(PAGE).getByRole('heading', { level: 1 })).toHaveText(/Song 0$/);

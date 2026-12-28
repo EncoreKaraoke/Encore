@@ -1648,6 +1648,8 @@ wide.md's r6 shots.
   the band at rest with Get back in. The ops are On deck's and `/turn`'s. The you-up notice, On deck turning into
   You're up, the Singing overlay and Pick another stay on the page; a `/turn` loaded on the canvas replaces itself
   with `/` and its query, so `/turn` is a phone's only and has no rail or side panel. The server's AR-31 guard has no width, so it is unchanged.
+  The Line agrees with the band: both read `myTurnScreen()` (`band-status.svelte.ts`), and while your song is on stage
+  (`stageHeadOf`) the Line's head row is lit as yours and says "You're up", "You · singing" or "Couldn't play".
 - **Now in place** (`wide/NowInPlace.svelte`): the band's song, ⌃ or Guide pill grows Now over the centre column.
   The band goes and the Line stays. It is a shallow entry on the page's own URL (`openNowInPlace`, `page.state.nowv`),
   so Back, ✕ and Escape close it, focus goes back to the band's song, and the route never changes to `/turn`. It is
@@ -3017,8 +3019,11 @@ dialog is named "Add all to the line" (`aria-label`), not by its title, so the n
 - **Reads:** all from the party store, except the nights count (`GET /api/me/nights`, D-35) and the playlists count
   from the playlists module. The nights count shows the tab's last count at once and keeps it when a read fails
   (`nights.ts`, #4017); "–" only before any count (a spec deviation, #5139).
+- **Stats line** (NEW-06, ENC-NGBE-006): "23 songs · 6 nights · 214 cheers" under the chip, from `GET /api/me/stats`.
+  It is absent until the read answers, when it fails, and with no history (all three 0).
 - **Offline:** the links still work.
-- **Wide:** the column at the content column's left edge, 1.8 phones; the chip is unlit (R2-31).
+- **Wide:** the column at the content column's left edge, 1.8 phones; the chip is unlit (R2-31). No stats line: the
+  canvas's Yours row carries the counts.
 
 ### Name and colour (G-30)
 

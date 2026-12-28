@@ -1,7 +1,8 @@
 <!-- ENC-NGW-008 (wide.md spot-song-report, spot-now-report): G-10's Report as a centre page on the canvas, in place of
   the 546px dialog. Titled by the song, or "Report a problem" when Now opened it; the body and the send are the
-  sheet's (ReportState, ReportFields). Sent, it thanks you and Done goes back. -->
+  sheet's (ReportState, ReportFields). Sent, it thanks you and Done goes back; from Now, straight back (ENC-NGNOW-007). -->
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
 	import { hasAppEntryBefore } from '$lib/client/shell/back';
@@ -10,6 +11,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import { goto } from '$app/navigation';
+	import { toast } from '$lib/components/enc/toast/toast';
 	import ReportFields from './ReportFields.svelte';
 	import { ReportState } from './report-state.svelte';
 
@@ -27,6 +29,15 @@
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- `parent` is resolved above
 		else void goto(parent, { replaceState: true });
 	}
+	// AT-NOW-14 (now-report): from Now, Send goes back to Now, the thanks a toast there.
+	$effect(() => {
+		if (!fromNow || report.outcome !== 'sent') return;
+		// The toast's own state isn't this effect's: read inside, it would re-run and toast twice.
+		untrack(() => {
+			toast.info(r.sentLead);
+			done();
+		});
+	});
 </script>
 
 <EncPushPage title={title} parent={parent}>

@@ -120,9 +120,9 @@ export function closeSheetTo(path: string): Promise<void> {
 export const openReportHere = (song: string): void => pushState('', { sheet: 'report', song, ...keepSinging() });
 
 /** G-24 from the Song page or Now: on the canvas Report is a centre page of its own (ENC-NGW-008), pushed with its
- *  URL; elsewhere the sheet over the screen, as `openReportHere`. */
+ *  URL, and so is Now's on the phone (ENC-NGNOW-007); the Song page's elsewhere is the sheet, as `openReportHere`. */
 export function openReport(song: string, from?: 'now'): void {
-	if (!layout.canvas) return openReportHere(song);
+	if (!layout.canvas && !from) return openReportHere(song);
 	const href = resolve('/(client)/song/[mediaId]/report', { mediaId: song });
 	pushTo(from ? `${href}?from=${from}` : href);
 }
