@@ -75,11 +75,13 @@ for (const [w, h] of SIZES) {
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		await page.setViewportSize({ width: w, height: h });
 		await page.goto('/?at=theo');
-		const head = page.locator('[data-region="discover-head"]');
-		await expect(head.locator('h1')).toBeVisible({ timeout: 15_000 });
+		// ENC-NGRM-001 (#6254): the Room tab's header is hero B's; the line floats just under the hero.
+		const title = page.locator('[data-region="room-hero"] h1');
+		await expect(title).toBeVisible({ timeout: 15_000 });
 		await goOffline(page);
-		const line = head.locator('[data-region="conn-banner"]');
+		const line = page.locator('[data-region="discover-float"] [data-region="conn-banner"]');
 		await expect(line).toContainText(en.state.conn.chip, { timeout: 8_000 });
+		expect((await line.boundingBox())!.y).toBeGreaterThanOrEqual((await title.boundingBox())!.y);
 		await expect(page.locator('[data-region="conn-banner"]')).toHaveCount(1);
 		// One line: no icon, the words on one row beside Try again.
 		await expect(line.locator('svg')).toHaveCount(0);
