@@ -162,7 +162,9 @@
 					aria-hidden="true"
 				/>
 				<!-- Beside the list's other rows the hero is a row too, named by what it shows (WCAG 2.5.3). -->
-				<span class="name">{me.name}{#if split}<span class="vh">, {t.you.name.edit}</span>{/if}</span>
+				<span class="name"
+					>{me.name}{#if split}<span class="vh">, {t.you.name.edit}</span>{/if}</span
+				>
 			</a>
 		</EncHero>
 	{/if}
@@ -286,7 +288,6 @@
 		align-items: center;
 		gap: var(--enc-space-md);
 		padding: var(--enc-space-sm);
-		margin-inline: calc(-1 * var(--enc-space-sm));
 		border-radius: var(--enc-radius-md);
 	}
 	.split .hero .name {
