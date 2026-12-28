@@ -15,7 +15,11 @@ async function room(world: World): Promise<{ worker: FakeWorker; sam: Page; crat
 	const worker = await startFakeWorker(world);
 	const sam = await world.openPhone('Sam');
 	for (const q of ['caroline', 'prayer', 'bohemian']) await readySong(world, sam, q);
-	const lib = (await sam.request.get('/api/library').then((r) => r.json())) as { library: { id: string }[] };
+	const lib = (await sam.request.get('/api/library').then((r) => r.json())) as {
+		library: { id: string; title: string }[];
+	};
+	// The library's order isn't fixed between runs; the crate's rows follow the order they were added in.
+	lib.library.sort((a, b) => a.title.localeCompare(b.title));
 	const made = await sam.request.post('/api/room/crates', { data: { name: 'Belters' } });
 	const crate = ((await made.json()) as { data: { id: string } }).data.id;
 	const add = { op: 'add-many', songIds: lib.library.map((x) => x.id) };
