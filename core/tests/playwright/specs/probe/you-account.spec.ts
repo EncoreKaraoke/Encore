@@ -84,10 +84,11 @@ test.describe('previewed', () => {
 		await expect(keep(page)).toHaveAttribute('aria-checked', 'true');
 		await expect(plate(page)).toHaveText(a.stateKept);
 		await shot(page, 'kept');
-		// AT-03: the password row opens G-32's shallow entry; Back closes it, then Back reaches /you.
-		await page.goto('/you');
+		// AT-03: the password row opens G-32's shallow entry; Back closes it, then Back reaches Profile, Account's door
+		// (ENC-NGYOU-001).
+		await page.goto('/profile');
 		await page
-			.locator('[data-screen="G-29"]')
+			.locator('[data-screen="profile"]')
 			.getByRole('link', { name: new RegExp(en.you.account.title) })
 			.click();
 		await expect(page).toHaveURL(/\/you\/account$/);
@@ -99,7 +100,7 @@ test.describe('previewed', () => {
 		await page.goBack();
 		await expect(page).toHaveURL(/\/you\/account$/);
 		await page.goBack();
-		await expect(page).toHaveURL(/\/you$/);
+		await expect(page).toHaveURL(/\/profile$/);
 		// A login, as G-32 sets it.
 		const res = await page.request.put('/api/me/password', {
 			data: { username: `sam${Date.now()}`, password: 'singalong42' }

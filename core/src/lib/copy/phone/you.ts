@@ -116,12 +116,29 @@ export const you = {
 		// NEW-06 (ENC-NGBE-006): the hero's stats line.
 		stats: (songs: number, nights: number, cheers: number) =>
 			`${plural(songs, 'song', 'songs')} · ${plural(nights, 'night', 'nights')} · ${plural(cheers, 'cheer', 'cheers')}`,
+		// ENC-NGYOU-001: the hero's line with no history to count: a guest's songs tonight, else new here.
+		tonightCount: (n: number) => `${plural(n, 'song', 'songs')} tonight`,
+		newHere: 'New here',
 		groupAbout: 'About you',
 		accountKept: 'Kept',
 		accountLogin: 'Login set',
 		// Account's last two rows (ENC-NGSET-011).
 		logout: 'Log out on this phone',
 		delhist: 'Delete your history'
+	},
+	// ENC-NGYOU-001 Tonight (you.md §5; its head is `room.sheet.tonight`): the line from Now to your last song, and the
+	// invite waiting on you.
+	tonight: {
+		seeLine: 'See in the line',
+		/** One of your blocks: its song and its place. */
+		block: (title: string, place: number) => `${title}, ${ord(place)}`,
+		/** The blocks that aren't yours, read once. */
+		summary: (n: number) => `${plural(n, 'song', 'songs')} in the line up to your last`,
+		inviteSub: (title: string, name: string, place: number | null, min: number | null) =>
+			[title, place ? `${name} is ${ord(place)}` : null, min == null ? null : `~${min} min`]
+				.filter(Boolean)
+				.join(' · '),
+		ranOut: (name: string) => `${name}'s invite ran out`
 	},
 	// ENC-NGSET-011: Profile's switches, this phone's own and never sent to the box.
 	phone: {

@@ -1055,6 +1055,18 @@ for (const [k, vps, why] of [
 	['G-05 Last call', ['p390', 'p320'], PIN_GEAR]
 ] as const)
 	for (const vp of vps) (PHONE_KNOWN[k] ??= {})[vp] = why;
+// ENC-NGYOU-001: under 64em the You tab is the next-gen hero, Tonight's slice of the line and three doors, its Name and
+// colour and Account rows Profile's (you.md §2); the prototype draws the old chip and About you. From 64em it is
+// today's page. These replace the pairs' NO_YOU_ROW and G29_ROWS marks under 64em.
+const NG_YOU =
+	'ENC-NGYOU-001 (intended diff): the hero, Tonight and the doors under 64em; the prototype draws the chip and About you';
+for (const k of [
+	'G-29 default, no host, tonight only',
+	'G-29 someone-else-host (Alex, 1 locked)',
+	'G-29 late phase',
+	'G-29 packed (long names)'
+])
+	for (const vp of ['p390', 'p320', 't768'] as const) (PHONE_KNOWN[k] ??= {})[vp] = NG_YOU;
 // ENC-NGRM-001: the phone's Room tab is hero B (no pin or search door, Surprise me its own row) and its shelves are
 // EncRail, so every pair drawn on it or over it differs from the old prototype's Discover.
 const ROOM_HERO =

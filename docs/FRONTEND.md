@@ -2957,7 +2957,7 @@ dialog is named "Add all to the line" (`aria-label`), not by its title, so the n
 
 `src/lib/client/you/You.svelte` at `/you` (ENC-YOU-129), replacing the stand-in.
 
-- **The page:** "You" (focused on arrival; Back from a sub-page focuses the row that opened it instead, §6, #4980,
+- **The page** (from 64em; under it, below): "You" (focused on arrival; Back from a sub-page focuses the row that opened it instead, §6, #4980,
   held in the module across the remount), your large chip (your name, never "You"; Host when you are), then four C13
   groups, with no helper lines (the lean copy, R5-40). **The room:** one Room settings row with no heading, whose line
   is who holds the room ("Alex is the host · 1 locked", the count left out at 0; none with no host) and whose tag
@@ -2968,11 +2968,23 @@ dialog is named "Add all to the line" (`aria-label`), not by its title, so the n
 - **Reads:** all from the party store, except the nights count (`GET /api/me/nights`, D-35) and the playlists count
   from the playlists module. The nights count shows the tab's last count at once and keeps it when a read fails
   (`nights.ts`, #4017); "–" only before any count (a spec deviation, #5139).
-- **Stats line** (NEW-06, ENC-NGBE-006): "23 songs · 6 nights · 214 cheers" under the chip, from `GET /api/me/stats`.
-  It is absent until the read answers, when it fails, and with no history (all three 0).
-- **Offline:** the links still work.
-- **Wide:** the column at the content column's left edge, 1.8 phones; the chip is unlit (R2-31). No stats line: the
-  canvas's Yours row carries the counts.
+- **Under 64em** (ENC-NGYOU-001, you.md): the page above is replaced. The hero (`EncHero` tinted with your colour)
+  holds the head, your colour dot and name, and one line: the stats line, else a guest's "3 songs tonight", else "New
+  here". Then **Tonight**: "See in the line" opens Now; the duet invite waiting on you as a row (`InviteRow`, Decline
+  and Accept through `answer.ts`; one that runs out says "{Name}'s invite ran out"); stepped out, "Out of the line ·
+  songs kept" with Get back in; then `LineSlice`, a block per waiting song from Now to your last (`slice.ts`), split
+  at the line's round markers as G-20 counts them. Yours are lit, labelled with the title (a label that would touch
+  the one before drops a line; with no room on either it is left off) and open Your song, read "Purple Rain, 3rd";
+  stepped-out songs follow the line, outlined. The others are hidden from screen readers behind one summary line. A
+  long slice scrolls sideways from Now, with a right-edge fade only while more is off the edge; blocks are 1/13 of
+  the column and never squash. With no songs, Find a song. Then the doors: Sung before, Your nights, Your playlists.
+  No settings: Name and colour (Profile's hero) and Account are Profile's.
+- **Stats line** (NEW-06, ENC-NGBE-006): "23 songs · 6 nights · 214 cheers", from `GET /api/me/stats`. It is absent
+  until the read answers, when it fails, and with no history (all three 0).
+- **Offline:** the links still work; S-01's banner is the one place that says so (the prototype's hero strip isn't
+  drawn twice).
+- **Wide** (64em up): the page above, unchanged: the column at the content column's left edge, 1.8 phones; the chip
+  is unlit (R2-31). No stats line or Tonight: the canvas's Yours row carries the counts and the Line pane the line.
 
 ### Name and colour (G-30)
 

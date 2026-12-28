@@ -180,11 +180,13 @@ test.describe('previewed', () => {
 		await pastNights(page);
 		await page.goto('/you');
 		const nightsRow = page
-			.locator('[data-screen="G-29"] [data-region="group-about"]')
+			.locator('[data-screen="G-29"] [data-region="group-doors"]')
 			.getByRole('link', { name: new RegExp(en.you.nights.title) });
 		await expect(nightsRow).toContainText('2');
+		// ENC-NGYOU-001: Account is Profile's row.
+		await page.goto('/profile');
 		await page
-			.locator('[data-screen="G-29"]')
+			.locator('[data-screen="profile"]')
 			.getByRole('link', { name: new RegExp(`^${en.you.account.title}`) })
 			.click();
 		await expect(row(page, 'delhist')).toBeEnabled({ timeout: 15_000 });

@@ -18,9 +18,9 @@ test.describe('previewed', () => {
 
 		await page.goto('/you');
 		const you = page.locator('[data-screen="G-29"]');
-		// Room settings' row went with AT-SET-13; About you's Name row is You's first control now.
-		const name = you.locator('[data-region="group-about"]').getByRole('link', { name: new RegExp(en.you.name.title) });
-		await clearOfNowBar(page, name, 'Name');
+		// ENC-NGYOU-001: under the hero, Tonight's See in the line and, with no songs yet, Find a song are the first.
+		for (const name of [en.you.tonight.seeLine, en.line.findSong])
+			await clearOfNowBar(page, you.getByRole('link', { name }), name);
 
 		await page.goto('/you/account');
 		const keep = page.locator('[data-screen="G-31"]').getByRole('switch', { name: en.you.account.keep });
