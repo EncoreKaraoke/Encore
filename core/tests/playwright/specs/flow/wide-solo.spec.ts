@@ -6,6 +6,7 @@ import type { Browser, Page } from '@playwright/test';
 import { test, expect, expectScreen } from '../../world/flow-room';
 import type { World } from '../../world/fixtures';
 import { en } from '$lib/copy/en';
+import { deviceWords } from '$lib/components/enc/device-words';
 
 const CHROME = ['[data-region="top-band"]', '[data-region="line-pane"]', '[data-region="nowbar"]'];
 
@@ -123,7 +124,8 @@ test('AT-W-31: Log in from Welcome back takes the column on its own entry; Cance
 			await expectScreen(page, 'G-04');
 			await expect(page.getByRole('dialog')).toHaveCount(0);
 			await expect(page.locator('[data-screen="G-03"]')).toHaveCount(0);
-			await expect(page.getByRole('heading', { level: 1, name: l.title })).toBeFocused();
+			// The canvas says "this device" (AT-W-29).
+			await expect(page.getByRole('heading', { level: 1, name: deviceWords(l.title) })).toBeFocused();
 			expect(new URL(page.url()).pathname).toBe('/join/PINE42/login');
 		};
 		await open();
