@@ -3186,6 +3186,10 @@ are `night.ts` (unit-tested).
   sheet closed without sharing says nothing and leaves the button as it was (§5, #4980).
 - **Back** (AR-42): the parent entry it came from (`/you/nights`, or `/you` for tonight), else the parent in its
   place.
+- **Canvas** (#6047, r6 spot-night): the title is the body face at title size beside Back. One card fills the
+  column at 4:5, capped at the screen's height so Save picture stays in view, and the five still page with the dots
+  and ← / →. A past night's G-33 row line (place · songs · cheers) sits under it, then Save picture, plain and not
+  pinned.
 - shortcut: the page waits on its load (for S-03's 404), so S-04's story card shows only while a fixture room holds
   loads; `tonight` after the night ended isn't redirected to its saved id yet; AT-04's parity pairs run once G-29's
   switch PR serves `/you` unpreviewed.
