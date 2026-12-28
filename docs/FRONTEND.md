@@ -1640,6 +1640,8 @@ wide.md's r6 shots.
   the band at rest with Get back in. The ops are On deck's and `/turn`'s. The you-up notice, On deck turning into
   You're up, the Singing overlay and Pick another stay on the page; a `/turn` loaded on the canvas replaces itself
   with `/` and its query, so `/turn` is a phone's only and has no rail or side panel. The server's AR-31 guard has no width, so it is unchanged.
+  The Line agrees with the band: both read `myTurnScreen()` (`band-status.svelte.ts`), and while your song is on stage
+  (`stageHeadOf`) the Line's head row is lit as yours and says "You're up", "You · singing" or "Couldn't play".
 - **Now in place** (`wide/NowInPlace.svelte`): the band's song, ⌃ or Guide pill grows Now over the centre column.
   The band goes and the Line stays. It is a shallow entry on the page's own URL (`openNowInPlace`, `page.state.nowv`),
   so Back, ✕ and Escape close it, focus goes back to the band's song, and the route never changes to `/turn`. It is
