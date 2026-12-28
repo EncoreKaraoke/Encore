@@ -1,0 +1,36 @@
+// ENC-NGSET-015 (settings.md §1 Wide, AT-SET-34): wide Profile's two panes match their baselines: the list with the
+// right side blank, and Home shelves open, at 1180 × 820, 1024 × 768 and (one pane) 820 × 1180.
+import { test, expect } from '../../world/flow-room';
+import { en } from '$lib/copy/en';
+
+const SPLIT = '[data-region="settings-split"]';
+
+for (const size of [
+	{ width: 1180, height: 820 },
+	{ width: 1024, height: 768 },
+	{ width: 820, height: 1180 }
+])
+	test(`ENC-NGSET-015: Profile and Home shelves at ${size.width} × ${size.height} match their baselines`, async ({
+		world
+	}) => {
+		const jo = await world.openPhone('Jo');
+		await jo.emulateMedia({ reducedMotion: 'reduce' });
+		await jo.setViewportSize(size);
+		await jo.goto('/profile');
+		const split = jo.locator(SPLIT);
+		await expect(split.getByRole('link', { name: new RegExp(`^${en.wide.shelves.title}`) })).toBeVisible();
+		await jo.evaluate(() => document.fonts.ready.then(() => undefined));
+		// The centre column as it is on screen. The version is the build's and the Now bar is its own, so both are
+		// masked; the pointer leaves the rows so no hover is drawn.
+		const column = jo.locator('.enc-shell-page');
+		const shot = {
+			animations: 'disabled' as const,
+			mask: [split.locator('a[href="/you/help"] .val'), jo.locator('[data-region="nowbar"]')]
+		};
+		await jo.mouse.move(0, 0);
+		await expect(column).toHaveScreenshot(`profile-${size.width}.png`, shot);
+		await split.getByRole('link', { name: new RegExp(`^${en.wide.shelves.title}`) }).click();
+		await expect(split.locator('[data-screen="home-shelves"]')).toBeVisible();
+		await jo.mouse.move(0, 0);
+		await expect(column).toHaveScreenshot(`profile-shelves-${size.width}.png`, shot);
+	});
