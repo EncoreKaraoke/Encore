@@ -172,6 +172,27 @@ test('AT-F-11: the Add to the line button adds in place and keeps focus on the s
 	await expect(list(page)).toHaveAttribute('data-opened', '');
 });
 
+test('at 320 px a one-word title wider than the row breaks inside the row, which keeps its width', async ({ page }) => {
+	await open(page, 320, 700);
+	const r = row(page, 's1');
+	const widths = () =>
+		r.evaluate((el) => ({
+			row: Math.round(el.getBoundingClientRect().width),
+			slide: el.querySelector('.slide')!.scrollWidth,
+			open: Math.round(el.querySelector('.open')!.getBoundingClientRect().width)
+		}));
+	const before = await widths();
+	await r
+		.locator('.tx > span')
+		.first()
+		.evaluate((el) => (el.textContent = 'Supercalifragilisticexpialidocious'.repeat(2)));
+	const after = await widths();
+	// The row keeps its width, and nothing in it is drawn past its edge.
+	expect(after.row).toBe(before.row);
+	expect(after.slide).toBeLessThanOrEqual(before.row);
+	expect(after.open).toBeLessThanOrEqual(before.row);
+});
+
 test('the first row peeks 56 px once, then not again on that page', async ({ page }) => {
 	await open(page, 390, 844, false);
 	const first = row(page, 's1');

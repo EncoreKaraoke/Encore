@@ -124,6 +124,8 @@
 <style>
 	.row {
 		position: relative;
+		/* The row takes its width from the list, never from its longest word, so a grid or flex parent can't grow. */
+		contain: inline-size;
 		overflow: clip;
 		touch-action: pan-y;
 		border-top: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
@@ -179,9 +181,9 @@
 		  once more (CLAIM 11). */
 		align-items: flex-start;
 		gap: var(--enc-space-sm);
-		/* At least the art and the longest word (`.tx`'s min-content), so a word wraps whole; a word wider than the
-		  whole row still breaks, so the page never scrolls sideways. */
-		min-width: min(min-content, 100%);
+		/* The flex item's automatic minimum (the art plus the longest word) wraps a word whole; the max caps that
+		  minimum at the row, so a word wider than the row breaks (`.tx`'s break-word) and the page never scrolls. */
+		max-width: 100%;
 		min-height: var(--enc-size-tap);
 		padding: 0;
 		border: 0;
@@ -199,7 +201,9 @@
 	}
 	/* The words wrap in full, never cut (search.md shots: "sung 2× tonight" takes a second line at 360). */
 	.tx {
-		display: grid;
+		/* A column, not a grid: its lines take its width, so a word wider than the row breaks inside it. */
+		display: flex;
+		flex-direction: column;
 		min-width: 0;
 		overflow-wrap: break-word;
 	}
