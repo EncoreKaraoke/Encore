@@ -21,7 +21,9 @@
 	import { guideName } from '$lib/client/turn/turnState';
 	import { GUIDE_LEVEL } from '$lib/client/turn/deck';
 	import { lastOn } from './sung';
+	import { inCanvas } from '$lib/components/enc/canvas';
 
+	const canvas = inCanvas();
 	let { mediaId }: { mediaId: string } = $props();
 
 	type Entry = MeSongs['songs'][number];
@@ -74,14 +76,15 @@
 </script>
 
 <EncPushPage title={entry?.song.title ?? t.search.sungBefore} parent={resolve('/you/sung')}>
-	<!-- The prototype's `[data-meta="song"]` head: the title, the artist under it. -->
+	<!-- The prototype's `[data-meta="song"]` head: the title, the artist under it. The canvas has the title alone, in the
+	  body face (spot-you-song). -->
 	{#snippet header()}
-		<div class="hd">
+		<div class="hd" class:canvas={canvas}>
 			<h1 tabindex="-1">{entry?.song.title ?? t.search.sungBefore}</h1>
-			{#if entry}<p class="sub">{entry.song.artist}</p>{/if}
+			{#if entry && !canvas}<p class="sub">{entry.song.artist}</p>{/if}
 		</div>
 	{/snippet}
-	<div data-screen="NG-044-song" class="page">
+	<div data-screen="NG-044-song" class="page" class:canvas={canvas}>
 		<Loading pending={entry === undefined} label={t.state.loading.generic} shape="rows" count={3}>
 			{#if entry}
 				{@const e = entry}
@@ -191,6 +194,15 @@
 		display: grid;
 		gap: var(--enc-space-sm);
 		justify-items: start;
+	}
+	/* The canvas (spot-you-song): the title and Your setting in the body face. */
+	.canvas h1,
+	.canvas .lab {
+		font-family: inherit;
+		font-stretch: normal;
+	}
+	.canvas h1 {
+		font-weight: var(--enc-font-weight-semibold);
 	}
 	@media (width >= 64em) {
 		.page {
