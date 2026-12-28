@@ -129,8 +129,12 @@
 	.row.swiping {
 		user-select: none;
 	}
+	/* DL-BLD-79: a word never breaks inside. When the words' longest one and In the line no longer fit side by side
+	  (a 320 phone), In the line and ⋯ drop under the words, at the row's end. */
 	.slide {
 		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
 		align-items: center;
 		gap: var(--enc-space-sm);
 		min-height: var(--enc-size-tap);
@@ -170,7 +174,9 @@
 		  once more (CLAIM 11). */
 		align-items: flex-start;
 		gap: var(--enc-space-sm);
-		min-width: 0;
+		/* At least the art and the longest word (`.tx`'s min-content), so a word wraps whole; a word wider than the
+		  whole row still breaks, so the page never scrolls sideways. */
+		min-width: min(min-content, 100%);
 		min-height: var(--enc-size-tap);
 		padding: 0;
 		border: 0;
@@ -190,7 +196,7 @@
 	.tx {
 		display: grid;
 		min-width: 0;
-		overflow-wrap: anywhere;
+		overflow-wrap: break-word;
 	}
 	.sub {
 		font-size: var(--enc-font-size-phone-small);

@@ -212,7 +212,7 @@ test('flow 02, a song that needs prep with a worker on: it says so, and Add puts
 		await sam.setViewportSize(PHONE);
 		await sam.goto(`/crates/${id}`);
 	}
-	await row(sam, title).getByRole('button', { name: /^Add / }).click();
+	await row(sam, title).getByRole('button', { name: /^Add / }).press('Enter');
 	// #5160: with or without the box's figure, whichever its history gives.
 	await expect(toast(sam).getByText(`Added. Getting ${title} ready`, { exact: false })).toBeVisible({
 		timeout: 10_000
