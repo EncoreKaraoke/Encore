@@ -1377,7 +1377,7 @@ as focus does, and leaving starts its whole time again (§5, #4990).
   sits under the message, indented past the icon (`RunOptions.icon`, #4479).
 - **Offline** (§6, #4931): an Undo that needs the box is disabled, described by "Changes wait until you're back.",
   and nothing is queued. A `local` Undo marked `offline: true` stays live: an op the queue holds (the ops sink's
-  inverse, Add all's removals) or this phone's own state (Hide for me, a duet No's hold).
+  inverse) or this phone's own state (Hide for me, a duet No's hold).
 - **Focus**: a toast never takes it. Escape, Undo or the action closes it and gives focus back to where it was
   before Tab moved in, else to the page's first heading.
 - **Read out**: the toaster's two hidden regions read every toast out. They are in the page from boot and only their
@@ -2285,6 +2285,9 @@ over it, on the load's own entry (AR-32).
   `actions` snippet, then the avatar), one muted line of the phase word and head count, and Surprise me as the hero's
   own row with the gift. Search is a tab, so the phone has no search door; the canvas keeps its pin and heading. Every
   shelf is `EncRail` (3.5 across, the corner ＋).
+- **Swap modes on the phone (ENC-NGRM-003)** are one slim line in the hero, under the head count: "Pick a song for
+  <title>" with Cancel, or a turn swap's "Pick a ready song · spot kept" with Back. No toast repeats it. A shelf song's
+  ＋ or its sheet's Swap it in then takes your song's place. The canvas keeps G-21's plate under the search row.
 - **Surprise me** shows when the page's load says enough songs qualify (`/api/room/surprise`, D-36's `song: null`
   hides it), so it never flashes, and opens G-11's sheet.
 - **The status line's headcount** waits for the socket's snapshot rather than read "0 here" (#4918). "More crates" and
@@ -2300,8 +2303,8 @@ over it, on the load's own entry (AR-32).
   keeps its initial, and Surprise me is icon-only.
 - **Your playlists** (§3.10, #5295) sit at the server's `your-playlists` marker, before You sang last time: your first
   3 as G-12's lines (`PlaylistLine`) in a rail, with See all to G-12 and New playlist (G-14's sheet, online only).
-  shortcut: the card's "Add one from this" and "Add all" (§4) wait for a `PlaylistCard`; the line opens G-13, which
-  has both.
+  shortcut: the card's "Add one from this" (§4) waits for a `PlaylistCard`; the line opens G-13, which has it. Add
+  all is cut (NG-059).
 - **The lead crate** is always one guests can browse (#5294), so it keeps its See all and ⋯: a featured crate under 3
   ready gives way to the phase's.
 - shortcut: See all and the crate tiles link to G-07 and G-08's routes; the wide layout is phase 5.
@@ -2343,7 +2346,7 @@ over it, on the load's own entry (AR-32).
 - **Only ready songs are Ready tonight.** A library song still being made heads Not ready yet, above the online
   rows, and "{n} found" doesn't count it. Each row still to be made wears a clock tag with the box's own make time,
   "7 min" (`Song.makeMin`, as `/api/search`'s `make`), or "To make" while the box can't tell; the head says no time
-  (#5160). Add's name and Add all's summary read the same figure. The split reads
+  (#5160). Add's name reads the same figure. The split reads
   the store's live state, so a song that finishes moves up (#4778's batch). The banned-song popup's top row reads
   the same states, so it asks about the row drawn on top.
 - **At 320** the placeholder fits: an empty field's end padding is the small one, as it has no Clear. The
@@ -2825,7 +2828,7 @@ C-01 Room settings.
   the in-page gone state, not S-03. The rows and their one tag
   (can't-make, then in your songs, prep, held) come from `rowsOf` in `playlist.ts`, which is unit-tested.
 - **Under the name** (lean, R5-23): the count, then a P1 `InfoPop` (i), "Who sees this list", that opens "Only you
-  see this list.". Add all has no note under it.
+  see this list.".
 - **Edits:** move and remove show at once (AR-22), then go as `PUT …/items` with an `Idempotency-Key`; the reply's
   order wins, a failure rolls back with Couldn't save. A grip drop and a remove toast with Undo (`op: 'undo'` with the
   reply's token); ⋯'s Move up and Move down only announce. After a remove, focus goes to the next row's open button.
@@ -2835,12 +2838,12 @@ C-01 Room settings.
   the singer), they outlive the night and are kept even before a cold load's first snapshot, for the owner this phone
   last was. The old page-only store's rows (`enc.playlist.pending.v1`) go onto the queue once, each with its `opId`
   (#5292, #5315). A list
-  deleted on another phone answers an edit `not_found`, which reads it again into the gone state. Add all and Delete
-  playlist dim, and a tap says why (C8's `offline`, lean P3, #4958).
+  deleted on another phone answers an edit `not_found`, which reads it again into the gone state. Delete playlist
+  dims, and a tap says why (C8's `offline`, lean P3, #4958).
 - **Rows** are C6 `LineRow` in its `playlist` context: art and words are one button (the song's sheet), the title
   wraps in full, the art drops at 320; ⋯ leads with Add to your songs, In your songs · see the line, or a disabled
   Can't add tonight. A song gone from the library is struck through, with only Remove.
-- Rename opens G-14's sheet, and the list is read again when it closes. Add all opens G-16's.
+- Rename opens G-14's sheet, and the list is read again when it closes.
 - **Delete playlist (G-17, ENC-PL-117)** opens S-06's `Confirm` ("Delete {name}?", "The songs stay in the library.",
   Delete it and Cancel), with no history entry (AR-34). Delete it sends `DELETE /api/me/playlists/{id}`; the list
   leaves My playlists and the phone's copy at once (`playlists.drop`, AR-22, #4959), then My playlists takes this
@@ -2851,7 +2854,7 @@ C-01 Room settings.
 - Songs refresh on show and reconnect, not on `song.upsert`.
 - **Tablet and wide** (ENC-WIDE-011): over 37.5em the page is centred two phones wide. Its songs stay one column, as
   the prototype renders them (DL-00-34). From 64em it starts at the content column's left edge, the title is the
-  display size, and Add all and Rename take their natural width. Delete
+  display size, and Rename takes its natural width. Delete
   playlist is a quiet underlined link (R2-07 to R2-09). With a mouse the grip waits for the row's hover or focus,
   keeping its 44 px, and ⋯ always shows. A mouse drag never swipes (C-ROW-05, G-13-AT-11).
 
@@ -2881,7 +2884,7 @@ cold load never reopens it. G-12's New playlist opens it new, and G-13's Rename 
   and the title; the store's song, else the detail's). Create
   makes the list, puts the song in (`PUT …/items { op: 'add' }`), and goes back two entries to the song sheet, or one
   to G-15 when a cold load opened it (`saveCold`), then toasts "Saved {title} to {name}".
-- **Tablet and wide** (ENC-WIDE-011; G-15, G-16 and G-17's sheets the same): over 37.5em it is a bottom sheet 1.6
+- **Tablet and wide** (ENC-WIDE-011; G-15 and G-17's sheets the same): over 37.5em it is a bottom sheet 1.6
   phones wide, centred. From 64em it is the centred 546 px dialog with no grab zone (C-SHT-03), over the side panel
   when that is open, and the panel stays mounted under it.
 
@@ -2923,41 +2926,16 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
 - **Tablet and wide**: as G-14's sheet. The side panel is layout state, not an entry, so opened from its Mine ⋯ the
   panel is still there when Done closes the dialog.
 
-### Add all to the line (G-16)
+### Add all to the line (G-16): cut
 
-`src/lib/client/playlists/AddAllSheet.svelte` (ENC-PL-116), mounted by the `(client)` layout when `page.state.sheet` is
-`add-all`. G-13's Add all pushes it on the page's own URL (`openAddAll`), so Back closes it and keeps the page. The
-dialog is named "Add all to the line" (`aria-label`), not by its title, so the name holds while the preview loads
-(G-16 §4, #4959).
-
-- **Before it adds:** "Add all of {name}?", then `AddAllSummary`'s rows from `POST
-…/add-all/preview` (D-08), each only when it counts something: ready, need prep, can't be made, already in your
-  songs, and "Only N fit your picks right now" when the pick limit cuts some (only while something still fits).
-  `fitsOf` and `rowsOf` in `addall.ts` are unit-tested.
-- **Add {N} songs** posts `…/add-all { confirm: true }`, closes the sheet, then toasts "{n} added from {name} · {cant}
-  can't be made tonight. You're {ord}." with the place the add answers (`toastOf`; "your playlist" when the list's
-  name never came). Undo posts the new turns to `…/add-all/undo`, one step, all or nothing; one already on stage stays
-  (§7, #5298, #5456).
-- **With nothing that fits:** a disabled Nothing to add. Its reason is the pick-limit sentence when the picks are
-  full, else "Every song is already in your songs or can't be made tonight."
-- **Picks filled since the preview:** the add re-plans, so it answers with none added and `dontFit`, and the toast is
-  the pick-limit sentence.
-- **While the preview loads** Add {N} songs is `loading` ("Loading"); a failed preview is the body's error and Try
-  again, with only Cancel under it (#4959).
-- **Failures** toast Couldn't save and keep the sheet.
-- **Offline**, Add dims and a tap says why (C8's `offline`, lean P3, #4958): the server decides what fits.
-- **Copy** (lean, #3548): each row's count is its bold part ("**5 ready**", §3), with no subtitle, since the rows add up
-  to it (R5-24), and no "when" line. The need-prep row ends at "to get ready".
-- **Parity** (D-32): `/playlists/<id>?state=add-all` opens it on load, and the fixture room answers the preview as
-  the prototype's sheet counts.
-- **Tablet and wide**: as G-14's sheet.
-- shortcut: G-05's Your playlists card's Add all comes with that card.
+Add all is cut (NG-059): a playlist's songs go into the line one at a time, from each row. ENC-NGBE-090 removed its
+sheet, its `…/add-all` routes and its fixture state; G-16's parity pairs are the prototype's only.
 
 ### You (G-29)
 
 `src/lib/client/you/You.svelte` at `/you` (ENC-YOU-129), replacing the stand-in.
 
-- **The page:** "You" (focused on arrival; Back from a sub-page focuses the row that opened it instead, §6, #4980,
+- **The page** (from 64em; under it, below): "You" (focused on arrival; Back from a sub-page focuses the row that opened it instead, §6, #4980,
   held in the module across the remount), your large chip (your name, never "You"; Host when you are), then four C13
   groups, with no helper lines (the lean copy, R5-40). **The room:** one Room settings row with no heading, whose line
   is who holds the room ("Alex is the host · 1 locked", the count left out at 0; none with no host) and whose tag
@@ -2968,11 +2946,23 @@ dialog is named "Add all to the line" (`aria-label`), not by its title, so the n
 - **Reads:** all from the party store, except the nights count (`GET /api/me/nights`, D-35) and the playlists count
   from the playlists module. The nights count shows the tab's last count at once and keeps it when a read fails
   (`nights.ts`, #4017); "–" only before any count (a spec deviation, #5139).
-- **Stats line** (NEW-06, ENC-NGBE-006): "23 songs · 6 nights · 214 cheers" under the chip, from `GET /api/me/stats`.
-  It is absent until the read answers, when it fails, and with no history (all three 0).
-- **Offline:** the links still work.
-- **Wide:** the column at the content column's left edge, 1.8 phones; the chip is unlit (R2-31). No stats line: the
-  canvas's Yours row carries the counts.
+- **Under 64em** (ENC-NGYOU-001, you.md): the page above is replaced. The hero (`EncHero` tinted with your colour)
+  holds the head, your colour dot and name, and one line: the stats line, else a guest's "3 songs tonight", else "New
+  here". Then **Tonight**: "See in the line" opens Now; the duet invite waiting on you as a row (`InviteRow`, Decline
+  and Accept through `answer.ts`; one that runs out says "{Name}'s invite ran out"); stepped out, "Out of the line ·
+  songs kept" with Get back in; then `LineSlice`, a block per waiting song from Now to your last (`slice.ts`), split
+  at the line's round markers as G-20 counts them. Yours are lit, labelled with the title (a label that would touch
+  the one before drops a line; with no room on either it is left off) and open Your song, read "Purple Rain, 3rd";
+  stepped-out songs follow the line, outlined. The others are hidden from screen readers behind one summary line. A
+  long slice scrolls sideways from Now, with a right-edge fade only while more is off the edge; blocks are 1/13 of
+  the column and never squash. With no songs, Find a song. Then the doors: Sung before, Your nights, Your playlists.
+  No settings: Name and colour (Profile's hero) and Account are Profile's.
+- **Stats line** (NEW-06, ENC-NGBE-006): "23 songs · 6 nights · 214 cheers", from `GET /api/me/stats`. It is absent
+  until the read answers, when it fails, and with no history (all three 0).
+- **Offline:** the links still work; S-01's banner is the one place that says so (the prototype's hero strip isn't
+  drawn twice).
+- **Wide** (64em up): the page above, unchanged: the column at the content column's left edge, 1.8 phones; the chip
+  is unlit (R2-31). No stats line or Tonight: the canvas's Yours row carries the counts and the Line pane the line.
 
 ### Name and colour (G-30)
 
@@ -3407,7 +3397,6 @@ scrim. The shell (`EncShell`) mounts it only while `shamePopup` (`shame.svelte.t
 - **From the G-10 sheet:** its Add closes the sheet, except for a banned song. That sheet stays open, so the popup
   opens over it and closes back to its Add. `shame-frames.spec.ts` covers this, G-06-AT-15, and `quality(page)` on
   Search and over the sheet at p320/p390.
-- G-16 Add all shows no popup (it counts the skip); that is #2017's.
 
 ### Room is waking up (S-09)
 

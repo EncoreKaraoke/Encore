@@ -88,9 +88,9 @@ export const partOf = (screen: string, name: string): PairPart | undefined =>
  *  G-05's pairs to compare, as a part pair's page is its own screen's; so do G-15's `/save/{id}` and G-28's
  *  `/duet/{id}` sheets. The prototype draws no `.songcard` under any of them. */
 const DRAWER_ROUTES = /^\/(line|now|save\/[^/?]+|duet\/[^/?]+)(\?|$)/;
-/** G-14's, G-16's, G-17's and C-24's fixture states open their sheet over a page whose cards are that page's own
- *  pairs, as above. */
-export const SHEET_STATES = /[?&]state=(?:[^&]*,)?(?:new-list|add-all|confirm-delpl|locked-skip|host-quiet)(?:[,&]|$)/;
+/** G-14's, G-17's and C-24's fixture states open their sheet over a page whose cards are that page's own pairs, as
+ *  above. */
+export const SHEET_STATES = /[?&]state=(?:[^&]*,)?(?:new-list|confirm-delpl|locked-skip|host-quiet)(?:[,&]|$)/;
 /** G-25's Pick another song lands on Discover from `/turn`: its tiles are G-05's pairs, as above. G-26's Key and guide
  *  opens its sheet over Singing, whose card is G-24's pair; the sheet's own card is in the shot. */
 const CARDS_ELSEWHERE: ReadonlySet<Pair['step']> = new Set(['pick-another', 'key-guide']);
@@ -311,7 +311,7 @@ const C24: PairMask = {
 	proto: ['.qlist > .lrow:first-child .grip', ...LOCKED_OVER.proto],
 	app: ['[data-view="everyone"] > li:first-child .ctl .slot', ...LOCKED_OVER.app]
 };
-/** G-16's and G-17's sheets over a playlist: the page under them is G-13's pairs to compare. */
+/** G-17's sheet over a playlist: the page under it is G-13's pairs to compare. */
 const LIST_UNDER: PairMask = { proto: ['#view'], app: ['.enc-shell-page', '[data-region="nowbar"]'] };
 /** A worker's machine line without the prototype's OS hostname (DL-OWN-09), so it wraps as the app's does. On its
  *  own page (`at`), only that worker's line is there to edit. */
@@ -401,14 +401,8 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		protoDrop: ['.setcard > div.setr .val:not(.code)', '.lockp p.muted'],
 		appDrop: ['[data-row="version"] .val']
 	},
-	// G-16 and G-17: the playlist under the sheet is G-13's, whose own pairs compare it; the sheet, portalled out of the
-	// page, stays. G-16 copy: the need-prep row ends at "to get ready", where the lean prototype adds a full stop, so
-	// that row leaves both layouts.
-	'G-16': {
-		...LIST_UNDER,
-		protoDrop: ['.sumrows p:has(use[href="#i-cloud"])'],
-		appDrop: ['[data-row="prep"]']
-	},
+	// G-17: the playlist under the sheet is G-13's, whose own pairs compare it; the sheet, portalled out of the page,
+	// stays.
 	'G-17': LIST_UNDER,
 	// S-06: the You page under the confirm is G-29's, whose own pairs compare it; the confirm and the shell stay. Not
 	// a part: the sheet alone, at a fractional y, differs by its text's sub-pixel raster more than the whole page does.

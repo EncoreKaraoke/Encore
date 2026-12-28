@@ -5,7 +5,8 @@
   Surprise me in the heading row opens G-11's sheet; a card's body opens G-10's.
   G-21's swap plate shows while a pick is being swapped; leaving Discover or opening the drawer ends it. On the phone
   every shelf's cog pushes its options (ENC-NGRM-002): Show on home, and a crate shelf's Feature on every phone (H-10).
-  G-25's turn swap has its own plate, whose Cancel goes back to the turn. See all links to G-07 and G-09, crate tiles
+  G-25's turn swap has its own plate, whose Cancel goes back to the turn. On the phone both are one slim line in the
+  hero instead (ENC-NGRM-003). See all links to G-07 and G-09, crate tiles
   to G-08's route; your playlists are G-12's lines, with See all and New playlist (G-14). On the canvas each shelf is
   an EncRail, and Surprise me's pick and the plates sit under the search row (ENC-NGW-006). -->
 <script lang="ts">
@@ -270,9 +271,9 @@
 {#snippet plates()}
 	<!-- The plates under the heading (on the canvas under the search row, AT-W-21), in the prototype's order: the swap,
 	  then last call. -->
-	{#if swapping.at || party.room?.lastCall}
+	{#if (swapping.at && layout.canvas) || party.room?.lastCall}
 		<div data-region="discover-plates">
-			{#if swapping.at}
+			{#if swapping.at && layout.canvas}
 				<!-- No status role (G-05, as G-22's hint): it is drawn with its text, so it was never announced, and as a
 				  region it wrapped its Cancel button. -->
 				<div class="plate" data-region="swap-plate">
@@ -319,6 +320,17 @@
 								>{status}</span
 							>{/if}
 					</p>
+					{#if swapping.at}
+						<!-- ENC-NGRM-003 (AT-RM-06; room.md room-swap, room-turnswap): swap mode as one slim line, its way out
+						  at the end. A turn swap's goes Back to the turn. -->
+						<p class="swapline" data-region="swap-plate">
+							<span
+								>{#if swapping.at.fromTurn}{d.turnSwapLine}{:else}{d.swapLineLead}<b>{swapping.at.title}</b>{/if}</span
+							><button type="button" class="lnk" onclick={cancelPlate}
+								>{swapping.at.fromTurn ? t.nav.back : t.state.cancel}</button
+							>
+						</p>
+					{/if}
 					{#if first.surprise}
 						<button
 							type="button"
@@ -489,6 +501,21 @@
 		margin: 0;
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
+	}
+	/* ENC-NGRM-003: the swap line (proto `.strip`), the text then its link at the end. It wraps as the plate does. */
+	.swapline {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: var(--enc-space-sm);
+		margin: var(--enc-space-sm) 0 0;
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-primary);
+	}
+	.swapline > span {
+		flex: 1 1 min-content;
+		min-width: 0;
+		overflow-wrap: break-word;
 	}
 	/* The ⚙ Room pill (proto.css `.head .ib`). */
 	.phone .gear {

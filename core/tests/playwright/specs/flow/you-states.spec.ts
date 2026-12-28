@@ -10,6 +10,8 @@ test('G-29-AT-05, AT-SET-13: at duet with maker=off, You has no Room settings ro
 	world
 }) => {
 	const page = await world.openPhone('Sam');
+	// From 64em, where About you keeps its Account row (under it Account is Profile's, ENC-NGYOU-001).
+	await page.setViewportSize({ width: 1280, height: 800 });
 	// ENC-NGSET-003: the Room tab's ⚙ is Room settings' one door, so no host line or "to fix" tag here for anyone.
 	for (const q of ['', '&host=me', '&state=me-admin']) {
 		await page.goto(`/you?at=duet&maker=off${q}`);
