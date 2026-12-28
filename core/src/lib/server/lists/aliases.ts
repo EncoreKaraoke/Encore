@@ -74,14 +74,27 @@ export function takesOf(title: string): string {
 	return [...new Set(found)].sort().join(',');
 }
 
+/** One billing's joined names, each with its spellings. A comma before "The" can sit inside one name ("Tyler, The
+ *  Creator"), so the name before it is spelled whole too; the split stays, for "Kendrick Lamar, The Weeknd". */
+function joinedNames(part: string): string[][] {
+	const bits = part.split(new RegExp(`(${JOINED.source})`));
+	const out: string[][] = [];
+	for (let i = 0; i < bits.length; i += 2) {
+		const next = bits[i + 2];
+		const inName = bits[i + 1]?.includes(',') && next !== undefined && /^the\s/i.test(next);
+		out.push(inName ? [bits[i]!, `${bits[i]} ${next}`] : [bits[i]!]);
+	}
+	return out;
+}
+
 /** The artists a credit bills, first-billed first, each with its alias in brackets ("정국 (Jung Kook)"). */
 export function billedArtists(credit: string): string[][] {
 	return credit
 		.split(FEATURING)
-		.flatMap((part) => part.split(JOINED))
-		.map((name) => {
-			const alias = /\(([^)]+)\)/.exec(name)?.[1];
-			const names = [name, ...(alias ? [alias] : [])].flatMap((n) => [tight(n), tight(romanizeHangul(n))]);
+		.flatMap(joinedNames)
+		.map((forms) => {
+			const alias = /\(([^)]+)\)/.exec(forms[0]!)?.[1];
+			const names = [...forms, ...(alias ? [alias] : [])].flatMap((n) => [tight(n), tight(romanizeHangul(n))]);
 			return [...new Set(names.filter(Boolean))];
 		})
 		.filter((names) => names.length > 0);

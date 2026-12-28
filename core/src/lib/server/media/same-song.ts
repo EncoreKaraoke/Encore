@@ -9,12 +9,12 @@ export const SAME_SONG_SECONDS = 5;
 
 const NOISE = /\b(official|music|lyrics?|video|audio|karaoke|instrumental|hd|4k|mv|remaster(ed)?|version)\b/g;
 
-/** Compatibility forms unfolded and accents on Latin letters dropped ("Beyoncé" is "Beyonce"); every other script's
- *  marks kept, so ガクト (a voiced ガ) is never カクト and й is never и. */
+/** Compatibility forms unfolded and accents on Latin and Greek letters dropped ("Beyoncé" is "Beyonce", "Ελλάδα" is
+ *  "Ελλαδα"); every other script's marks kept, so ガクト (a voiced ガ) is never カクト and й is never и. */
 export const foldLatin = (s: string): string =>
 	s
 		.normalize('NFKD')
-		.replace(/(\p{Script=Latin})[\u0300-\u036f]+/gu, '$1')
+		.replace(/([\p{Script=Latin}\p{Script=Greek}])[\u0300-\u036f]+/gu, '$1')
 		.normalize('NFC');
 
 /** A title or artist reduced to what two uploads of one song share: no case, accents, brackets, "feat." or video

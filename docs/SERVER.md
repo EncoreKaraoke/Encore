@@ -2813,8 +2813,9 @@ song the box can make. The code is `src/lib/server/lists/`; the wire types are `
 - **The host does the rest** (`lists/host.ts`), for every provider alike. A request goes only over https to one of
   the provider's own `hosts`, so a list id from a phone can't reach anything else. Calls are spaced at 80% of the
   provider's published rate (one a second with none). A 429 backs off for its `Retry-After`, else doubling up to
-  60 s, and so does a rate-limit error inside a 200 that the adapter reports. Past 90% of a month budget the provider
-  isn't asked. Fetches time out after 8 s, follow no redirect and read at most 2 MB. A reply that isn't JSON counts
+  60 s, and so does a rate-limit error inside a 200 that the adapter reports. A reply that says its window is spent
+  (`X-RateLimit-Remaining: 0`, as ListenBrainz sends) holds the next call for its `X-RateLimit-Reset-In`, up to
+  60 s. Past 90% of a month budget the provider isn't asked. Fetches time out after 8 s, follow no redirect and read at most 2 MB. A reply that isn't JSON counts
   as down. A log line names the provider and the reason only, never a URL (Last.fm's key is a query parameter).
   Shortcut: the month count is in memory, so a restart starts it again.
 - **Terms decide the cache.** Lists and browse answers are kept in memory per provider for the provider's

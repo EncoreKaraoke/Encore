@@ -1,6 +1,7 @@
 // ListenBrainz (#6103): this week's most-listened recordings, and with a user token LB Radio's tag lists.
 // Limits (https://listenbrainz.readthedocs.io/en/latest/users/api/index.html): "never make more than ONE call per
-// second"; the token rides as "Authorization: Token <token>". Data: MusicBrainz core data "is licensed under the CC0"
+// second"; the token rides as "Authorization: Token <token>"; the host holds to its X-RateLimit-* headers. Data:
+// MusicBrainz core data "is licensed under the CC0"
 // (https://musicbrainz.org/doc/About/Data_License); the non-commercial tier is free
 // (https://metabrainz.org/supporters/account-type). LB Radio's reply is a JSPF playlist (https://musicbrainz.org/doc/jspf).
 import { ProviderError, type ExternalTrack, type ListProvider, type ProviderList } from '../types';
