@@ -27,6 +27,7 @@
 	import { focusPageHeading } from '$lib/components/enc/page-heading';
 	import { hasAppEntryBefore } from '$lib/client/shell/back';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
+	import { pushSplit } from '$lib/client/shell/push/push-split';
 	import { closeSheetTo, openPasswordSheet, openSheetCold } from '$lib/client/shell/history.svelte';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { here, hereAll } from '$lib/client/wide/here';
@@ -50,11 +51,18 @@
 	afterNavigate((nav) => {
 		fromYou = nav.type !== 'enter' && [YOU, '/profile'].includes(nav.from?.url.pathname ?? '');
 	});
+	// In Profile's right pane (ENC-NGSET-015) the split brings the heading, Back and focus.
+	const split = pushSplit();
+	$effect(() => {
+		if (split) split.title = a.title;
+	});
 	function back(): void {
 		if (fromYou && hasAppEntryBefore()) history.back();
 		else void goto(resolve(YOU), { replaceState: true });
 	}
-	onMount(() => focusPageHeading());
+	onMount(() => {
+		if (!split) focusPageHeading();
+	});
 
 	/** One D-34 write; its MeView is applied whole (DL-E-02). Throws so C13's row rolls back and says Couldn't save. */
 	async function write(run: () => ReturnType<typeof api.post<MeView>>): Promise<void> {
@@ -141,12 +149,15 @@
 		});
 </script>
 
-<main data-screen="G-31" class="g31">
-	<div class="top" data-region="page-header">
-		<Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={back}><Back aria-hidden="true" /></Button>
-		<h1 tabindex="-1">{a.title}</h1>
-	</div>
-	<ScreenBanner />
+<svelte:element this={split ? 'div' : 'main'} data-screen="G-31" class="g31" class:in-split={split}>
+	{#if !split}
+		<div class="top" data-region="page-header">
+			<Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={back}><Back aria-hidden="true" /></Button
+			>
+			<h1 tabindex="-1">{a.title}</h1>
+		</div>
+		<ScreenBanner />
+	{/if}
 
 	<p class="plate" class:ok={kept} role="status" data-region="account-state">
 		{#if kept}<Check aria-hidden="true" />{:else}<Info aria-hidden="true" />{/if}
@@ -239,7 +250,7 @@
 		/>
 	{/if}
 	{#if usernameSheet.component && sheet === 'username'}<usernameSheet.component onclose={closeUsername} />{/if}
-</main>
+</svelte:element>
 
 <style>
 	.g31 {
@@ -321,5 +332,11 @@
 		h1 {
 			font-size: var(--enc-font-size-phone-display);
 		}
+	}
+	/* In Profile's right pane: the pane brings the gutters and width. */
+	.g31.in-split {
+		max-width: none;
+		margin-inline: 0;
+		padding: 0;
 	}
 </style>

@@ -1,6 +1,8 @@
 <!-- ENC-NGSET-011 Profile (settings.md `profile`, AT-SET-26): pushed from the avatar. Your hero, which opens Name and
   colour; this phone's three switches, kept in the device store and never sent to the box (AR-43); Account and Help
-  and about; Home shelves on the canvas (AT-W-30); and Leave, asked in its row (NG-069). No host tools (AT-SET-13). -->
+  and about; Home shelves on the canvas (AT-W-30); and Leave, asked in its row (NG-069). No host tools (AT-SET-13).
+  ENC-NGSET-015 (AT-SET-34): on the canvas this is the list and the open page (Name and colour, Account, Help and
+  about, Home shelves and a shelf's options) sits on its right (SettingsSplit; one pane at a time under 64em). -->
 <script module lang="ts">
 	// vite.config.ts `define`: package.json's version, and true in dev and fixture builds only.
 	declare const __APP_VERSION__: string | undefined;
@@ -8,12 +10,16 @@
 
 	/** The row link that last opened a sub-page, so Back lands on it (§6). The page mounts again on return. */
 	let openedFrom: string | null = null;
+
+	/** The pages Profile's two panes hold on the canvas: its own, and the /you pages its rows open. */
+	export const inProfile = (path: string): boolean =>
+		/^\/profile(\/|$)/.test(path) || /^\/you\/(name|account|help)(\/|$)/.test(path);
 </script>
 
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, type Snippet } from 'svelte';
 	import { page } from '$app/state';
-	import { afterNavigate } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
@@ -22,15 +28,24 @@
 	import { hereAll } from '$lib/client/wide/here';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 	import EncPushPage from '$lib/client/shell/push/EncPushPage.svelte';
+	import PushSplitPage from '$lib/client/shell/push/PushSplitPage.svelte';
+	import type { PushSplit } from '$lib/client/shell/push/push-split';
+	import { rowOf } from '$lib/client/room/room-split';
 	import { focusPageHeading } from '$lib/components/enc/page-heading';
 	import EncHero from '$lib/components/enc/hero/EncHero.svelte';
 	import Avatar from '$lib/components/enc/avatar/Avatar.svelte';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import SettingsConfirmRow from '$lib/components/enc/settings/SettingsConfirmRow.svelte';
+	import SettingsSplit from '$lib/components/enc/settings/SettingsSplit.svelte';
 	import LyricPreview from './LyricPreview.svelte';
 	import { leaveRoom, refused } from './exits';
 
+	/** ENC-NGSET-015: on the canvas this page is the list, and `opened` (the page under it) sits on its right; null is
+	 *  nothing open, a quiet blank (NG-072). */
+	let { split = false, opened = null }: { split?: boolean; opened?: Snippet | null } = $props();
+
+	const PROFILE = '/profile';
 	// AT-W-29: the canvas says "this device".
 	const p = $derived(hereAll(t.you.phone));
 	const a = $derived(hereAll(t.you.account));
@@ -44,6 +59,14 @@
 			? t.confirm.inRow.leave(party.room.name)
 			: { ...t.confirm.inRow.leave(''), row: t.confirm.leave.yes, ask: t.confirm.leave.title }
 	);
+
+	// The rows that open a page. On the canvas Home shelves comes first (AT-W-30; settings.md's wide `profile`).
+	const rows: { id: string; label: string; href: string; value?: string }[] = $derived([
+		...(layout.canvas ? [{ id: 'shelves', label: t.wide.shelves.title, href: '/profile/shelves' }] : []),
+		{ id: 'account', label: a.title, href: '/you/account', value: accountValue },
+		{ id: 'help', label: t.you.help.title, href: '/you/help', value: version }
+	]);
+	const NAME = { id: 'name', label: t.you.name.title, href: '/you/name' };
 
 	// The server renders it buzzing; the phone says whether it can once it is up. A fixture build's `?state=no-buzz`
 	// draws a phone that can't (§5).
@@ -60,10 +83,56 @@
 		await leaveRoom().catch(refused);
 	}
 
-	// §6: arriving, focus is on the heading; Back from a sub-page puts it on the row that opened it (#4980).
+	// The open page names the right side: its row's label (lit in the list), else its own title. A page under a row's
+	// page (a shelf's options) is deeper: one back row naming it, back to its row's page. Account's password sheet
+	// keeps Account's URL family and its title, so it stays Account.
+	const shown = $state<PushSplit>({ title: null });
+	const openRow = $derived(split && opened ? rowOf([NAME, ...rows], page.url.pathname) : null);
+	const openName = $derived(opened ? (openRow?.label ?? shown.title ?? '') : null);
+	const deeper = $derived.by(() => {
+		const row = openRow;
+		const title = shown.title;
+		if (!row || !title || page.url.pathname === row.href || title === row.label) return null;
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- `row.href` is one of the rows above.
+		return { name: title, onback: () => void goto(row.href) };
+	});
+	// A page opened from a row low in the list starts at its top, not where the list was scrolled (as Room settings).
+	$effect(() => {
+		if (!openName) return;
+		const id = requestAnimationFrame(() => {
+			const det = document.querySelector('[data-region="settings-split"] .sdet');
+			const column = det?.closest('.enc-shell-page');
+			if (det && column && det.getBoundingClientRect().top < column.getBoundingClientRect().top)
+				column.scrollTo({ top: 0 });
+		});
+		return () => cancelAnimationFrame(id);
+	});
+
+	/** The first control in the right side, past its back rows (SettingsSplit's rule). */
+	function detailControl(): HTMLElement | null {
+		const det = document.querySelector('[data-screen="profile"] [data-region="settings-split"] .sdet');
+		const all = [
+			...(det?.querySelectorAll<HTMLElement>(
+				'a[href], button:not(:disabled), input:not(:disabled), [role="switch"], [tabindex="0"]'
+			) ?? [])
+		].filter((el) => el.offsetParent !== null);
+		return all.find((el) => !el.matches('.back, .dhd')) ?? all[0] ?? null;
+	}
+
+	// §6: arriving, focus is on the heading; Back from a sub-page puts it on the row that opened it (#4980). Holding
+	// the two panes, a move between Profile's own pages keeps focus with the panes: on the right side's first control
+	// when a page opens, else on the row of the page it left. (Profile and its /you pages are two layouts, so the list
+	// mounts again between them and SettingsSplit can't carry it.)
 	afterNavigate((nav) => {
+		const from = nav.from?.url.pathname ?? null;
 		const href = nav.type === 'popstate' ? openedFrom : null;
 		openedFrom = null;
+		if (split && from && inProfile(from) && nav.type !== 'enter') {
+			const target = opened
+				? detailControl()
+				: document.querySelector<HTMLElement>(`[data-screen="profile"] a[href="${from}"]`);
+			if (target) return target.focus();
+		}
 		const row = href ? document.querySelector<HTMLElement>(`[data-screen="profile"] a[href="${href}"]`) : null;
 		if (row) row.focus();
 		else focusPageHeading();
@@ -73,70 +142,93 @@
 	}
 </script>
 
+{#snippet profileRows()}
+	{#if !split}<ScreenBanner />{/if}
+	{#if me}
+		{@const lit = openRow?.id === NAME.id}
+		<EncHero tint={me.slot}>
+			<a
+				class="hero"
+				class:lit={lit}
+				href={resolve('/you/name')}
+				aria-label={t.you.name.edit}
+				aria-current={lit ? 'page' : undefined}
+				data-region="profile-hero"
+			>
+				<Avatar
+					person={me}
+					size={split ? 'var(--enc-size-avatar-lg)' : 'var(--enc-size-avatar-hero)'}
+					text={split ? 'var(--enc-font-size-phone-title)' : 'var(--enc-font-size-phone-display)'}
+					aria-hidden="true"
+				/>
+				<span class="name">{me.name}</span>
+			</a>
+		</EncHero>
+	{/if}
+
+	<SettingsGroup flat>
+		<SettingsRow
+			label={p.buzzLabel}
+			disabledReason={canBuzz ? undefined : p.buzzCant}
+			control={{ kind: 'toggle', checked: device.buzz && canBuzz, onchange: async (v) => device.setBuzz(v) }}
+		/>
+		<div data-row="lyrics">
+			<SettingsRow
+				label={p.bigLyrLabel}
+				control={{ kind: 'toggle', checked: device.bigLyrics, onchange: async (v) => device.setBigLyrics(v) }}
+			/>
+			{#if device.bigLyrics}<LyricPreview />{/if}
+		</div>
+		<SettingsRow
+			label={p.rmLabel}
+			control={{ kind: 'toggle', checked: device.reduceMotion, onchange: async (v) => device.setReduceMotion(v) }}
+		/>
+	</SettingsGroup>
+
+	<SettingsGroup flat>
+		{#each rows as r (r.id)}
+			<SettingsRow
+				label={r.label}
+				control={{ kind: 'navigate', href: r.href, value: r.value, current: openRow?.id === r.id }}
+			/>
+		{/each}
+	</SettingsGroup>
+
+	<fieldset class="contents" disabled={offline} data-region="profile-leave">
+		<SettingsGroup flat>
+			<SettingsConfirmRow
+				label={leave.row}
+				question={leave.ask}
+				keep={leave.keep}
+				act={leave.act}
+				onconfirm={onleave}
+			/>
+		</SettingsGroup>
+	</fieldset>
+{/snippet}
+
 <EncPushPage title={t.nav.profile} parent={resolve('/')}>
-	<div class="profile" data-screen="profile" onclickcapture={noteOpener}>
-		<ScreenBanner />
-		{#if me}
-			<EncHero tint={me.slot}>
-				<a class="hero" href={resolve('/you/name')} aria-label={t.you.name.edit} data-region="profile-hero">
-					<Avatar
-						person={me}
-						size="var(--enc-size-avatar-hero)"
-						text="var(--enc-font-size-phone-display)"
-						aria-hidden="true"
-					/>
-					<span class="name">{me.name}</span>
-				</a>
-			</EncHero>
+	<div class="profile" class:split={split} data-screen="profile" onclickcapture={noteOpener}>
+		{#if split}
+			<ScreenBanner />
+			<SettingsSplit label={t.nav.profile} open={openName} deeper={deeper} onback={() => void goto(resolve(PROFILE))}>
+				{#snippet list()}<div class="list">{@render profileRows()}</div>{/snippet}
+				{#snippet detail()}
+					<PushSplitPage split={shown}>{@render opened?.()}</PushSplitPage>
+				{/snippet}
+			</SettingsSplit>
+		{:else}
+			{@render profileRows()}
 		{/if}
-
-		<SettingsGroup flat>
-			<SettingsRow
-				label={p.buzzLabel}
-				disabledReason={canBuzz ? undefined : p.buzzCant}
-				control={{ kind: 'toggle', checked: device.buzz && canBuzz, onchange: async (v) => device.setBuzz(v) }}
-			/>
-			<div data-row="lyrics">
-				<SettingsRow
-					label={p.bigLyrLabel}
-					control={{ kind: 'toggle', checked: device.bigLyrics, onchange: async (v) => device.setBigLyrics(v) }}
-				/>
-				{#if device.bigLyrics}<LyricPreview />{/if}
-			</div>
-			<SettingsRow
-				label={p.rmLabel}
-				control={{ kind: 'toggle', checked: device.reduceMotion, onchange: async (v) => device.setReduceMotion(v) }}
-			/>
-		</SettingsGroup>
-
-		<SettingsGroup flat>
-			<SettingsRow
-				label={t.you.account.title}
-				control={{ kind: 'navigate', href: '/you/account', value: accountValue }}
-			/>
-			<SettingsRow label={t.you.help.title} control={{ kind: 'navigate', href: '/you/help', value: version }} />
-			<!-- AT-W-30: on the canvas, the home's shelf options (its home has no cog). -->
-			{#if layout.canvas}
-				<SettingsRow label={t.wide.shelves.title} control={{ kind: 'navigate', href: '/profile/shelves' }} />
-			{/if}
-		</SettingsGroup>
-
-		<fieldset class="contents" disabled={offline} data-region="profile-leave">
-			<SettingsGroup flat>
-				<SettingsConfirmRow
-					label={leave.row}
-					question={leave.ask}
-					keep={leave.keep}
-					act={leave.act}
-					onconfirm={onleave}
-				/>
-			</SettingsGroup>
-		</fieldset>
 	</div>
 </EncPushPage>
 
 <style>
 	.profile {
+		display: grid;
+		min-width: 0;
+	}
+	.list {
 		display: grid;
 		min-width: 0;
 	}
@@ -181,5 +273,28 @@
 			width: 100%;
 			max-width: calc(var(--enc-size-phone) * 1.8);
 		}
+	}
+	/* ENC-NGSET-015: holding the two panes, the page takes the column. The hero is the list's first row, the avatar at
+	   its start and the name beside it (settings.md's wide `profile`), lit as a row is while Name and colour is open. */
+	.profile.split {
+		max-width: none;
+	}
+	.split .hero {
+		grid-template-columns: auto minmax(0, 1fr);
+		justify-items: start;
+		align-items: center;
+		gap: var(--enc-space-md);
+		padding: var(--enc-space-sm);
+		margin-inline: calc(-1 * var(--enc-space-sm));
+		border-radius: var(--enc-radius-md);
+	}
+	.split .hero .name {
+		font-size: var(--enc-font-size-phone-title);
+	}
+	/* SettingsRow's `a.setr.lit` (style guide §15). */
+	.hero.lit {
+		background: var(--enc-color-surface-raised);
+		border-radius: var(--enc-radius-row);
+		box-shadow: inset var(--enc-border-tube-lit) 0 0 var(--enc-color-accent-primary);
 	}
 </style>
