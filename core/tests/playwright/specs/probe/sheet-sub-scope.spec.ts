@@ -17,9 +17,10 @@ const padOf = (page: Page, sel: string) =>
 test.describe('previewed', () => {
 	test("once a sheet has opened, a page's own .sub keeps its own padding", async ({ world }) => {
 		const page = await world.openPhone('Sam');
-		await page.goto('/you');
-		// Leave's confirm is a C9 sheet: its CSS is on the page from here on (client-side, no reload below).
-		await page.locator('[data-region="group-leave"] [data-row="leave"] button').click();
+		// Account's Keep me off asks in a C9 sheet (S-06): its CSS is on the page from here on (no reload below).
+		expect((await page.request.post('/api/me/keep', { data: {} })).ok()).toBe(true);
+		await page.goto('/you/account');
+		await page.locator('[data-screen="G-31"]').getByRole('switch', { name: en.you.account.keep }).click();
 		const confirm = page.getByRole('alertdialog');
 		await expect(confirm).toBeVisible();
 		await confirm.getByRole('button', { name: en.state.cancel }).click();
@@ -30,14 +31,14 @@ test.describe('previewed', () => {
 			p.className = 'sub';
 			p.dataset.probe = 'sub';
 			p.textContent = 'A page subtitle';
-			document.querySelector('[data-screen="G-29"]')!.append(p);
+			document.querySelector('[data-screen="G-31"]')!.append(p);
 		});
 		expect(await padOf(page, '[data-probe="sub"]')).toBe('0px 0px 0px 0px');
 		// The drawer's song card, the screen the leak indented.
 		await page.locator('[data-region="nowbar"]').getByRole('button').first().click();
 		const card = page.locator('[data-region="song-card"]');
 		await expect(card).toBeVisible();
-		// An empty room's card has no subtitle of its own since #4079 (only "Up next"), so it gets one, as G-29 did.
+		// An empty room's card has no subtitle of its own since #4079 (only "Up next"), so it gets one, as G-31 did.
 		await card.evaluate((el) => {
 			if (el.querySelector('.sub')) return;
 			const p = document.createElement('p');

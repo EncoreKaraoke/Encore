@@ -22,7 +22,6 @@
 	import { partShown, type DrawerPart } from '$lib/client/drawer/snaps';
 	import PartyBecomeHost from '$lib/client/host/PartyBecomeHost.svelte';
 	import PartyTakeHost from '$lib/client/host/PartyTakeHost.svelte';
-	import PartyLocked from '$lib/client/host/PartyLocked.svelte';
 	import PartyAddScreen from '$lib/client/room/PartyAddScreen.svelte';
 	import { untrack } from 'svelte';
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
@@ -40,7 +39,7 @@
 	import { useDuetToasts } from '$lib/client/duet/duet-toasts.svelte';
 	import { layout } from '$lib/client/layout.svelte';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
-	import { currentPlace } from '$lib/client/nav/place';
+	import { currentPlace, type Place } from '$lib/client/nav/place';
 	import WakingRoom from '$lib/client/moment/WakingRoom.svelte';
 	import SingingOverlay from '$lib/client/turn/SingingOverlay.svelte';
 	import UpBanner from '$lib/client/turn/UpBanner.svelte';
@@ -116,7 +115,7 @@
 	$effect(() => {
 		if (cantMakeOpen) void cantMake.load();
 	});
-	// D-32's sheet states open on load in a fixture build only (as HubAreas' `feature`).
+	// D-32's sheet states open on load in a fixture build only.
 	afterNavigate(({ type }) => {
 		if (type !== 'enter' || typeof __ENCORE_FIXTURES__ === 'undefined' || !__ENCORE_FIXTURES__) return;
 		const q = page.url.searchParams;
@@ -130,13 +129,16 @@
 		if (states.includes('add-all') && page.params.id) openSheetCold('add-all', { playlist: page.params.id });
 	});
 
-	const current = $derived(
-		currentPlace({
-			pathname: page.url.pathname,
-			routeId: page.route.id,
-			overlay: !!(page.state.drawer || page.state.sheet)
-		})
-	);
+	// ENC-NGSH-001 (AT-SH-02): Profile and its pages keep the tab that was lit when they were pushed.
+	let lit: Place | null = null;
+	const current = $derived.by(() => {
+		const place = currentPlace(
+			{ pathname: page.url.pathname, routeId: page.route.id, overlay: !!(page.state.drawer || page.state.sheet) },
+			lit
+		);
+		lit = place;
+		return place;
+	});
 
 	// ENC-WIDE-002: wide, the drawer is the side panel, and it is layout state alone, so moving between places (which
 	// replaces an overlay's entry) never closes it, however it opened.
@@ -262,7 +264,6 @@
 		{/if}
 		<PartyBecomeHost />
 		<PartyTakeHost />
-		<PartyLocked />
 		<PartyAddScreen />
 		{#if cantMake.component && cantMakeOpen}<cantMake.component onclose={closeOverlay} />{/if}
 		<SingingOverlay />

@@ -61,7 +61,7 @@ test('the TV names a song being made from the tap until it is ready, aligning in
 		await expect(main).toHaveAttribute('data-screen', 'T-02');
 
 		const t0 = Date.now();
-		await sing.first().click();
+		await sing.first().press('Enter');
 		// The phone stays where it tapped: a navigation here would kill the tap's process-then-queue mid-flight on a
 		// loaded host, and no turn would ever exist (#1722).
 		/** The song's artifacts as the library holds them: being made until it has both refs; the window under test,

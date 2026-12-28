@@ -157,7 +157,7 @@ async function stageASound(world: World): Promise<Stage> {
 		.filter({ hasText: song.title })
 		.getByRole('button', { name: /^Add / })
 		.first()
-		.click();
+		.press('Enter');
 	// ONTO THE LINE (G-20 at /line), because that is where the rotation is.
 	await openLine(phone);
 

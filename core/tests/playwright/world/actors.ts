@@ -76,7 +76,7 @@ export async function openBrowseFromHome(page: Page, { timeout = DEFAULT_TIMEOUT
 		}
 	}
 	if (path() !== '/search') {
-		// Discover's field is a door, a link to `/search`. From any other page, the same trip by URL.
+		// From Room, the Search tab (the canvas's top-band field). From any other page, the same trip by URL.
 		if (path() === '/') await page.locator(SEL.searchDoor).first().click({ timeout });
 		else await page.goto('/search');
 		await page.waitForURL((url) => url.pathname === '/search', { timeout });
@@ -105,19 +105,22 @@ export async function transportTap(page: Page, key: 'skip' | 'restart' | 'playPa
 }
 
 /**
- * From `/search` (or any page) back HOME, Discover at `/`. From `/search` by its own Back, which goes back when the
- * phone came from Discover and replaces the entry with home otherwise (G-06 §6); from anywhere else, by URL.
+ * From `/search` (or any page) back HOME, Room at `/`. From `/search` by the Room tab (ENC-NGSH-001), once the field
+ * lets go so the tab bar is back; from anywhere else, or where there is no tab bar (the canvas), by URL.
  */
 export async function returnHomeFromBrowse(page: Page, { timeout = DEFAULT_TIMEOUT }: StepOptions = {}): Promise<void> {
 	const path = new URL(page.url()).pathname;
-	// Search's own Back when a tap reaches it; else by URL (this singer's turn screen covers the page while their
-	// song starts, with the URL unchanged).
+	// The Room tab when a tap reaches it; else by URL (this singer's turn screen covers the page while their song
+	// starts, with the URL unchanged).
+	const tab = page.locator(SEL.roomTab).first();
 	const tapped =
 		path === '/search' &&
+		(await tab.count()) > 0 &&
 		(await page
-			.locator(SEL.searchBack)
+			.locator(SEL.search)
 			.first()
-			.click({ timeout: 3_000 })
+			.blur({ timeout: 3_000 })
+			.then(() => tab.click({ timeout: 3_000 }))
 			.then(() => true)
 			.catch(() => false));
 	if (!tapped && path !== '/') await page.goto('/');
@@ -183,13 +186,19 @@ export async function readySong(world: Pick<World, 'awaitDemoTrack'>, phone: Pag
  */
 export async function queueReady(phone: Page, query: string, songId?: string): Promise<void> {
 	// `songId` when the query matches more than one song (two copies of one song: Same song?).
+	// A phone's results are flat rows (ENC-NGSR-002): Add is the row's own button, and a row in the line says so in
+	// `data-status`. The canvas's are cards, whose Add says it in `data-kind`.
+	const where = '[data-region="search-results"]';
 	const card = songId
-		? phone.locator(`[data-region="search-results"] ${SEL.songCard}[data-song-id="${songId}"]`)
-		: phone.locator(`[data-region="search-results"] ${SEL.songCard}`, { hasText: new RegExp(query, 'i') });
-	const add = card.locator('> button[data-kind]').first();
+		? phone.locator(`${where} :is(${SEL.songCard}[data-song-id="${songId}"], [data-song-row="${songId}"])`)
+		: phone.locator(`${where} :is(${SEL.songCard}, ${SEL.flatRow})`, { hasText: new RegExp(query, 'i') });
+	const add = card.locator('> button[data-kind], button.sra').first();
 	// Bounded too: unbounded, a read on a card the phone just left for /turn waits out every retry.
-	const acknowledged = async () =>
-		['done', 'mine'].includes((await add.getAttribute('data-kind', { timeout: 5_000 })) ?? '');
+	const acknowledged = async () => {
+		const row = await card.first().getAttribute('data-status', { timeout: 5_000 });
+		if (row !== null) return row === 'inline';
+		return ['done', 'mine'].includes((await add.getAttribute('data-kind', { timeout: 5_000 })) ?? '');
+	};
 	let pressed = false;
 	await expect(async () => {
 		// A press that started the song (the phone at /turn, or the You're up banner over the page) put it on stage, where
@@ -203,7 +212,10 @@ export async function queueReady(phone: Page, query: string, songId?: string): P
 		} else if ((await field.inputValue({ timeout: 5_000 })) !== query) await field.fill(query, { timeout: 5_000 });
 		// A press that took focus but never clicked (#1697) is pressed again; one that landed reads Added.
 		if (!(await acknowledged())) {
-			await add.click({ timeout: 5_000 });
+			// A flat row's Add shows only under the keyboard (a swipe is the pointer's way), so it is pressed from there.
+			if ((await card.first().getAttribute('data-status', { timeout: 5_000 })) !== null)
+				await add.press('Enter', { timeout: 5_000 });
+			else await add.click({ timeout: 5_000 });
 			pressed = true;
 		}
 		await expect.poll(acknowledged, { timeout: 2_000 }).toBe(true);

@@ -1,10 +1,20 @@
 // D-40 on top of D-02: Take host with the Undo of Stop being host, the locks with Lock everything as a flag, and Ask
 // the host. See docs/SERVER.md#the-room-host.
-import { ROOM_CONTROLS, type AskTarget, type HostState, type RoomControl } from '../../contract/roles';
+import {
+	GRANTABLE_CONTROLS,
+	ROOM_CONTROLS,
+	isGrantable,
+	type AskTarget,
+	type GrantableControl,
+	type HostState,
+	type RoomControl
+} from '../../contract/roles';
 import type { ErrorCode } from '../../contract';
 import type { RoomsDeps } from './deps';
 import { perApp } from '../per-app';
 import { voidInvites } from './handover';
+import type { SingersDeps } from '../singers/deps';
+import { roomMembership } from '../singers/join';
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
@@ -107,6 +117,29 @@ export function setLocks(
 	if (added.length || locks.length !== was.locks.length || body.all !== was.all)
 		app.outbox.roomChanged(...added.map((what) => ({ key: 'notice.lock' as const, by: host.by, what, at })));
 	return { ok: true, data: { host } };
+}
+
+/** `PUT /api/room/people/{id}/grants { controls }` (#6222): the host lets this person use exactly `controls` through
+ *  a lock. The host only (`403`); `controls` only `skip` and `sound` (`400`); never the host themselves (`400`, they
+ *  hold everything); someone in the room (`404`). The whole set each time, so a repeat is the same state. */
+export function setGrants(
+	app: RoomsDeps & SingersDeps,
+	singerId: string,
+	targetId: string,
+	body: Record<string, unknown>
+): HostResult<{ controls: GrantableControl[] }> {
+	const room = app.activeRoomId;
+	if (app.rooms.host(room)?.by.singerId !== singerId) return fail(403, 'forbidden');
+	if (!Array.isArray(body.controls) || !body.controls.every(isGrantable)) return fail(400, 'bad_request');
+	if (targetId === singerId) return fail(400, 'bad_request');
+	// In the room as People lists them, here or away: someone who left or was removed is not.
+	const { here, away } = roomMembership(app, room);
+	if (![...here, ...away].some((s) => s.id === targetId)) return fail(404, 'not_found');
+	const controls = GRANTABLE_CONTROLS.filter((c) => (body.controls as GrantableControl[]).includes(c));
+	app.rooms.setGrants(room, targetId, controls);
+	// No notice: the room hears nothing; the host's phones and the person's own see it in the next frame.
+	app.outbox.roomChanged();
+	return { ok: true, data: { controls } };
 }
 
 /** `POST /api/room/host/ask { control }`: nudges the host's phones (`host.asked`). Nothing else is kept. */

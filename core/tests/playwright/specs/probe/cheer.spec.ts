@@ -21,12 +21,12 @@ async function room(world: World, fan = 'Fay') {
 	await readySong(world, zed, 'caroline');
 	await queueReady(zed, 'caroline');
 	const fay = await world.openPhone(fan);
-	const reacts: { kind?: string; turnId?: string }[] = [];
+	const reacts: { kind?: string; turnId?: string; n?: number }[] = [];
 	fay.on('websocket', (ws) => {
 		if (!ws.url().includes('role=phone')) return;
 		ws.on('framesent', (f) => {
 			try {
-				const m = JSON.parse(String(f.payload)) as { t?: string; op?: { op?: string; kind?: string } };
+				const m = JSON.parse(String(f.payload)) as { t?: string; op?: { op?: string; kind?: string; n?: number } };
 				if (m.t === 'cmd' && m.op?.op === 'react') reacts.push(m.op);
 			} catch {
 				// not JSON
@@ -59,7 +59,7 @@ async function openSinging(page: Page) {
 }
 
 test.describe('previewed', () => {
-	test('G-27-AT-06, AT-07, AT-03, AT-05: one react per tap, "Sent: Clap"; the 6th tap in 3 s rests on Nice!; the singer gets the ripple', async ({
+	test('G-27-AT-06, AT-03, AT-05, AT-CH-05: one react per tap, "Sent: Clap"; more taps never rest it; the singer gets the ripple', async ({
 		world
 	}) => {
 		test.setTimeout(120_000);
@@ -87,17 +87,11 @@ test.describe('previewed', () => {
 		await expect(song).not.toContainText('·');
 		await expect(fay.locator(`${CARD} .tx p`)).toHaveText('Zed');
 
-		// Four more make five in 3 s: the fifth rests the button; a sixth sends nothing. Resting is aria-disabled, not
-		// disabled, so the focus the taps put on it stays there.
-		for (let i = 0; i < 4; i++) await clap.click();
-		const nice = rx(fay, /^Nice!/);
-		await expect(nice).toHaveAttribute('aria-disabled', 'true');
-		await expect(nice).toBeFocused();
-		// Playwright waits on aria-disabled as on disabled; force lands the tap now, while it rests.
-		await nice.click({ force: true });
-		await fay.waitForTimeout(300);
-		expect(reacts.length).toBe(5);
-		await expect(fay.locator(RX).getByRole('button', { name: /^Clap for Zed/ })).toBeEnabled({ timeout: 3_000 });
+		// AT-CH-05 (NEW-08): five more in a row all go (batched into fewer ops, each carrying `n`); nothing rests.
+		for (let i = 0; i < 5; i++) await clap.click();
+		await expect.poll(() => reacts.reduce((a, r) => a + (r.n ?? 1), 0)).toBe(6);
+		await expect(clap).toBeEnabled();
+		await expect(clap).toBeFocused();
 		expect(await fay.evaluate(() => history.length)).toBe(entries);
 
 		await worker.stop();

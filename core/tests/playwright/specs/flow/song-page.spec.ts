@@ -24,7 +24,12 @@ async function room(world: World, w = 390, h = 844): Promise<{ worker: FakeWorke
 	await sam.setViewportSize({ width: w, height: h });
 	await sam.goto('/search?q=prayer');
 	await expectScreen(sam, 'G-06');
-	await sam.locator(READY).locator('li', { hasText: TITLE }).locator('button.open').click({ timeout: 15_000 });
+	// The results are ENC-NGSR-002's song rows, the canvas's below too.
+	await sam
+		.locator(READY)
+		.locator('[data-song-row]', { hasText: TITLE })
+		.locator('button.open')
+		.click({ timeout: 15_000 });
 	await expect(sam).toHaveURL(/\/search\/song\/[^/?]+$/);
 	await expect(sam.locator(PAGE).getByRole('heading', { level: 1 })).toHaveText(TITLE);
 	return { worker, sam };
@@ -47,8 +52,8 @@ test('AT-SR-07: a result pushes the Song page in Search: Add to the line, its pl
 		...(artist ? [en.song.page.artist(artist)] : []),
 		en.song.page.report
 	]);
-	// The tab bar stays, Discover lit (Search is Discover's), and no sheet is open.
-	await expect(sam.locator('[data-region="nav"] a[aria-current="page"]')).toHaveText(en.nav.discover);
+	// The tab bar stays, Search lit (ENC-NGSH-001's own tab), and no sheet is open.
+	await expect(sam.locator('[data-region="nav"] a[aria-current="page"]')).toHaveText(en.nav.search);
 	await expect(sam.locator('[data-region="song-sheet"]')).toHaveCount(0);
 	await p.getByRole('button', { name: en.search.row.add }).click();
 	await expect(toast(sam).getByText(new RegExp(`^Added ${TITLE}\\.`))).toBeVisible({ timeout: 10_000 });
@@ -78,19 +83,33 @@ test('AT-SR-08: Report a problem posts the report and comes back to the Song pag
 	await worker.stop();
 });
 
-test('ENC-NGSR-003: Save to a playlist and Sing it with someone open their sheets over the page', async ({ world }) => {
+test('AT-SR-09: Save to a playlist and Sing it with someone push their pages, and Back returns to the Song page', async ({
+	world
+}) => {
 	test.setTimeout(180_000);
 	const { worker, sam } = await room(world);
 	const url = sam.url();
+	const back = async () => {
+		await sam.getByRole('button', { name: en.nav.back }).click();
+		await expect(sam).toHaveURL(url);
+		await expect(sam.locator(PAGE).getByRole('heading', { level: 1 })).toHaveText(TITLE);
+	};
 	await sam.locator(PAGE).getByRole('button', { name: en.turn.yours.save }).click();
-	await expect(sam.getByRole('dialog', { name: en.song.saveTo })).toBeVisible();
-	await sam.goBack();
-	await expect(sam.getByRole('dialog', { name: en.song.saveTo })).toHaveCount(0);
+	await expect(sam).toHaveURL(`${url}/save`);
+	await expect(sam.locator('[data-region="save-page"]')).toBeVisible();
+	await expect(sam.getByRole('dialog')).toHaveCount(0);
+	await back();
 	await sam.locator(PAGE).getByRole('button', { name: en.duet.who.label }).click();
-	await expect(sam.locator('[data-region="duet-sheet"]')).toBeVisible();
-	await sam.goBack();
+	await expect(sam).toHaveURL(`${url}/duet`);
+	await expect(sam.locator('[data-region="duet-page"]')).toBeVisible();
 	await expect(sam.locator('[data-region="duet-sheet"]')).toHaveCount(0);
-	expect(sam.url()).toBe(url);
+	await back();
+	// A cold load has no history, so Back goes up to the song's page.
+	for (const leaf of ['save', 'duet']) {
+		await sam.goto(`${url}/${leaf}`);
+		await expect(sam.locator(`[data-region="${leaf}-page"]`)).toBeVisible();
+		await back();
+	}
 	await worker.stop();
 });
 

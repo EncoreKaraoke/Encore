@@ -1,7 +1,6 @@
-// C-14 Add songs to a crate (§5, §7, §11): what the sheet lists and how it talks to the server. The lists are pure;
-// the server calls are the defaults the sheet's caller may replace (the gallery does).
+// C-14 Add songs to a crate (§5, §7, §11): what the page lists and how it talks to the server. The lists are pure;
+// the server calls are the defaults the page's caller may replace (the component tests do).
 import type { CrateItemsOp, SearchLibraryResult, SearchOnlineResult, Shelf, Song } from '$lib/contract';
-import { MAX_ADD_MANY } from '$lib/contract/crates';
 import { api, request } from '$lib/party/api';
 
 /** At most this many rows show, history or matches (§3). */
@@ -37,13 +36,6 @@ function capped(songs: readonly Song[], inCrate: ReadonlySet<string>): Song[] {
 /** A row's state note after the artist, or none for a ready song (§3). */
 export function noteOf(state: Song['state']): 'needsPrep' | 'cant' | 'held' | null {
 	return state === 'prep' ? 'needsPrep' : state === 'cant' ? 'cant' : state === 'held' ? 'held' : null;
-}
-
-/** Ticks are kept by song id in the order they were made, which is the order they are added (§6). One add-many takes
- *  at most `MAX_ADD_MANY`, so a tick past that is refused, and the toast counts what was sent. */
-export function toggled(ticked: readonly string[], id: string): string[] {
-	if (ticked.includes(id)) return ticked.filter((x) => x !== id);
-	return ticked.length < MAX_ADD_MANY ? [...ticked, id] : [...ticked];
 }
 
 export type AddAnswer = { ok: true; undo: string } | { ok: false; code: 'locked' | 'not_found' | 'failed' };

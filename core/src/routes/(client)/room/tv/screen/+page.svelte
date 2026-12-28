@@ -15,10 +15,8 @@
 	import TvPreview from '$lib/client/room/TvPreview.svelte';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
-	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
+	import TvPills from '$lib/client/room/TvPills.svelte';
 	import { slotColour } from '$lib/components/enc/singer/singer';
-	import Clap from '$lib/components/enc/icons/Clap.svelte';
-	import Qr from '$lib/components/enc/icons/Qr.svelte';
 
 	type Field = keyof TvOnScreenSettings;
 
@@ -72,18 +70,16 @@
 <!-- What C-06 shows around the words, over C-04's picture (TvPreview's `overlay`). -->
 {#snippet pills()}
 	{#if on && next}
-		{#if on.next !== 'off'}
-			<span class="pill next" data-pill="next">{k.nextPill} <SingerChip person={next} size="sm" truncate /></span>
-		{/if}
-		{#if on.cheers}
-			<span class="pill cheers" data-pill="cheers"><Clap aria-hidden="true" />{k.cheers(party.cheers.people)}</span>
-		{/if}
-		{#if on.qr !== 'off' || on.code}
-			<span class="pill qr" data-pill={on.qr !== 'off' ? 'qr' : 'code'}
-				>{#if on.qr !== 'off'}<Qr aria-hidden="true" />{/if}<b>{code}</b></span
-			>
-		{/if}
-		{#if on.progress}<span class="bar" data-pill="progress"><i></i></span>{/if}
+		<TvPills
+			next={on.next !== 'off'}
+			cheers={on.cheers}
+			qr={on.qr !== 'off'}
+			code={on.code}
+			progress={on.progress}
+			person={next}
+			shownCode={code}
+			count={party.cheers.people}
+		/>
 	{/if}
 {/snippet}
 
@@ -149,59 +145,5 @@
 		z-index: 3;
 		padding-block: var(--enc-space-xs);
 		background: var(--enc-phase-bg);
-	}
-	/* The pills (C-06 §3): `rem`, capped so they stay inside the picture. Next and the
-	   QR sit in TvPreview's row under the lines, so the lines never run under them (#3816); cheers is up by the chip. */
-	.pill {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--enc-space-3xs);
-		max-width: 46%;
-		padding: var(--enc-space-3xs) var(--enc-space-xs);
-		border-radius: var(--enc-radius-pill);
-		background: var(--enc-color-surface-glass);
-		color: var(--enc-color-text-primary);
-		font-size: var(--enc-font-size-phone-min);
-		line-height: var(--enc-font-line-height-sign);
-		white-space: nowrap;
-		overflow: hidden;
-	}
-	.pill :global(svg) {
-		flex: none;
-		width: 1.1em;
-		height: 1.1em;
-	}
-	.cheers {
-		position: absolute;
-		top: 3cqi;
-		right: 3cqi;
-	}
-	/* Next takes the row the code leaves, not a fixed share, so a short name is whole at 320 (#4177); a long one
-	   still truncates. */
-	.next {
-		max-width: none;
-		min-width: 0;
-	}
-	/* The code never shrinks in the row; Next gives way (its name truncates). */
-	.qr {
-		flex: none;
-		margin-inline-start: auto;
-	}
-	.qr b {
-		font-family: var(--enc-font-family-sign);
-		letter-spacing: var(--enc-font-tracking-code);
-		text-transform: uppercase;
-	}
-	.bar {
-		position: absolute;
-		inset: auto 0 0;
-		height: 1.2cqi;
-		background: var(--enc-color-surface-base);
-	}
-	.bar i {
-		display: block;
-		width: 42%;
-		height: 100%;
-		background: var(--sc);
 	}
 </style>

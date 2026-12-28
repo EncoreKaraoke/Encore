@@ -38,21 +38,27 @@ test("#4599: a Search card for a song that fails to make stops saying it's getti
 	await startFakeWorker(world, { fail: 'stems' });
 	const phone = await world.openPhone('Kai');
 	await phone.goto('/search?q=bohemian');
+	// ENC-NGSR-002: a phone's result is a flat row, whose Add shows under the keyboard.
+	const row = phone.locator(`[data-region="search-results"] ${SEL.flatRow}`, { hasText: /bohemian/i }).first();
+	await row.getByRole('button', { name: /^Add / }).press('Enter');
 	const card = phone.locator(`[data-region="search-results"] ${SEL.songCard}`, { hasText: /bohemian/i }).first();
-	await card.locator('> button[data-kind]').first().click();
-	// The make fails within seconds; the card follows the song's live state, as the Now bar does.
+	// The make fails within seconds; the row follows the song's live state, as the Now bar does, and turns into the
+	// card that says it can't be made.
 	await expect(card).toContainText(enSongTags.cant, { timeout: 60_000 });
 	// #5160: no clock tag, with a make time or without one.
 	await expect(card).not.toContainText(/\d+ min|To make/);
 });
 
-test('#4600: with no TV, the TV check reads Not ready beside the subject, never "The TV is connected"', async ({
+// ENC-NGSET-003 took the checklist off Room settings: with no TV, its Screens row says so (AT-SET-09).
+test('#4600: with no TV, Room settings’ Screens reads None yet with its fix dot, never "The TV is connected"', async ({
 	world
 }) => {
 	const phone = await world.openPhone('Sam');
 	await phone.goto('/room');
-	const row = phone.locator('[data-check="tv"]');
-	await expect(row).toContainText(en.room.check.pill.notReady);
-	await expect(row.locator('.name')).toHaveText(en.room.check.tv.name);
-	await expect(row).not.toContainText('connected');
+	const row = phone
+		.locator('[data-region="room-group"]')
+		.getByRole('link', { name: new RegExp(`^${en.host.control.screens.label}`) });
+	await expect(row).toContainText(en.confirm.inRow.noneYet);
+	await expect(row.locator('[data-fix]')).toHaveCount(1);
+	await expect(phone.locator('[data-region="room-settings"]')).not.toContainText('connected');
 });

@@ -5,17 +5,16 @@
 </script>
 
 <script lang="ts">
-	// Every C10 state (02 C10): closed, open, the room pulse on Clap and on a folded reaction, the "Nice!" rest;
-	// offline (G-27 §5: the buttons stay, disabled, closed and open); and off (nothing playing, you're singing, or the
-	// room's reactions off), which renders nothing.
-	import CheerButton from './CheerButton.svelte';
+	// Every C10 state (02 C10): closed, open, the room pulse on Clap and on a folded reaction; offline (G-27 §5: the
+	// buttons stay, disabled, closed and open); and off (nothing playing, you're singing, or the room's reactions off),
+	// which renders nothing. NEW-08 dropped the "Nice!" rest.
 	import ReactionsAccordion, { type Reaction } from './ReactionsAccordion.svelte';
 
 	const SINGER = 'Theo';
 	let closed = $state(false);
 	let opened = $state(true);
 	let sent = $state<Reaction[]>([]);
-	const onreact = (r: Reaction) => (sent = [...sent, r]);
+	const onreact = (r: Reaction, n: number) => (sent = [...sent, ...Array<Reaction>(n).fill(r)]);
 </script>
 
 <div class="states">
@@ -30,9 +29,6 @@
 	</div>
 	<div data-state="room-folded">
 		<ReactionsAccordion open={false} roomReaction="fire" disabled={false} name={SINGER} onreact={onreact} />
-	</div>
-	<div data-state="resting">
-		<CheerButton name={SINGER} resting={true} onclick={() => {}} />
 	</div>
 	<div data-state="offline">
 		<ReactionsAccordion open={false} roomReaction={null} disabled={false} off name={SINGER} onreact={onreact} />

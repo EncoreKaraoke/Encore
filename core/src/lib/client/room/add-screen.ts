@@ -1,5 +1,5 @@
 // C-09 Add a screen (§5, §7, §11): what the sheet's QR plate shows, read off the party and the invite. Pure, so the
-// rules are unit-tested; AddScreenSheet renders them and PartyAddScreen feeds them.
+// rules are unit-tested; AddScreenBody renders them and AddScreenInvite feeds them.
 import type { Check, Screen } from '$lib/contract';
 import type { ScreenInvite } from '$lib/contract/screens';
 

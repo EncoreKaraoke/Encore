@@ -123,7 +123,7 @@ test.describe('previewed', () => {
 		await ask.locator('[data-cancel]').click();
 		await expect(leave).toBeVisible();
 		await leave.click();
-		await ask.getByRole('button', { name: en.you.home.groupLeave, exact: true }).click();
+		await ask.getByRole('button', { name: en.turn.yours.leaveYes, exact: true }).click();
 		await expect.poll(() => cmds.filter((c) => c.op.op === 'line.step-out').length).toBe(1);
 		await expect(toastSaying(sam, en.toast.leftLine)).toBeVisible({ timeout: 10_000 });
 		// Out of the line the row goes, and the page stays.

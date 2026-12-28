@@ -2,6 +2,9 @@ import { expect, test } from 'bun:test';
 import type { CrateSummary, Shelf } from '$lib/contract';
 import {
 	discoverBlocks,
+	featurable,
+	HOME_SHELVES,
+	isShelfId,
 	leadCrateOf,
 	leadOf,
 	moreCratesOf,
@@ -52,6 +55,30 @@ test('G-05 §7: shelves in the server’s order, with the crate tiles at the cra
 	// No marker (or no shelves at all): the tiles go after the song shelves.
 	expect(blockIds(discoverBlocks([shelf('room-loves', 8)], true))).toEqual(['room-loves', 'tiles']);
 	expect(blockIds(discoverBlocks([], true))).toEqual(['tiles']);
+});
+
+test('AT-W-30: a shelf this phone hid draws nothing, its crate or playlist tiles too, marker or not', () => {
+	const shelves = [shelf('room-loves', 8), shelf('crates', 0), shelf('sung-tonight', 3), shelf('your-playlists', 0)];
+	const hide =
+		(...ids: string[]) =>
+		(id: Shelf['id']) =>
+			ids.includes(id);
+	expect(blockIds(discoverBlocks(shelves, true, true, hide('room-loves')))).toEqual(['tiles', 'sung-tonight', 'lists']);
+	expect(blockIds(discoverBlocks(shelves, true, true, hide('crates', 'your-playlists')))).toEqual([
+		'room-loves',
+		'sung-tonight'
+	]);
+	expect(blockIds(discoverBlocks([shelf('room-loves', 8)], true, true, hide('crates')))).toEqual([
+		'room-loves',
+		'lists'
+	]);
+});
+
+test('AT-W-30: Home shelves lists every shelf once; only the crate shelves can be featured', () => {
+	expect(new Set(HOME_SHELVES).size).toBe(HOME_SHELVES.length);
+	expect(HOME_SHELVES.filter(featurable)).toEqual(['featured-crate', 'crates']);
+	expect(isShelfId('room-loves')).toBe(true);
+	expect(isShelfId('nope')).toBe(false);
 });
 
 test('G-05 §4: the lead shelf’s crate is the featured one, else the phase’s, and only when it is the shelf', () => {

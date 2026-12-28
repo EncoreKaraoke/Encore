@@ -80,10 +80,10 @@ async function frames(tv: Page, testInfo: TestInfo, name: string) {
 	await tv.setViewportSize({ width: 1920, height: 1080 });
 }
 
-/** The host taps "Show the night" in the Room hub's Tonight's moments, then T-11 on the TV. `shots`: the hub's row
- *  at 390 and 320 first, in the test's output. */
+/** The host taps "Show the night" in Room settings' Tonight group (ENC-NGSET-003), then T-11 on the TV. `shots`: the
+ *  row at 390 and 320 first, in the test's output. */
 async function showNight(host: Page, tv: Page, shots?: TestInfo): Promise<void> {
-	const button = host.locator('[data-region="room-hub-areas"]').getByRole('button', { name: /^Show the night/ });
+	const button = host.locator('[data-region="room-settings"]').getByRole('button', { name: /^Show the night/ });
 	for (const width of shots ? [320, 390] : [390]) {
 		await host.setViewportSize({ width, height: width === 320 ? 640 : 844 });
 		await host.goto('/room');

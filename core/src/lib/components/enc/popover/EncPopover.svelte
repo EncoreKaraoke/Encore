@@ -40,12 +40,15 @@
 			);
 		};
 		measure();
-		// The page under can still scroll or turn: the menu stays on its ⋯.
+		// The page under can still scroll or turn, or the ⋯'s row still be sliding (a swipe row's peek, eased back): the
+		// menu stays on its ⋯.
 		addEventListener('resize', measure);
 		addEventListener('scroll', measure, { capture: true, passive: true });
+		addEventListener('transitionend', measure, { capture: true });
 		return () => {
 			removeEventListener('resize', measure);
 			removeEventListener('scroll', measure, { capture: true });
+			removeEventListener('transitionend', measure, { capture: true });
 		};
 	});
 

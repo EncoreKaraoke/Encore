@@ -1,7 +1,7 @@
-<!-- G-29 You (/you): your chip and party, then four groups of C13 rows: Tonight's room (Room settings, with the host's
-  line and the setup checks to fix), About you (name, account, nights, playlists), This phone (phone settings,
-  help) and Leave (G-37's three confirms). Renders from the party store; the one fetch is the nights count (D-35), "–"
-  until it answers; nothing else here writes.
+<!-- G-29 You (/you): your chip and party, then About you's C13 rows (name, account, nights, playlists; Room settings'
+  door is the Room tab's ⚙ alone, AT-SET-13). This phone's switches, Help and Leave are Profile's, and Log out and
+  Delete your history are Account's, each asked in its row (ENC-NGSET-011). Renders from the party store; the fetches are the nights count (D-35), "–"
+  until it answers, and the hero's stats line (NEW-06); nothing here writes.
   See docs/FRONTEND.md#g-29-you and #leave-log-out-delete-history-g-37. -->
 <script module lang="ts">
 	/** The row link that last opened a sub-page, so Back lands on it (§6). The page mounts again on return. */
@@ -9,59 +9,35 @@
 </script>
 
 <script lang="ts">
-	import { untrack, type Component } from 'svelte';
-	import { page } from '$app/state';
-	import { afterNavigate, goto } from '$app/navigation';
-	import { resolve } from '$app/paths';
+	import { untrack } from 'svelte';
+	import { afterNavigate } from '$app/navigation';
 	import { t } from '$lib/copy';
-	import { api } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';
-	import { device } from '$lib/client/device.svelte';
+	import { request } from '$lib/party/api';
+	import type { MeStats } from '$lib/party/phone-view';
 	import { playlists } from '$lib/client/playlists/playlists.svelte';
-	import { forgetThisPhone, ownerOf } from '$lib/client/playlists/cache';
-	import { toFixOf } from '$lib/client/nowbar/from-party';
-	import { finishMoment } from '$lib/client/shell/history.svelte';
+	import { ownerOf } from '$lib/client/playlists/cache';
 	import { focusPageHeading } from '$lib/components/enc/page-heading';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
+	import TabHeader from '$lib/client/nav/TabHeader.svelte';
 	import DiscoverBack from '$lib/client/wide/DiscoverBack.svelte';
-	import { loadNights, nightsCount, nightsDeleted } from './nights';
-	import { leaveOutcome } from './leave';
-	import { toast } from '$lib/components/enc/toast/toast';
-	import { sheetsClosed } from '$lib/components/enc/sheet/back-hold';
-	import Check from '$lib/components/enc/icons/Check.svelte';
+	import { hereAll } from '$lib/client/wide/here';
+	import { loadNights, nightsCount } from './nights';
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
-	import Close from '$lib/components/enc/icons/Close.svelte';
 	import Heart from '$lib/components/enc/icons/Heart.svelte';
-	import Info from '$lib/components/enc/icons/Info.svelte';
+	import Mic from '$lib/components/enc/icons/Mic.svelte';
 	import Moon from '$lib/components/enc/icons/Moon.svelte';
-	import Settings from '$lib/components/enc/icons/Settings.svelte';
 	import Star from '$lib/components/enc/icons/Star.svelte';
 	import User from '$lib/components/enc/icons/User.svelte';
-	import { announceSession } from '$lib/session-channel';
 
-	const h = t.you.home;
+	const h = $derived(hereAll(t.you.home));
 	const me = $derived(party.me ? party.personView(party.me.singerId) : null);
-	const online = $derived(party.connection === 'online');
 
-	// §5: who holds the room, for the Room settings helper. " · n locked" only when something is; none with no host.
-	const host = $derived(party.room?.host ?? null);
-	const roomHint = $derived.by(() => {
-		if (!host) return undefined;
-		if (party.me?.isHost) return t.host.take.youTitle;
-		const name = party.people.get(host.by.singerId)?.firstName ?? t.state.someone;
-		return h.roomOtherHost(name, host.locks.length);
-	});
-	// #5195: the host's to fix; a guest isn't who sets the room up. Room settings itself still lists the checks.
-	const toFix = $derived(
-		party.me?.isHost || party.me?.isAdmin ? toFixOf(party.room, device.hiddenOn(party.room?.nightId)) : 0
-	);
 	const accountValue = $derived(
 		party.me?.hasLogin ? h.accountLogin : party.me?.kept ? h.accountKept : t.room.sheet.tonight
 	);
-	// D-35's session and history routes are a kept phone's (403 otherwise), so both rows need it.
-	const kept = $derived(!!party.me?.kept);
 
 	// D-35: the nights count, the page's one fetch, shared with G-33 (#4017): the phone's cached count at once, else "–"
 	// until it answers; a failed read keeps what was cached (no error for a count).
@@ -75,86 +51,14 @@
 	});
 	const playlistCount = $derived(playlists.list ? String(playlists.list.length) : '–');
 
-	/** A G-37 confirm's copy as Confirm's props; one open when the phone goes offline waits, saying why (S-06). */
-	const confirmOf = (c: { title: string; body: string; yes: string }, icon: Component = Close) => ({
-		title: c.title,
-		body: c.body,
-		confirmLabel: c.yes,
-		// The prototype's icon on the danger button: `close`, or `user` for Log out (02 C9).
-		icon,
-		// §3: danger rows, a red icon and label and no chevron (C-SET-06).
-		danger: true,
-		offline: !online
-	});
-
-	/** Off the room: this phone forgets them and goes to /join (AR-30: Back never reaches /you with it again). */
-	async function toJoin(code: string | undefined): Promise<void> {
-		// Their playlist copies go with them, before the next guest on this phone can read them (#2645 review).
-		forgetThisPhone();
-		// G-02's Back goes to the room's G-01.
-		await goto(resolve('/join'), { replaceState: true, ...(code ? { state: { left: code } } : {}) });
-		// #996: this phone's other tabs hear it at once (`session.ts` asks the guard again). After the move, so this
-		// tab's own ask can't race it.
-		announceSession();
-	}
-	// G-37's three, through the server, never queued offline (AR-23). False when the phone was no longer in the room:
-	// it goes to /join as Leave does, not to a Couldn't save that can never succeed (#5369).
-	async function post(run: () => ReturnType<typeof api.post>): Promise<boolean> {
-		const code = party.room?.code;
-		const res = await run();
-		if (res.ok) return true;
-		if (res.code !== 'not_joined') throw res;
-		await toJoin(code);
-		return false;
-	}
-	// The confirm closes once its action returns: a toast shown after that is placed at the dock, not where a sheet
-	// still showing would put it, at the top over the page (#5364).
-	// §6: focus goes back to the row that opened the confirm; after Log out or Delete history that row is gone or off,
-	// so the page's heading takes it rather than the body (#4980).
-	const afterConfirm = (fn: () => void) =>
-		void sheetsClosed().then(() => {
-			fn();
-			if (document.activeElement === document.body) focusPageHeading();
-		});
-	async function leave(): Promise<void> {
-		// Read before the request: the leave can clear the room from `party` before it returns.
-		const code = party.room?.code;
-		if (leaveOutcome(await api.post('/api/room/leave')) === 'ended') {
-			// The night ended while this phone slept: S-07, not a dead-end Couldn't save (#4976). The confirm closes as
-			// the page goes.
-			await finishMoment('/ended');
-			announceSession();
-			return;
-		}
-		await toJoin(code);
-		// After the move, so /join's toaster shows it at the top (C-TST-01).
-		toast.info(t.toast.you.left, { icon: Check });
-	}
-	async function logOut(): Promise<void> {
-		if (!(await post(() => api.delete('/api/me/session', {})))) return;
-		// This phone forgets you: your playlists' copies go, no Log out row, and Account reads Tonight (§5).
-		forgetThisPhone();
-		party.applyDelta({ type: 'me.patch', patch: { kept: false, hasLogin: false } });
-		afterConfirm(() => toast.info(t.toast.you.loggedOut, { icon: Check }));
-	}
-	async function deleteHistory(): Promise<void> {
-		if (!(await post(() => api.delete('/api/me/history', {})))) return;
-		if (party.me) nightsDeleted(party.me.singerId);
-		afterConfirm(() => toast.info(t.toast.you.historyDeleted, { icon: Check }));
-	}
-
-	// D-32 `?state=confirm-leave|confirm-logout|confirm-delhist` (01 §7.1): the parity pairs open that confirm on load,
-	// once its row can be pressed (the socket is up, and Delete history has its count).
-	const states = page.url.searchParams.get('state')?.split(',') ?? [];
-	let opening = $state(['leave', 'logout', 'delhist'].find((r) => states.includes(`confirm-${r}`)) ?? null);
+	// NEW-06 (AT-BE-07): the hero's stats line, absent until it answers, on a failure, and with no history (all 0).
+	let stats = $state<MeStats | null>(null);
+	const statsLine = $derived(
+		stats && (stats.songs || stats.nights || stats.cheers) ? h.stats(stats.songs, stats.nights, stats.cheers) : null
+	);
 	$effect(() => {
-		if (!opening || !online || (opening !== 'leave' && !kept) || (opening === 'delhist' && !nights)) return;
-		const button = document.querySelector<HTMLButtonElement>(
-			`[data-region="group-leave"] [data-row="${opening}"] button:not(:disabled)`
-		);
-		if (!button) return;
-		opening = null;
-		button.click();
+		if (party.me?.singerId)
+			untrack(() => void request<MeStats>('/api/me/stats').then((r) => (stats = r.ok ? r.data : null)));
 	});
 
 	// §6: arriving, focus is on the heading; Back from a sub-page puts it on the row that opened it (#4980).
@@ -171,34 +75,19 @@
 </script>
 
 <main data-screen="G-29" class="g29" onclickcapture={noteOpener}>
-	<div class="top" data-region="page-header">
-		<DiscoverBack />
-		<h1 tabindex="-1">{t.nav.you}</h1>
-	</div>
+	<!-- S-01-AT-06: the banner above the head, so Try again comes before the avatar in focus order (as on Singing). -->
 	<ScreenBanner />
+	<TabHeader title={t.nav.you}>
+		{#snippet lead()}<DiscoverBack />{/snippet}
+	</TabHeader>
 
 	{#if me}
 		<div class="me" data-region="me">
 			<span class="mechip"><SingerChip person={me} size="lg" showHost={!!party.me?.isHost} /></span>
+			{#if statsLine}<p class="stats" data-region="stats">{statsLine}</p>{/if}
 			{#if party.room?.name}<p>{h.at(party.room.name)}</p>{/if}
 		</div>
 	{/if}
-
-	<div data-region="group-room">
-		<!-- R5-40: one row, no heading. -->
-		<SettingsGroup>
-			<SettingsRow
-				label={t.room.hub.title}
-				helper={roomHint}
-				icon={Settings}
-				control={{
-					kind: 'navigate',
-					href: '/room',
-					...(toFix ? { tag: { variant: 'warn', label: h.toFix(toFix) } } : {})
-				}}
-			/>
-		</SettingsGroup>
-	</div>
 
 	<div data-region="group-about">
 		<SettingsGroup title={h.groupAbout} level={2}>
@@ -212,6 +101,7 @@
 				icon={Star}
 				control={{ kind: 'navigate', href: '/you/account', value: accountValue }}
 			/>
+			<SettingsRow label={t.search.sungBefore} icon={Mic} control={{ kind: 'navigate', href: '/you/sung' }} />
 			<SettingsRow
 				label={t.you.nights.title}
 				icon={Moon}
@@ -224,51 +114,6 @@
 			/>
 		</SettingsGroup>
 	</div>
-
-	<div data-region="group-phone">
-		<SettingsGroup title={h.groupPhone} level={2}>
-			<SettingsRow label={t.you.phone.title} icon={Settings} control={{ kind: 'navigate', href: '/you/phone' }} />
-			<SettingsRow label={t.you.help.title} icon={Info} control={{ kind: 'navigate', href: '/you/help' }} />
-		</SettingsGroup>
-	</div>
-
-	<div data-region="group-leave">
-		<SettingsGroup title={h.groupLeave} level={2}>
-			<div data-row="leave">
-				<SettingsRow
-					label={t.confirm.leave.yes}
-					icon={Close}
-					offline={!online}
-					control={{
-						kind: 'destructive',
-						confirm: { ...confirmOf(t.confirm.leave), onconfirm: leave }
-					}}
-				/>
-			</div>
-			{#if kept}
-				<div data-row="logout">
-					<SettingsRow
-						label={h.logout}
-						icon={Close}
-						offline={!online}
-						control={{ kind: 'destructive', confirm: { ...confirmOf(t.confirm.logout, User), onconfirm: logOut } }}
-					/>
-				</div>
-				<div data-row="delhist">
-					<SettingsRow
-						label={h.delhist}
-						icon={Close}
-						disabledReason={nights === 0 ? h.noHistory : undefined}
-						offline={!online}
-						control={{
-							kind: 'destructive',
-							confirm: { ...confirmOf(t.confirm.delhist), onconfirm: deleteHistory }
-						}}
-					/>
-				</div>
-			{/if}
-		</SettingsGroup>
-	</div>
 </main>
 
 <style>
@@ -279,21 +124,6 @@
 		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
 		min-width: 0;
 	}
-	.top {
-		display: flex;
-		align-items: center;
-		gap: var(--enc-space-sm);
-		min-height: var(--enc-size-tap);
-	}
-	h1 {
-		margin: 0;
-		font-family: var(--enc-font-family-sign);
-		font-weight: var(--enc-font-weight-bold);
-		font-stretch: condensed;
-		font-size: var(--enc-font-size-phone-page);
-		line-height: var(--enc-font-line-height-tight);
-		outline: none;
-	}
 	/* §3: the chip pulled up under the title, the party's line under it. */
 	.me {
 		display: grid;
@@ -301,20 +131,13 @@
 		justify-items: start;
 		margin-top: calc(var(--enc-space-md) * -1);
 	}
-	/* The Leave rows' hooks take no box, so each row is the card's own child, with no divider between (C13, as G-36). */
-	[data-row] {
-		display: contents;
-	}
 	.me p {
 		margin: 0;
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}
-	/* 320: the title and the chip's name step down. */
+	/* 320: the chip's name steps down. */
 	@media (width <= 22.5em) {
-		h1 {
-			font-size: var(--enc-font-size-phone-title);
-		}
 		.mechip :global(.chip.lg) {
 			font-size: var(--enc-font-size-phone-label);
 		}
@@ -338,12 +161,12 @@
 			padding-left: var(--lead);
 			padding-right: max(var(--enc-space-xl), 100% - var(--lead) - var(--enc-size-phone) * 1.8);
 		}
-		/* The title at display size, as the prototype's `.scr>.bd>.top>h2.big`. */
-		h1 {
-			font-size: var(--enc-font-size-phone-display);
-		}
 		.mechip :global(.chip.lg) {
 			box-shadow: none;
+		}
+		/* The canvas's Yours row already carries the counts. */
+		.stats {
+			display: none;
 		}
 	}
 </style>

@@ -13,12 +13,19 @@ type PlateAsk = { kind: 'other'; name: string; ask: RoomControl | 'host' };
 /** One ask at a time: a double tap sends one POST and shows one toast (#5127). */
 let asking = false;
 
-export async function askHost(view: HostCardView | PlateAsk): Promise<void> {
-	if (view.kind !== 'other' || asking) return;
+/** True once the host has the ask (a cooldown means they already do). `inRow`: Room settings' host row says
+ *  "Asked {Name}" itself (AT-SET-12), so there is no toast to repeat it. */
+export async function askHost(view: HostCardView | PlateAsk, o: { inRow?: boolean } = {}): Promise<boolean> {
+	if (view.kind !== 'other' || asking) return false;
 	asking = true;
 	const res = await api.post('/api/room/host/ask', { control: view.ask }).finally(() => (asking = false));
-	if (!res.ok && res.code !== 'cooldown') return void toast.fail(t.state.couldntSave);
+	if (!res.ok && res.code !== 'cooldown') {
+		toast.fail(t.state.couldntSave);
+		return false;
+	}
+	if (o.inRow) return true;
 	const what = view.ask === 'host' ? t.host.take.beingHost : t.room.hostCard.what(view.ask);
 	const meId = party.me?.singerId;
 	toast.info(t.toast.host.asked(view.name, (meId && party.people.get(meId)?.firstName) || t.state.someone, what));
+	return true;
 }

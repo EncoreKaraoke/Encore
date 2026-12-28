@@ -103,14 +103,17 @@ test.describe('with no join address', () => {
 		const http = row(page, h.needs.http.title);
 		await http.getByRole('button', { name: h.hide }).click();
 		await expect(http).toContainText(/Hidden on phones by .+ \((host|admin)\)/);
-		await guest.goto('/room');
-		// The lean H-04 row (#3689): the join check wears the Skipped tag instead of a line.
-		const skipped = guest.locator('[data-check="join"][data-look="skipped"]');
-		await expect(skipped).toBeVisible();
-		await expect(skipped).toContainText('Skipped');
+		// ENC-NGSET-003 took Ready for tonight off the phone, so the guest's own read of the checks says it: the join
+		// check is hidden for the room, then back once Undo lands.
+		const joinHidden = async () => {
+			const res = await guest.request.get('/api/room/checks');
+			const checks = ((await res.json()) as { data: { id: string; hiddenForRoom?: unknown }[] }).data;
+			return Boolean(checks.find((c) => c.id === 'join')?.hiddenForRoom);
+		};
+		await expect.poll(joinHidden).toBe(true);
 		await undo(page).click();
 		await expect(http.getByRole('button', { name: h.hide })).toBeVisible();
-		await expect(skipped).toHaveCount(0);
+		await expect.poll(joinHidden).toBe(false);
 	});
 });
 
