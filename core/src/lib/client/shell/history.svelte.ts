@@ -74,9 +74,19 @@ export const openPlaylistName = (id?: string): void =>
 export const openPlaylistNameFor = (song: string, saveCold: boolean): void =>
 	pushState('', { sheet: 'playlist-name', song, ...(saveCold ? { saveCold: true } : {}) });
 
-/** G-15: Save to playlist for `song`, at its shallow `/save/[mediaId]` over the song sheet. Back returns to it. */
-export const openSaveSheet = (song: string): void =>
+/** ENC-NGW-008: on the canvas Save and Sing it with someone are centre pages, pushed with their own URLs. */
+const savePage = (song: string): string => resolve('/(client)/search/song/[mediaId]/save', { mediaId: song });
+function duetPage(song: string, turn?: string): string {
+	const href = resolve('/(client)/search/song/[mediaId]/duet', { mediaId: song });
+	return turn ? `${href}?turn=${encodeURIComponent(turn)}` : href;
+}
+
+/** G-15: Save to playlist for `song`, at its shallow `/save/[mediaId]` over the song sheet. Back returns to it. On the
+ *  canvas, the Save page. */
+export function openSaveSheet(song: string): void {
+	if (layout.canvas) return pushTo(savePage(song));
 	pushState(`/save/${encodeURIComponent(song)}`, { sheet: 'save', song });
+}
 
 /** A cold load's sheet, on its own entry. The callers run in `afterNavigate`'s `enter`, which Kit 2.68 calls before
  *  its router is up: `replaceState` there breaks Kit's contract, and a dev build throws "Cannot call replaceState(...)
@@ -93,8 +103,17 @@ export const openReportSheetCold = (song: string): void => writeOnLoad({ sheet: 
 /** ENC-NGW-003 (#6040): a cold load of `/now` on the canvas is Now in place on this same entry over Discover. */
 export const openNowInPlaceCold = (): void => writeOnLoad({ nowv: true, cold: true });
 
-/** G-15: a cold load of `/save/[mediaId]`: the sheet opens on this same entry over Discover (AR-32). */
-export const openSaveSheetCold = (song: string): void => writeOnLoad({ sheet: 'save', song, cold: true });
+/** On the canvas, a cold sheet URL becomes its centre page on the same entry, so Back still leaves the app's entry. */
+function toPageOnLoad(href: string): void {
+	queueMicrotask(() => void goto(href, { replaceState: true }));
+}
+
+/** G-15: a cold load of `/save/[mediaId]`: the sheet opens on this same entry over Discover (AR-32); on the canvas,
+ *  the Save page. */
+export function openSaveSheetCold(song: string): void {
+	if (layout.canvas) return toPageOnLoad(savePage(song));
+	writeOnLoad({ sheet: 'save', song, cold: true });
+}
 
 /** AR-32: a sheet that takes the open sheet's place (G-10 → Report), so Done or Back returns to the page beneath. It
  *  keeps the song it is about, and a cold load's mark. */
@@ -148,8 +167,10 @@ export function openSongSheet(id: string, replace = false): void {
 
 /** G-28: Sing together at `/duet/[mediaId]`, in the song sheet's place (one sheet at a time), so Back returns to the
  *  page beneath; `push` for the declined toast's Ask someone else, over whatever page is up. A cold mark carries over.
- *  `turn`: Your song's own turn, already in the line, which the ask goes on (ENC-NGNOW-005). */
+ *  `turn`: Your song's own turn, already in the line, which the ask goes on (ENC-NGNOW-005). On the canvas, the Sing it
+ *  with someone page, always pushed. */
 export function openDuetSheet(id: string, push = false, turn?: string): void {
+	if (layout.canvas) return pushTo(duetPage(id, turn));
 	const path = `/duet/${encodeURIComponent(id)}`;
 	const state = {
 		sheet: 'duet',
@@ -170,8 +191,10 @@ export function openInviteSheet(songId: string, turnId: string): void {
 	else replaceState(path, { ...state, ...(page.state.cold ? { cold: true } : {}) });
 }
 
-/** A cold load of `/duet/…` (AR-32): Discover renders and the sheet opens over it on this same entry. */
+/** A cold load of `/duet/…` (AR-32): Discover renders and the sheet opens over it on this same entry. On the canvas, an
+ *  ask (no invite) is the Sing it with someone page. */
 export function openDuetCold(songId: string, invite: string | null): void {
+	if (layout.canvas && !invite) return toPageOnLoad(duetPage(songId));
 	writeOnLoad({ sheet: invite ? 'duet-invite' : 'duet', song: songId, ...(invite ? { invite } : {}), cold: true });
 }
 

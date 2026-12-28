@@ -2560,7 +2560,9 @@ C9's `ResponsiveSheet`, the pick row `WhoRow.svelte`, the rules in `duet.ts` (un
 `duet-toasts.svelte.ts`.
 
 - **The phone's page (ENC-NGSR-004):** on a phone, Search's ⋯ › Sing it with someone pushes `DuetPage.svelte` at
-  `/search/song/[mediaId]/duet`; the canvas keeps the sheet. Under Who with, each person is a flat `SettingsRow`
+  `/search/song/[mediaId]/duet`. On the canvas every Sing it with someone is this page, a centre page (ENC-NGW-008;
+  `openDuetSheet` pushes it, Your song's with `?turn=`, and a cold ask `/duet/…` becomes it); answering an invite keeps
+  the sheet. Under Who with, each person is a flat `SettingsRow`
   (name over "here now", an `action` row with a chevron), then the open call. One tap asks; once the ack lands the page
   says "Invite sent to {name}" with Ask someone else, and the toast keeps its Undo. A tap that beats the offline dim
   queues the Add (AR-23; `send` answers `queued`) and the row stops waiting. The Song page's Sing it with someone row
@@ -2933,8 +2935,9 @@ D-36's `savedIn`) pushes it with `openSaveSheet`, so Back returns to the song sh
 renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes home.
 
 - **The phone's Save page (ENC-NGSR-004):** on a phone, Search's ⋯ › Save to a playlist pushes
-  `SavePage.svelte` at `/search/song/[mediaId]/save` (`EncPushPage`, headed by the song, `SongPushHead`); the canvas
-  keeps the sheet. Each list is a flat `SettingsRow` (name over count, a switch, `draft` so the row shows no Saving…).
+  `SavePage.svelte` at `/search/song/[mediaId]/save` (`EncPushPage`, headed by the song, `SongPushHead`). On the
+  canvas every Save is this page, a centre page (ENC-NGW-008; `openSaveSheet` pushes it, and a cold `/save/…` becomes
+  it). Each list is a flat `SettingsRow` (name over count, a switch, `draft` so the row shows no Saving…).
   New playlist opens the name field and Create and save in place, which makes the list with the song in it
   (`SaveState.create`). If the list is made but the song's PUT fails, it toasts "Couldn't save" and closes the field;
   the new list stays, empty. The Song page's Save to a playlist row pushes it too (AT-SR-09), and a cold load's Back
