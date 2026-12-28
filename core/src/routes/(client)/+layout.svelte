@@ -42,6 +42,7 @@
 	import { currentPlace, type Place } from '$lib/client/nav/place';
 	import WakingRoom from '$lib/client/moment/WakingRoom.svelte';
 	import SingingOverlay from '$lib/client/turn/SingingOverlay.svelte';
+	import UpBanner from '$lib/client/turn/UpBanner.svelte';
 	import { party } from '$lib/party/store.svelte';
 
 	let { data, children } = $props();
@@ -242,6 +243,7 @@
 				room={room}
 				deck={deck}>{@render children()}</PhoneShell
 			>
+			<UpBanner />
 		{/if}
 		{#if songSheet.component && songId}
 			{#key songId}<songSheet.component id={songId} onclose={closeOverlay} />{/key}

@@ -123,6 +123,8 @@ const LOOK_ALIKES: Record<string, string[]> = {
 	'Not yet': ['toast.phase.notYet', 'wide.turn.notYet'],
 	// Can't make songs' mark on a song of yours, and the Your song page's title (ENC-NGNOW-005).
 	'Your song': ['state.cantMake.yours', 'turn.yours.title'],
+	// ENC-NGSET-006: a crate's settings page title, and the canvas's by line for a crate with no maker (ENC-NGW-006).
+	Crate: ['room.crateEdit.title', 'crate.kind'],
 	// ENC-NGSET-004: the TV's Next pill switch on TV and sound, and what a screen shows (the board).
 	'Up next': ['room.tvSound.upNext', 'room.screen.board'],
 	// ENC-NGSET-005: Forget's safe answer, and Account's group heading.

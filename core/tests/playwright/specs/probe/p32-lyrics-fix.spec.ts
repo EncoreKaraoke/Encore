@@ -133,6 +133,7 @@ async function startSampling(tv: Page): Promise<void> {
 		};
 		let last = markOf();
 		let lastText = page.cur()?.text;
+		let lastRow = page.cur()?.row;
 		// The layout shift counted is the swaps' own: each shift goes to the change just before it, a swap or a line
 		// change. Every line change moves the stack (the sung row grows), so a line's shift is not a swap's. Each change
 		// is stamped when it happens and each shift by its own frame (`startTime`): the observer reports a frame late,
@@ -152,14 +153,19 @@ async function startSampling(tv: Page): Promise<void> {
 		};
 		new MutationObserver(() => {
 			const mark = markOf();
-			const text = page.cur()?.text;
+			const at = page.cur();
+			const text = at?.text;
 			if (!mark) return;
 			if (mark !== last) {
 				last = mark;
 				changes.push({ at: performance.now(), kind: 'swap' });
-				if (!(mark in w.swaps)) w.swaps[mark] = midLine();
+				// A swap that comes with a line change is between lines: the engine arms the new line's wipe a task before
+				// the stage moves to it, so a loaded TV reads that line already under way (#6106). Only a swap on the same
+				// row can be mid-word.
+				if (!(mark in w.swaps)) w.swaps[mark] = at?.row === lastRow && midLine();
 			} else if (text !== lastText) changes.push({ at: performance.now(), kind: 'line' });
 			lastText = text;
+			lastRow = at?.row;
 		}).observe(document.body, { childList: true, subtree: true, characterData: true });
 		new PerformanceObserver((list) => {
 			for (const e of list.getEntries() as unknown as { value: number; startTime: number; sources: Moved[] }[])

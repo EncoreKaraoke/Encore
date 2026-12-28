@@ -170,7 +170,8 @@ test('AT-CH-01: one guest sends 200 cheers: none refused, a total of 200, and th
 
 	for (const c of [tv, fan]) c.ws.close();
 	await Bun.sleep(100);
-});
+	// About 4 s of real sleeps, so under CI load it passed bun's default 5 s (#6181).
+}, 15_000);
 
 test('AT-CH-02/03: 30 guests cheering: one cheers delta a second with the counts, and the total at the song end', async () => {
 	const app = getApp();

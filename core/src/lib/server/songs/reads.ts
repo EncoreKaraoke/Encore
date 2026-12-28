@@ -1,12 +1,12 @@
 // D-36's reads (#5577): Surprise me, for `/api/room/surprise` and G-05 Discover's load (whether the button shows), and
-// a song's detail, for `/api/songs/{mediaId}` and G-28's load (whether the song is known).
-import type { Song, SongDetail } from '$lib/contract';
+// a song's detail, for `/api/songs/{mediaId}` and G-28's load (whether the song is known); an artist's songs.
+import type { ArtistSongs, Song, SongDetail } from '$lib/contract';
 import { getApp } from '../app';
 import { roomCallerOf } from '../http/caller';
 import { localFixtureCaller } from '../loopback';
 import { fixtureFirst } from '../reads/fixture-first';
 import { readFail, readOk, type Read, type ReadEvent } from '../reads/result';
-import { songDetail, surprise } from './catalog';
+import { artistSongs, songDetail, surprise } from './catalog';
 import { missedSong } from './http';
 
 /** A small seeded generator (mulberry32): the same seed, the same picks. */
@@ -48,4 +48,14 @@ export function songRead(event: ReadEvent, id: string): Read<SongDetail> {
 		const detail = songDetail(app, { singerId: c.me.id, owner: c.owner }, id);
 		return detail ? readOk(detail) : missedSong(app);
 	});
+}
+
+/** ENC-NGSR-005's artist list, for `/api/songs/artist/{name}`: their songs here, ready ones first. Joined; an artist
+ *  with no song here is `404`. shortcut: no fixture room answers it, so a preview's list is the real box's. */
+export function artistRead(event: ReadEvent, name: string): Read<ArtistSongs> {
+	const c = roomCallerOf(event.locals.caller);
+	if (!c) return readFail(401, 'not_joined');
+	const app = getApp();
+	const list = artistSongs(app, name, c.me.id);
+	return list ? readOk(list) : missedSong(app);
 }

@@ -1,138 +1,60 @@
 <!-- G-10 Report a lyrics problem (D-29): in the song sheet's place at `/song/[mediaId]/report`. Pick what's wrong (a
   radio group, one tab stop, arrows move), add a note if you like, send it to the box's admin. Sent (or already sent,
   409) thanks you and offers Done; a failure, offline included, keeps the note and offers Try again. It is not an
-  own-line op, so it never waits offline (§5). -->
+  own-line op, so it never waits offline (§5). The canvas has it as a centre page instead (ReportPage). -->
 <script lang="ts">
-	import { tick } from 'svelte';
 	import { t } from '$lib/copy';
-	import { party } from '$lib/party/store.svelte';
-	import { request } from '$lib/party/api';
-	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
+	import { Alert, AlertDescription } from '$lib/components/ui/alert';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
 	import SheetActions from '$lib/components/enc/sheet/SheetActions.svelte';
-	import TickRow from '$lib/components/enc/tick-row/TickRow.svelte';
-	import AlertIcon from '$lib/components/enc/icons/Alert.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
-	import { REASONS, reportBody, sentFrom, type Reason } from './report';
-	import { songName, type SongName } from './detail';
+	import ReportFields from './ReportFields.svelte';
+	import { ReportState } from './report-state.svelte';
 
 	// `line`: the lyric line on screen when the guest opened this from their song (/turn); sent, never shown.
 	let { id, line = null, onclose }: { id: string; line?: string | null; onclose: () => void } = $props();
 	const r = t.song.report;
-
-	// The sub line names the song: the store's copy when it has one, else the detail's (D-36).
-	let named = $state<SongName | null>(null);
-	$effect(() => {
-		const asked = id;
-		void songName(asked).then((n) => {
-			if (asked === id) named = n;
-		});
-	});
-
-	let reason = $state<Reason | null>(null);
-	let note = $state('');
-	let sending = $state(false);
-	let outcome = $state<'sent' | 'failed' | null>(null);
-	const noteId = $props.id();
-
-	let group = $state<HTMLElement | null>(null);
-	/** Arrows move and select (a radio group, §6); the group is one tab stop. */
-	function onKey(e: KeyboardEvent): void {
-		const step =
-			e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
-		if (!step) return;
-		e.preventDefault();
-		const at = reason ? REASONS.indexOf(reason) : -1;
-		pick(REASONS[(at + step + REASONS.length) % REASONS.length]!);
-		void tick().then(() => group?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus());
-	}
-	function pick(next: Reason): void {
-		reason = next;
-		if (outcome === 'failed') outcome = null;
-	}
-
-	async function send(): Promise<void> {
-		if (!reason || sending) return;
-		// Offline it fails at once to its plate (§5): a report never waits on the phone.
-		if (party.connection !== 'online') {
-			outcome = 'failed';
-			return;
-		}
-		sending = true;
-		const ctl = new AbortController();
-		const timer = setTimeout(() => ctl.abort(), 10_000);
-		const res = await request(`/api/songs/${encodeURIComponent(id)}/lyrics-report`, {
-			method: 'POST',
-			body: JSON.stringify(reportBody(reason, note, line)),
-			signal: ctl.signal
-		});
-		clearTimeout(timer);
-		sending = false;
-		outcome = sentFrom(res) ? 'sent' : 'failed';
-	}
+	const report = new ReportState(
+		() => id,
+		() => line
+	);
 </script>
 
 <ResponsiveSheet
 	open={true}
-	title={outcome === 'sent' ? r.sentTitle : r.title}
-	subtitle={named ? r.sub(named.title, named.artist) : undefined}
+	title={report.outcome === 'sent' ? r.sentTitle : r.title}
+	subtitle={report.sub}
 	size="tall"
 	data-region="report-sheet"
 	onclose={onclose}
 >
 	<!-- The body's column (app.css `.sbody`): `gap-base` between its parts, in the page's own ink. -->
 	<div class="stack">
-		{#if outcome === 'sent'}
+		{#if report.outcome === 'sent'}
 			<Alert variant="ok" role="status" data-plate="sent">
 				<Check aria-hidden="true" />
 				<AlertDescription><b>{r.sentLead}</b></AlertDescription>
 			</Alert>
 		{:else}
-			<p class="intro">{r.intro}</p>
-			<div class="picks" role="radiogroup" aria-label={r.group} bind:this={group} tabindex="-1" onkeydown={onKey}>
-				{#each REASONS as k (k)}
-					{@const on = reason === k}
-					<!-- The prototype's `.pick`: the reason in bold, its round check at the row's end. -->
-					<TickRow kind="radio" on={on} tabindex={on || (!reason && k === REASONS[0]) ? 0 : -1} onclick={() => pick(k)}>
-						<b class="lbl">{r.reason[k]}</b>
-					</TickRow>
-				{/each}
-			</div>
-			<div class="field">
-				<label for={noteId}>{r.noteLabel} <small>{r.noteOptional}</small></label>
-				<textarea
-					id={noteId}
-					bind:value={note}
-					maxlength="140"
-					rows="2"
-					placeholder={r.notePlaceholder}
-					readonly={sending}></textarea>
-			</div>
-			{#if outcome === 'failed'}
-				<Alert variant="error" role="alert" data-plate="failed">
-					<AlertIcon aria-hidden="true" />
-					<AlertTitle>{r.failTitle}</AlertTitle>
-					<AlertDescription>{r.failBody}</AlertDescription>
-				</Alert>
-			{/if}
+			<ReportFields report={report} />
 		{/if}
 	</div>
 
 	{#snippet footer()}
-		{#if outcome === 'sent'}
+		{#if report.outcome === 'sent'}
 			<SheetActions primary={{ label: t.room.addScreen.done, onclick: onclose }} />
 		{:else}
 			<!-- The reason sits centred under Send (app.css `.reason`). -->
 			<div class="send">
 				<SheetActions
 					primary={{
-						label: outcome === 'failed' ? t.state.tryAgain : r.send,
+						label: report.outcome === 'failed' ? t.state.tryAgain : r.send,
 						icon: Check,
-						loading: sending,
+						loading: report.sending,
 						loadingLabel: r.sending,
-						disabled: !reason || sending,
-						disabledReason: reason ? undefined : r.pickFirst,
-						onclick: () => void send()
+						disabled: !report.reason || report.sending,
+						disabledReason: report.reason ? undefined : r.pickFirst,
+						onclick: () => void report.send()
 					}}
 				/>
 			</div>
@@ -158,47 +80,5 @@
 		gap: var(--enc-space-xs);
 		text-align: center;
 		text-wrap: pretty;
-	}
-	.intro {
-		margin: 0;
-		color: var(--enc-color-text-secondary);
-	}
-	.picks {
-		display: grid;
-		gap: var(--enc-space-2xs);
-		outline: none;
-	}
-	/* A pick row (§3, app.css `.pick`, the kit's TickRow): the reason in bold, its round check at the end. */
-	.lbl {
-		flex: 1;
-		min-width: 0;
-	}
-	.field {
-		display: grid;
-		gap: var(--enc-space-xs);
-	}
-	label {
-		font-weight: var(--enc-font-weight-bold);
-	}
-	/* app.css `textarea.inp`: body type, semibold, snug, `base` in from its sides. */
-	textarea {
-		box-sizing: border-box;
-		width: 100%;
-		min-height: calc(var(--enc-size-tap) * 2);
-		padding: var(--enc-space-sm) var(--enc-space-base);
-		border: var(--enc-border-line) solid var(--enc-color-border-control);
-		border-radius: var(--enc-radius-md);
-		background: var(--enc-color-surface-base);
-		color: var(--enc-color-text-primary);
-		font: inherit;
-		font-family: var(--enc-font-family-body);
-		font-size: var(--enc-font-size-phone-body);
-		font-weight: var(--enc-font-weight-semibold);
-		line-height: var(--enc-font-line-height-snug);
-		resize: vertical;
-	}
-	textarea::placeholder {
-		color: var(--enc-color-text-secondary);
-		opacity: 1;
 	}
 </style>

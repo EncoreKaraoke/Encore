@@ -1,10 +1,10 @@
-// G-05 §7, G-24 §1.1: an Add in an empty room starts your song, and the phone goes to You're up. The screen is the
-// answer, so no Add toast follows it there to cover the heading (#3215's follow-up). Two of the Add paths, Search's and
+// G-05 §7, G-24 §1.1: an Add in an empty room starts your song, and the phone shows the You're up banner over the page
+// (ENC-NGSH-003). The banner is the answer, so no Add toast follows it (#3215's follow-up). Two of the Add paths, Search's and
 // See all's (G-07); both are AddSong (songs/add.svelte.ts), as every Add is (#3842).
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
-import { readySong } from '../../world/actors';
+import { readySong, UP_BANNER } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 
 const PATHS: { name: string; open: (page: Page) => Promise<void> }[] = [
@@ -35,7 +35,7 @@ for (const path of PATHS) {
 				.first()
 				.locator('> button[data-kind="add"], button.sra');
 			await expect(add).toHaveCount(1);
-			// Every toast text shown from the tap on, across the move to /turn (a client-side navigation).
+			// Every toast text shown from the tap on.
 			await ben.evaluate(() => {
 				const w = window as unknown as { __toasts: string[] };
 				w.__toasts = [];
@@ -44,9 +44,10 @@ for (const path of PATHS) {
 						if (!w.__toasts.includes(el.textContent ?? '')) w.__toasts.push(el.textContent ?? '');
 				}).observe(document.body, { subtree: true, childList: true });
 			});
-			// Enter, as a flat row's Add shows only under the keyboard.
+			// Enter, as a flat row's Add shows only under the keyboard. ENC-NGSH-003: the You're up banner over the page,
+			// which stays.
 			await add.press('Enter');
-			await expect(ben.locator('[data-turn-screen="up"]')).toBeVisible({ timeout: 10_000 });
+			await expect(ben.locator(UP_BANNER)).toBeVisible({ timeout: 10_000 });
 			// Past the ack's settle window and the toaster's load.
 			await ben.waitForTimeout(3_000);
 			expect(await ben.evaluate(() => (window as unknown as { __toasts: string[] }).__toasts)).toEqual([]);

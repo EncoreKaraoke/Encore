@@ -103,6 +103,8 @@ export const test = base.extend<{
 	demoLibrary: SeedTrack[];
 	madeSongs: number;
 	madeTags: string[][];
+	madeArtists: string[];
+	madeUnready: number[];
 	youtubeSongs: string[];
 	startParty: boolean;
 }>({
@@ -126,6 +128,9 @@ export const test = base.extend<{
 	madeSongs: [0, { option: true }],
 	/** Made song `i`'s library tags (A-22), none by default. */
 	madeTags: [[], { option: true }],
+	/** Made song `i`'s artist, confirmed ("Made", unconfirmed, when none is given), and the made songs left unready. */
+	madeArtists: [[], { option: true }],
+	madeUnready: [[], { option: true }],
 	/** Titles of unmade YouTube songs core boots with (`seedYoutubeSongs`): picking one runs a fetch first. */
 	youtubeSongs: [[], { option: true }],
 
@@ -139,11 +144,17 @@ export const test = base.extend<{
 		await use(page);
 	},
 
-	world: async ({ browser, coreEnv, demoLibrary, madeSongs, madeTags, youtubeSongs, startParty }, use, testInfo) => {
+	world: async (
+		{ browser, coreEnv, demoLibrary, madeSongs, madeTags, madeArtists, madeUnready, youtubeSongs, startParty },
+		use,
+		testInfo
+	) => {
 		const mediaDir = mkdtempSync(join(tmpdir(), 'enc-media-'));
 		// BEFORE core boots: indexing the library is a boot pass, so a file written afterwards is not in it.
 		seedDemoLibrary(mediaDir, demoLibrary);
-		if (madeSongs) seedMadeLibrary(mediaDir, madeSongs, { tags: (i) => madeTags[i] ?? [] });
+		const named = madeArtists.length ? { artist: (i: number) => madeArtists[i] ?? 'Made', known: true } : {};
+		if (madeSongs)
+			seedMadeLibrary(mediaDir, madeSongs, { tags: (i) => madeTags[i] ?? [], unready: madeUnready, ...named });
 		if (youtubeSongs.length) seedYoutubeSongs(mediaDir, youtubeSongs);
 		// Offline unless the probe is about YouTube itself: nightly runs those online, every other probe is hermetic.
 		const core = await startCore({ mediaDir, env: coreEnv, internet: testInfo.tags.includes('@youtube') });

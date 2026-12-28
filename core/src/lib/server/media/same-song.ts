@@ -9,12 +9,18 @@ export const SAME_SONG_SECONDS = 5;
 
 const NOISE = /\b(official|music|lyrics?|video|audio|karaoke|instrumental|hd|4k|mv|remaster(ed)?|version)\b/g;
 
+/** Compatibility forms unfolded and Latin accents dropped ("Beyoncé" is "Beyonce"); every other script's marks kept,
+ *  so ガクト (a voiced ガ) is never カクト. */
+export const foldLatin = (s: string): string =>
+	s
+		.normalize('NFKD')
+		.replace(/[\u0300-\u036f]/g, '')
+		.normalize('NFC');
+
 /** A title or artist reduced to what two uploads of one song share: no case, accents, brackets, "feat." or video
  *  words. Letters of every script stay, so 東京 and Tokyo never match each other. */
 export function songKey(s: string): string {
-	return s
-		.normalize('NFKD')
-		.replace(/\p{M}/gu, '')
+	return foldLatin(s)
 		.toLowerCase()
 		.replace(/[([{【「].*?[)\]}】」]/g, ' ')
 		.replace(/\s(feat|ft)\.?\s.*$/, ' ')

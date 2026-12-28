@@ -2,7 +2,7 @@
 // takes exactly `{ id, on }`; /api/lists and /api/lists/{id} need a joined singer, check what they are sent, and
 // answer a dead provider with a retryable 503 `provider_down`.
 import { test, expect, afterEach } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
 import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { SESSION_COOKIE } from '$lib/server/singers/repository';
@@ -13,6 +13,8 @@ import type { ListProvider } from '$lib/server/lists/types';
 import * as admin from '$routes/api/admin/lists/+server';
 import { GET as browse } from '$routes/api/lists/+server';
 import { GET as detail } from '$routes/api/lists/[id]/+server';
+import { GET as options } from '$routes/api/lists/options/+server';
+import { GET as shelves } from '$routes/api/lists/shelves/+server';
 import * as fourth from '../../server/lists/fake-provider';
 import { routeEvent } from '../../server/http/route-event';
 
@@ -25,7 +27,7 @@ afterEach(() => {
 });
 
 function install(status = 200) {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { rooms: ['room-1'] });
 	const app = {
 		db,
 		activeRoomId: 'room-1',
@@ -136,6 +138,22 @@ test('browse: a joined singer gets the lists of providers that are on; bad param
 	]);
 	for (const q of ['kind=nope', 'limit=0', 'limit=51', 'limit=x', 'region=JPN', `tag=${'x'.repeat(41)}`, 'provider=A!'])
 		expect((await browse(event(`/api/lists?${q}`, guest))).status).toBe(400);
+});
+
+test('options and shelves: joined only; shelves are the room setting’s picks a provider that is on answers', async () => {
+	const { app } = install();
+	expect((await options(event('/api/lists/options', {}))).status).toBe(401);
+	expect((await shelves(event('/api/lists/shelves', {}))).status).toBe(401);
+	listsOf(app as unknown as ListsDeps).setOn('fourth', true);
+	expect((await json(await options(event('/api/lists/options', guest)))).data).toMatchObject({ kinds: ['generated'] });
+	// The default pick (editorial and chart) is nothing Fourth makes.
+	expect((await json(await shelves(event('/api/lists/shelves', guest)))).data).toEqual([]);
+	app.settings.setRoom({ listShelves: { kinds: ['generated'], regions: [], tags: [] } }, 'room-1');
+	expect((await json(await shelves(event('/api/lists/shelves?limit=5', guest)))).data).toEqual([
+		{ by: 'kind', value: 'generated', lists: [expect.objectContaining({ id: 'fourth:mix:1' })] }
+	]);
+	for (const q of ['limit=0', 'limit=21', 'limit=x'])
+		expect((await shelves(event(`/api/lists/shelves?${q}`, guest))).status).toBe(400);
 });
 
 test('detail: a list is its tracks; an unknown one is 404; a provider that is down is a retryable 503', async () => {

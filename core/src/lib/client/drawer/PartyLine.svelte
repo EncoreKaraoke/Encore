@@ -70,6 +70,8 @@
 	} from './line';
 	import Mic from '$lib/components/enc/icons/Mic.svelte';
 	import LineHostSwitches from '$lib/client/wide/LineHostSwitches.svelte';
+	import { stageHeadOf } from '$lib/client/wide/band-shape';
+	import { myTurnScreen } from '$lib/client/wide/band-status.svelte';
 	import { acceptInvite, declineInvite } from '$lib/client/duet/answer';
 
 	// `now`: the phone's Now page (ENC-NGNOW-003, now.md §1): the flat rows the wide Line has, under labels.
@@ -227,13 +229,19 @@
 				? { text: t.wide.lockedLine(lockedBy), warn: true }
 				: { text: t.wide.thisRound, warn: false }
 	);
-	/** The song on stage, heading the Line: it stays when the line is empty (wide.md §4 Host). */
+	/** The song on stage, heading the Line: it stays when the line is empty (wide.md §4 Host). While it's yours (you're
+	 *  up, singing or retrying) the row is lit as yours and its second line repeats the band (ENC-NGW-004). */
 	const live = $derived.by(() => {
 		const now = party.now;
 		const song = now && party.songView(now.songId);
 		if (!now || !song) return null;
+		const mine = wide ? stageHeadOf(myTurnScreen()) : null;
+		if (mine) {
+			const who = mine === 'up' ? t.turn.up.label : mine === 'failed' ? t.wide.turn.failed : t.wide.turn.youSinging;
+			return { title: song.title, who, mine: true };
+		}
 		const names = [now.singer, now.partner].flatMap((p) => (p ? [party.personView(p.singerId)?.firstName ?? ''] : []));
-		return { title: song.title, who: names.filter(Boolean).join(' + ') };
+		return { title: song.title, who: names.filter(Boolean).join(' + '), mine: false };
 	});
 	const sub = (id: TurnId) => {
 		const turn = party.turns.get(id);
@@ -364,9 +372,10 @@
 		if (at >= 0) focusAfterRemoval(at);
 	}
 
-	/** ENC-NGNOW-005: on a phone your own song's title pushes Your song; the wide canvas keeps today's row. */
+	/** ENC-NGNOW-005: your own song's title pushes Your song; on the canvas, as a centre page (ENC-NGW-008, r6
+	 *  `spot-yoursong` from the Line's own row). */
 	const yours = (turn: TurnView) =>
-		!layout.canvas && turn.singer.id === meId && turn.status !== 'failed' && turn.status !== 'picking'
+		turn.singer.id === meId && turn.status !== 'failed' && turn.status !== 'picking'
 			? { href: resolve('/(client)/you/song/[turnId]', { turnId: turn.id }), label: t.turn.yours.open(turn.song.title) }
 			: undefined;
 
@@ -585,7 +594,13 @@
 		{#if layout.lineView === 'everyone'}
 			{#if flat && live}
 				{#if now}<h4 class="lbl head">{t.turn.waiting.nowSinging}</h4>{/if}
-				<p class="live" class:now={now} data-region="line-live-song">
+				<p
+					class="live"
+					class:now={now}
+					class:me={wide && live.mine}
+					data-region="line-live-song"
+					data-mine={wide && live.mine ? '' : undefined}
+				>
 					<Mic aria-hidden="true" /><span><b>{live.title}</b><small>{live.who}</small></span>
 				</p>
 			{/if}
@@ -900,6 +915,10 @@
 		padding: var(--enc-space-3xs) var(--enc-space-sm);
 		border-radius: var(--enc-radius-row);
 		box-shadow: inset var(--enc-border-tube-lit) 0 0 var(--enc-color-accent-primary);
+	}
+	/* Yours on stage: lit as your rows are (LineRow's `.row.flat.mine`). */
+	.live.me {
+		background: var(--enc-color-surface-pressed);
 	}
 	.live :global(svg) {
 		flex: none;

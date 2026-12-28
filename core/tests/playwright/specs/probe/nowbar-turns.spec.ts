@@ -90,10 +90,9 @@ test.describe('previewed', () => {
 		await queueReady(bo, 'caroline');
 		await world.openTv();
 
-		// Zed's song and then its after-song are full screen on /turn, with no bar (G-24, G-18 R10). Pick your next song
-		// leaves for a page with the bar, which offers Clap for Bo's song.
-		await zed.getByRole('button', { name: 'Find a song' }).click({ timeout: 30_000 });
-		await expect(zed.locator(BAR).getByRole('button', { name: /^Clap for Bo/ })).toBeVisible({ timeout: 30_000 });
+		// Zed's song starting leaves the phone where it was, with the bar (ENC-NGSH-003), which offers Clap for Bo's song
+		// once Zed's has ended.
+		await expect(zed.locator(BAR).getByRole('button', { name: /^Clap for Bo/ })).toBeVisible({ timeout: 60_000 });
 		await worker.stop();
 	});
 });
