@@ -1080,6 +1080,15 @@ for (const k of [
 	for (const vp of ['p390', 'p320'] as const) (PHONE_KNOWN[k] ??= {})[vp] ??= ROOM_HERO;
 for (const k of ['G-28 No invites', 'G-21 Swap flow at 200 %', 'G-23 On deck, after Priya & Mina at 200 %'])
 	(PHONE_KNOWN[k] ??= {}).p320 ??= ROOM_HERO;
+// ENC-NGRM-003 (#5912): on the phone, swap mode is one slim line in the Room tab's hero. A run is listed once, so the
+// reason joins any it already has.
+const SWAP_LINE =
+	'ENC-NGRM-003 (intended diff): swap mode is one slim line in the hero ("Pick a song for …", "Pick a ready song · spot kept"); the prototype draws the plate';
+for (const k of ['G-05 Swapping a pick', 'G-21 Swap flow', 'G-25 Discover turn-swap plate'])
+	for (const vp of ['p390', 'p320'] as const) {
+		const marks = (PHONE_KNOWN[k] ??= {});
+		marks[vp] = marks[vp] ? `${marks[vp]}; ${SWAP_LINE}` : SWAP_LINE;
+	}
 // ENC-NGYOU-002: the next-gen Playlists and playlist page (you.md, NG-058 to NG-060); the prototypes are pinned.
 const NEW_ROW = '#6208 (intended diff): "+ New playlist ›" heads Playlists; the prototype draws it under the lists';
 const NG_LIST =
