@@ -1092,6 +1092,15 @@ for (const k of [
 	for (const vp of ['p390', 'p320'] as const) (PHONE_KNOWN[k] ??= {})[vp] ??= ROOM_HERO;
 for (const k of ['G-28 No invites', 'G-21 Swap flow at 200 %', 'G-23 On deck, after Priya & Mina at 200 %'])
 	(PHONE_KNOWN[k] ??= {}).p320 ??= ROOM_HERO;
+// ENC-NGRM-003 (#5912): on the phone, swap mode is one slim line in the Room tab's hero. A run is listed once, so the
+// reason joins any it already has.
+const SWAP_LINE =
+	'ENC-NGRM-003 (intended diff): swap mode is one slim line in the hero ("Pick a song for …", "Pick a ready song · spot kept") and no toast; the prototype draws the plate and the toast';
+for (const k of ['G-05 Swapping a pick', 'G-21 Swap flow', 'G-25 Discover turn-swap plate'])
+	for (const vp of ['p390', 'p320'] as const) {
+		const marks = (PHONE_KNOWN[k] ??= {});
+		marks[vp] = marks[vp] ? `${marks[vp]}; ${SWAP_LINE}` : SWAP_LINE;
+	}
 // ENC-NGYOU-002: the next-gen Playlists and playlist page (you.md, NG-058 to NG-060); the prototypes are pinned.
 const NEW_ROW = '#6208 (intended diff): "+ New playlist ›" heads Playlists; the prototype draws it under the lists';
 const NG_LIST =
@@ -1354,12 +1363,13 @@ async function openFirstMineMenu(page: Page): Promise<void> {
 }
 
 /** G-21's Swap flow: Mine's first song (Valerie), ⋯ › Swap song (the prototype's Swap for another song, #4656),
- *  then Discover with its swap plate. */
+ *  then Discover with its swap plate (the phone app's slim line, ENC-NGRM-003). */
 async function startSwap(page: Page): Promise<void> {
 	await openFirstMineMenu(page);
 	await page.getByRole('menuitem', { name: /^Swap (song|for another song)$/ }).click();
 	await page
-		.getByText(/^Swapping\b/)
+		.getByText(/^(Swapping\b|Pick a song for )/)
+		.filter({ visible: true })
 		.first()
 		.waitFor();
 }
@@ -1398,10 +1408,15 @@ async function removeYours(page: Page, message: string): Promise<void> {
 	await still(page);
 }
 
-/** G-25: the failed turn's Pick another song, so Discover is in turn-swap mode under its plate. */
+/** G-25: the failed turn's Pick another song, so Discover is in turn-swap mode under its plate (the phone app's slim
+ *  line, ENC-NGRM-003). */
 async function pickAnother(page: Page): Promise<void> {
 	await page.getByRole('button', { name: 'Pick another song' }).click();
-	await page.getByText('Pick a ready song instead').first().waitFor();
+	await page
+		.getByText('Pick a ready song instead')
+		.or(page.getByText('Pick a ready song · spot kept'))
+		.first()
+		.waitFor();
 }
 
 /** The app's TV draws as its socket's snapshot lands and its fit settles: read until it has drawn its hero and the
