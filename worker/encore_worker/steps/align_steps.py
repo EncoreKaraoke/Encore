@@ -79,6 +79,7 @@ from encore_worker.steps.align_unsung import (
     _NEVER_SUNG_ENV,
     _NEVER_SUNG_RATE,
     _NEVER_SUNG_SCORE_GAP,
+    _held_span,
     _skipped_lines,
     _star_positions,
 )
@@ -425,8 +426,8 @@ class AlignStepsImpl(TextSources, LineSyncEngine, WindowedEngine, RepairSteps, I
                 for line in generated.lines
                 if line.index not in interpolated
                 and line.score < song_median_score - _NEVER_SUNG_SCORE_GAP
-                and env_overlap(line.start, line.end) < _NEVER_SUNG_ENV
-                and len(line.text) / max(line.end - line.start, 1e-6) < _NEVER_SUNG_RATE
+                and env_overlap(*(span := _held_span(line))) < _NEVER_SUNG_ENV
+                and len(line.text) / max(span[1] - span[0], 1e-6) < _NEVER_SUNG_RATE
             ]
             if not never_sung:
                 break

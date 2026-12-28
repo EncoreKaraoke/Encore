@@ -10707,3 +10707,20 @@ On these songs, no line within 2 s of truth would be floored or untimed in any l
 | Made in Thailand | 248 s | 21.9 s, 0.088× | 0.9 + 24.7 s, 0.103× |
 | Ai Se Eu Te Pego | 168 s | 18.4 s, 0.110× | 1.1 + 23.9 s, 0.149× |
 | Fujisan | 259 s | 34.4 s, 0.133× | 1.0 + 28.5 s, 0.113× |
+
+### A smeared last word is not a silent line (2026-12-28)
+
+**The wreck.** In blind mode, `wc-rap-sicko` drops line 47 as never-sung, though Whisper medium hears it at 166.1 s. The first decode had it right: it starts at 166.87 s. But its last word is smeared across the beat switch to 180.86 s. Over that 14 s span the stem's envelope averages 0.096 and the line runs at 1.57 characters a second, both under the rule's floors (0.10 and 2.0), and the score is 3.3 nats under the song's median. Once the line is dropped, the next line (one word, sung at 179.8 s) takes its slot at 167.29 s: 13.45 s early, the song's only wrong line.
+
+**The fix.** The envelope and rate floors now read the line's span with each word held at most `report.MAX_WORD_SEC` (3 s, what the report already calls smeared). A line with no smeared word reads exactly the span it did before. Sicko's line 47 then reads 166.87-170.91 s at 5.4 characters a second and stays.
+
+A one-word line keeps its whole span, because the smeared word is all of it. The first cut held one-word lines too, and on core-28 it spared never-be-alone's two one-word ad-libs (lines 23 and 25). The rule had rightly dropped them: kept, they landed 14.8 s and 11.0 s late and pushed lines 24-28 4-11 s late (lines over 5 s: 7 to 11).
+
+**Not fixed: `wc-rap-cream`.** Its last line, one 5-character word, is sung at 236.0 s and was placed at 236.35 s, but it is dropped either way: held for 3 s it still runs at 1.7 characters a second. The line before it (an ad-lib Whisper medium does not hear) then lands in the last 0.6 s of the audio, 6.0 s late. Sparing short lines would be a new rule, not this fix.
+
+**Result, blind mode with lingua.** Before is main at 67ff57452c (main's worker and bench code are the same at a8a237eb8f). After is 64dd965f05. Each comes from one run of a worktree pinned to its commit, scored with `wreck_score.py ROOT blind RUN`, without `--reclocked`: these truth files already hold their shift, so applying it again counts it twice.
+- Every #6113 group and the new, live and intro sets: 89 songs. Every document is byte-identical except `wc-rap-sicko`.
+  - Sicko goes from wrong (one line 13.45 s off, one line dropped) to ok: 98/98 lines, worst 1.29 s.
+  - Wrecked songs: 19/89 before, 18/89 after.
+- core-28: 56 documents. All are byte-identical except Fire Inside, whose line 39 the rule used to drop. It is now kept, 0.57 s off, and its other lines are unchanged. Wrecked songs: 6/28 before and after.
+- ASR cost is unchanged: the rule reads the decode it already has.

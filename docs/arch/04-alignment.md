@@ -559,7 +559,11 @@ present in a stem this box did not get — does worse than fail: forced monotoni
 that do not contain it, it consumes its neighbours' frames and drags them off. Three signals, **all
 required**, because each alone misfires on a real quiet line: the decode scored the line far below the
 song's norm, its span sits on silence, and its characters smear at far below singing tempo. A re-decode
-after dropping is another Viterbi over the matrix already in hand.
+after dropping is another Viterbi over the matrix already in hand. The span the last two read holds each
+word at most `MAX_WORD_SEC` (3 s): a sung line whose last word the decode smeared into the break after it
+otherwise reads as silence and slow, and its neighbour takes its place (`wc-rap-sicko` L47, LOG.md, "A
+smeared last word is not a silent line"). A one-word line keeps its whole span: the smeared word is all of
+it, and sparing such ad-libs put never-be-alone's two one-word lines 11-15 s late.
 
 **Claims this recording cannot hold.** Two shapes of sheet name lines the audio has no room for, and the claims
 say so before any acoustic signal does (#6113). A **stack**, three or more lines claimed at one instant, loses
