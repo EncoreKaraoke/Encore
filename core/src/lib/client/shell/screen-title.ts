@@ -30,8 +30,6 @@ const TITLES: Record<string, () => string> = {
 	'/(client)/room/people/[personId]': () => t.host.control.people.label,
 	'/(client)/room/phases': () => t.host.control.phases.label,
 	'/(client)/room/screens': () => t.host.control.screens.label,
-	'/(client)/room/screens/[screenId]': () => t.host.control.screens.label,
-	'/(client)/room/screens/add': () => t.room.addScreen.title,
 	'/(client)/room/sound': () => t.room.areas.sound,
 	'/(client)/room/turns': () => t.room.turns.title,
 	'/(client)/room/tv': () => t.room.hub.tvSound,

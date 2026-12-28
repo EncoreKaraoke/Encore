@@ -2,8 +2,8 @@
   people (`person.upsert` / `.remove`, keyed by id), in one list: the host, you, then by when each joined, and anyone
   away last. Each row is a navigate row with the C7 chip (slot colour, name, "(you)") over "Host", "Away 12 min" or
   "2 in line", and opens C-11 at `/room/people/{id}`. Only you: the empty card with Show the join code (kept, RoT
-  §3.1.6). Nothing here writes, so under a lock (the C-24 plate) or offline the rows stay links. See
-  docs/FRONTEND.md#c-10-people. -->
+  §3.1.6), which pushes Screens with Add a screen open in its row (ENC-NGSET-090). Nothing here writes, so under a
+  lock (the C-24 plate) or offline the rows stay links. See docs/FRONTEND.md#c-10-people. -->
 <script lang="ts">
 	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import { tick } from 'svelte';
@@ -52,7 +52,7 @@
 	});
 </script>
 
-<!-- Nothing here writes, so the shell's fieldset never turns Show the join code off (C-09 opens offline and locked). -->
+<!-- Nothing here writes, so the shell's fieldset never turns Show the join code off (Screens' Add a screen row says why when it can't open). -->
 <RoomShell title={t.line.everyone} back="/room" control="people" screen="C-10" ownOffline ownLocked>
 	<div class="people" bind:this={page}>
 		{#if alone}

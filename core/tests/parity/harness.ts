@@ -530,13 +530,6 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		app: [...ROOM_AREAS.app, 'body:has([data-region="sheet"], [role="dialog"]) .room[data-screen]'],
 		protoDrop: ['.sheet:has([data-scroll="sb-scr1"]) .sh p.sub', '#sr-scr-shows-h']
 	},
-	// The QR is the live invite's URL, the prototype's a fixed sample, so the codes differ; the plate keeps its box.
-	// Copy (#4655): no "Scan this on the other TV or tablet." over it, as the QR and its caption say it.
-	'C-09': {
-		proto: ['body:has(.sheet) .scr > *', '.qrplate > svg'],
-		app: ['body:has([data-region="sheet"], [role="dialog"]) .room[data-screen]', '.qrb .qr'],
-		protoDrop: ['[data-scroll="sb-scr"] > p.muted']
-	},
 	// C-03 §5, §11: the test sound plays between songs, so mid-song its Play is off and says why; the prototype's is on.
 	// The two Plays are masked, and the app's reason line leaves its layout, so the groups under the section line up.
 	// The prototype's Song intro row leaves its layout too: the app has no such row, as nothing plays it (#3564).
