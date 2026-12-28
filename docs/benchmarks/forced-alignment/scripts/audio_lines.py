@@ -4,16 +4,16 @@
         [--write WHY]
 
 A line is grounded when its first `N` words occur nowhere else in the sheet AND are said exactly once in the
-transcript,
-each of those words heard at probability `PROB` or more. Encore's output is never read. `--write` marks the
-sheet `another_cut` with these lines, which `wreck_score.py` scores against. LOG.md, "Three wrecks were
-truth sheets for another cut".
+transcript, each of those words heard at probability `PROB` or more. Encore's output is never read. `--write`
+marks the sheet `another_cut` with these lines, which `wreck_score.py` scores against. LOG.md, "Three wrecks
+were truth sheets for another cut".
 """
 
 from __future__ import annotations
 
 import argparse
 import collections
+import difflib
 import json
 import re
 from collections.abc import Sequence
@@ -55,6 +55,44 @@ def grounded(
         hits = said.get(key, [])
         if len(key) == w and count[key] == 1 and len(hits) == 1 and hits[0][1] >= prob:
             out[i] = round(hits[0][0], 3)
+    return out
+
+
+#: Letters of a line's opening compared with a segment's, and the least difflib ratio that pairs them.
+HEAD, MIN_RATIO = 6, 0.67
+
+
+def in_order(
+    sheet: Sequence[str], segments: Sequence[tuple[str, float]], head: int = HEAD, least: float = MIN_RATIO
+) -> dict[int, float]:
+    """{line index: segment start} from `segments` as (text, start of its first word), for a transcript with
+    segment times only: the max-weight pairing that keeps both orders, a pair being a line and a segment
+    whose first `head` letters agree at `least`. A line whose opening another line shares, or that more than
+    one segment matches, pairs with nothing."""
+
+    def opening(text: str) -> str:
+        return "".join(tokens(text))[:head]
+
+    heads = [opening(line) for line in sheet]
+    ratio = [[difflib.SequenceMatcher(None, h, opening(s)).ratio() for s, _ in segments] for h in heads]
+    for i, row in enumerate(ratio):
+        if heads.count(heads[i]) > 1 or sum(x >= least for x in row) > 1:
+            ratio[i] = [0.0] * len(row)
+    n, m = len(sheet), len(segments)
+    best = [[0.0] * (m + 1) for _ in range(n + 1)]
+    for i in range(n - 1, -1, -1):
+        for j in range(m - 1, -1, -1):
+            take = ratio[i][j] + best[i + 1][j + 1] if ratio[i][j] >= least else 0.0
+            best[i][j] = max(take, best[i + 1][j], best[i][j + 1])
+    out, i, j = {}, 0, 0
+    while i < n and j < m:
+        if ratio[i][j] >= least and best[i][j] == ratio[i][j] + best[i + 1][j + 1]:
+            out[i] = round(segments[j][1], 3)
+            i, j = i + 1, j + 1
+        elif best[i][j] == best[i + 1][j]:
+            i += 1
+        else:
+            j += 1
     return out
 
 
