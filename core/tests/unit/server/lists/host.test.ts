@@ -1,5 +1,5 @@
 // #6103: what the host gives every provider. Only the provider's own hosts over https, its rate with headroom,
-// backoff on a 429 (Retry-After first), a month budget, logs that never carry a URL or key, and a cache that keeps
+// backoff on a 429 (Retry-After first), a spent X-RateLimit window, a month budget, logs that never carry a URL or key, and a cache that keeps
 // nothing past the provider's terms.
 import { test, expect, spyOn } from 'bun:test';
 import { ProviderHost, TermsCache, type HostDeps } from '$lib/server/lists/host';
@@ -104,6 +104,19 @@ test('a 429 backs off for its Retry-After, without asking again until then; a la
 	status = 200;
 	expect(await why(ctx.get('https://api.fake.test/e'))).toBe('answered');
 	expect(h.health('fake')).toBeUndefined();
+});
+
+test('a spent X-RateLimit window makes the next call wait for its reset, capped at 60 s; one left does not', async () => {
+	let headers: Record<string, string> = { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset-in': '7' };
+	const { h, slept } = host(() => Response.json({}, { headers }));
+	const ctx = h.ctx(info({ limits: { perSecond: 1 } }));
+	await ctx.get('https://api.fake.test/a');
+	headers = { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset-in': '600' };
+	await ctx.get('https://api.fake.test/b');
+	headers = { 'x-ratelimit-remaining': '3', 'x-ratelimit-reset-in': '9' };
+	await ctx.get('https://api.fake.test/c');
+	await ctx.get('https://api.fake.test/d');
+	expect(slept).toEqual([7_000, 60_000, 1_250]);
 });
 
 test('an adapter-reported refusal backs off as the host would; one the host threw is not counted twice', async () => {

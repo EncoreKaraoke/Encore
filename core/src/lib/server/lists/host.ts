@@ -119,6 +119,10 @@ export class ProviderHost {
 		}
 		if (res.status >= 500) return this.#fail(info, l, new ProviderError('down'));
 		if (!res.ok) return this.#fail(info, l, new ProviderError('refused'));
+		// A window spent (ListenBrainz's X-RateLimit-* headers): the next call waits for it to reset, not for a 429.
+		const resetIn = Number(res.headers.get('x-ratelimit-reset-in'));
+		if (res.headers.get('x-ratelimit-remaining') === '0' && resetIn > 0)
+			l.nextAt = Math.max(l.nextAt, this.#deps.now() + Math.min(resetIn, BACKOFF_MAX_SEC) * 1000);
 		const text = await res.text();
 		if (Buffer.byteLength(text, 'utf8') > MAX_REPLY_BYTES) return this.#fail(info, l, new ProviderError('refused'));
 		try {
