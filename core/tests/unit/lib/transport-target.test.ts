@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { NO_TARGET, SETTLE_MS, observeShown, transportTarget } from '$lib/transport-target';
+import { mountTarget, NO_TARGET, SETTLE_MS, observeShown, transportTarget } from '$lib/transport-target';
 
 // Two real taps 40-80 ms apart took two songs, because the second phone had already redrawn to the next song.
 
@@ -30,4 +30,16 @@ test('re-observing the same song does not restart the window', () => {
 	const same = observeShown(t, 'theo', 10_900);
 	expect(same).toBe(t);
 	expect(transportTarget(same, 11_000)).toBe('theo');
+});
+
+test('#6266: a card mounting after a change no card saw opens no window', () => {
+	const seen = observeShown(NO_TARGET, 'maya', 0); // the last card left at 2 s, on Maya's song
+	const t = observeShown(mountTarget(seen, 'theo', 30_000, 2_000), 'theo', 30_000);
+	expect(transportTarget(t, 30_010)).toBe('theo');
+});
+
+test('a card mounted as another leaves (Now swapping cards on the change) keeps the window', () => {
+	const t = observeShown(observeShown(NO_TARGET, 'maya', 0), 'theo', 10_000);
+	const kept = observeShown(mountTarget(t, 'theo', 10_005, 10_004), 'theo', 10_005);
+	expect(transportTarget(kept, 10_040)).toBe('maya');
 });

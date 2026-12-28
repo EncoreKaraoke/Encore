@@ -3,7 +3,7 @@
   Pause/Resume, Restart and Skip as room capabilities with their toasts and Undo, End song on your own song behind
   its confirm, the "Only the singer" rule, a locked control opening C-24's sheet, and the compact card at The line. -->
 <script lang="ts" module>
-	import { NO_TARGET, observeShown, transportTarget, type TransportTarget } from '$lib/transport-target';
+	import { mountTarget, NO_TARGET, observeShown, transportTarget, type TransportTarget } from '$lib/transport-target';
 
 	/* Feature 04, one skip per tap: for a second after the song on stage changes, Skip still names the one before, so
 	   the server refuses a second tap of a double tap rather than skipping the next singer (`$lib/transport-target`).
@@ -11,10 +11,13 @@
 	   turn lead, and Now's row for the song (`slim`) takes over from the card the tap was on (#5906). Plain, not
 	   $state: only the tap reads it. */
 	let target: TransportTarget = NO_TARGET;
+	/** Cards on screen, and when the last one left (`mountTarget`). */
+	let cards = 0;
+	let goneAt = Number.NEGATIVE_INFINITY;
 </script>
 
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -206,6 +209,13 @@
 	const endSheet = lazySheet('end-song', () => import('$lib/components/enc/sheet/Confirm.svelte'));
 
 	let endOpen = $state(false);
+	$effect(() => {
+		const now = untrack(() => party.now?.turnId ?? null);
+		if (cards++ === 0) target = mountTarget(target, now, performance.now(), goneAt);
+		return () => {
+			if (--cards === 0) goneAt = performance.now();
+		};
+	});
 	$effect(() => {
 		target = observeShown(target, party.now?.turnId ?? null, performance.now());
 	});
