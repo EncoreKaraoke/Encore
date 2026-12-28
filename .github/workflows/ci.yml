@@ -252,8 +252,9 @@ jobs:
           key: bun-${{ runner.os }}-${{ hashFiles('core/bun.lock') }}
       - run: bun install --frozen-lockfile
       # As the image's unprivileged user: a container job runs as root, and root ignores the chmod that
-      # `layout.test.ts` uses to make a directory unremovable.
-      - run: chown -R pwuser "$GITHUB_WORKSPACE" && su pwuser -c 'bun run test'
+      # `layout.test.ts` uses to make a directory unremovable. TZ is UTC+12 so day and night are swapped against
+      # UTC: a test that reads the local clock fails on every PR, not only in a night window (#6152).
+      - run: chown -R pwuser "$GITHUB_WORKSPACE" && su pwuser -c 'TZ=Etc/GMT-12 bun run test'
       - run: bun run typecheck
       - run: bun run format:check
       - run: bun run build

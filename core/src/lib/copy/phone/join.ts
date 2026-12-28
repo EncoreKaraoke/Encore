@@ -103,6 +103,8 @@ export const nowbar = {
 	nextSong: (title: string) => (title ? `You're next · ${title}` : "You're next"),
 	upAfter: (time: string) => `${time} left · You're up after this`,
 	upStarts: (sec: number) => `You're up · starts in ${sec}`,
+	// ENC-NGSH-003: the You're up banner's line after "You're up": your song, and its count while it has one.
+	upBanner: (title: string, sec?: number) => (sec === undefined ? title : `${title} · starts in ${sec}`),
 	singingLeft: (time: string) => `You're singing · ${time} left`,
 	niceOne: (title: string, place?: number) => (title && place ? `Nice one · ${title} is ${ord(place)}` : 'Nice one'),
 	// Your song failed on stage (D-11): its spot in the line is kept for the swap.
@@ -122,7 +124,7 @@ export const nowbar = {
 	newReason: (reason: string) => `. New: ${reason}`,
 	/** The pill's whole name: line 1, line 2, then where it goes (C-NOW-05). */
 	pillAria: (line1: string, status: string, open: string) => `${line1}.${said(status)} ${open}`,
-	/** NG-037: the bar opens Now, whatever plays. */
+	/** NG-037: the bar, and the You're up banner, open Now, whatever plays. */
 	openNow: 'Open Now',
 	/** The pill name's sentence join, read but not shown. */
 	join: '.',

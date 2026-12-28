@@ -4,7 +4,7 @@
 // it as stale. And a skip that is refused as stale but lands on your own new turn says nothing (IN-02).
 import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
-import { queueReady, readySong } from '../../world/actors';
+import { queueReady, readySong, UP_BANNER } from '../../world/actors';
 import { serverPlayback } from './audio-probe-support';
 import type { Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
@@ -63,12 +63,16 @@ test("a double tap on the card's Skip takes Maya's song only; Theo's turn surviv
 		await skip(ana).click();
 		expect(Date.now() - t0, 'a human double tap, not seconds apart').toBeLessThan(1_000);
 
-		// Past both round trips, Theo is still on stage: his phone holds his turn, and Ana's own song (the one a
-		// second skip would start) never came, so her phone stayed on the card instead of going to her /turn.
+		// Past both round trips, Theo is still on stage: his phone was told his turn (the You're up banner), and Ana's
+		// own song (the one a second skip would start) never came, so her phone shows no banner and stays on the card.
 		await expect.poll(() => onStage(world)).not.toBe(mayas);
 		await ana.waitForTimeout(1_000);
-		await theo.waitForURL((u) => u.pathname === '/turn', { timeout: 2_000 });
+		await expect(theo.locator(UP_BANNER)).toBeVisible({ timeout: 2_000 });
+		await expect(ana.locator(UP_BANNER)).toHaveCount(0);
 		expect(new URL(ana.url()).pathname).toBe('/now');
+		// AT-SH-05: the banner goes by itself within 5 s, and the phone stays where it was.
+		await expect(theo.locator(UP_BANNER)).toBeHidden({ timeout: 6_000 });
+		expect(new URL(theo.url()).pathname).not.toBe('/turn');
 		await expect(card(ana)).toContainText(/believin/i);
 		// Her dropped second tap says so in the old dock's words, which tell her to tap again for Theo's song.
 		const told = await toastsOn(ana);

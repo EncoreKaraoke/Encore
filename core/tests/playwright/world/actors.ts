@@ -8,9 +8,49 @@ import { expect, type Page } from '@playwright/test';
 import { SEL } from './selectors';
 import type { World } from './fixtures';
 import { sendPlayerCommand, serverPlayback } from './playback';
+import { en } from '$lib/copy/en';
 
 /** The suite's own `expect.timeout` (playwright.config.ts), so a helper's ceiling and an assertion's agree. */
 const DEFAULT_TIMEOUT = 15_000;
+
+/** ENC-NGSH-003's You're up banner, over whatever page the phone is on while its turn starts. */
+export const UP_BANNER = '[data-region="up-banner"]';
+
+/** Now's block for your turn (ENC-NGNOW-004): its heading carries the state, `data-now-turn`. */
+export const NOW_TURN = '[data-region="now-turn"]';
+/** Now while you sing: your song's own card leads (now-b-sing). */
+export const NOW_SINGING = '[data-region="now-page"] [data-now-card="mine"]';
+
+/**
+ * Your turn starting moves no phone (ENC-NGSH-003): the You're up banner shows over the page for 5 s, and its tap
+ * opens Now on your turn (rules.md NG-037 rule 6, #5906). For a spec that goes on from there.
+ */
+export async function openNowFromBanner(phone: Page, { timeout = DEFAULT_TIMEOUT }: StepOptions = {}): Promise<void> {
+	await phone.locator(UP_BANNER).click({ timeout });
+	await phone.waitForURL((u) => u.pathname === '/now', { timeout });
+}
+
+/** Now's Start now, on your You're up. */
+export async function startFromNow(phone: Page, { timeout = DEFAULT_TIMEOUT }: StepOptions = {}): Promise<void> {
+	await phone.locator(NOW_TURN).getByRole('button', { name: en.wide.turn.startNow }).click({ timeout });
+}
+
+/**
+ * While you sing, Now has no lyrics yet (#6264): Back off it, and the mini-player's row opens the Singing sheet with
+ * them, as it does from any page.
+ */
+export async function openLyrics(phone: Page, { timeout = DEFAULT_TIMEOUT }: StepOptions = {}): Promise<void> {
+	if (new URL(phone.url()).pathname === '/now') await phone.goBack();
+	// Search puts focus in its field as it arrives, and the bar hides while a keyboard could be up (C-NOW-03): Enter
+	// puts the keyboard down (G-06 §6).
+	if (new URL(phone.url()).pathname === '/search') {
+		const field = phone.locator(SEL.search);
+		await expect(field).toBeFocused({ timeout });
+		await field.press('Enter');
+	}
+	await phone.locator('[data-region="nowbar"] .open').click({ timeout });
+	await expect(phone.locator('[data-turn-screen="singing"]')).toBeVisible({ timeout });
+}
 
 export interface StepOptions {
 	timeout?: number;
@@ -161,9 +201,9 @@ export async function queueReady(phone: Page, query: string, songId?: string): P
 	};
 	let pressed = false;
 	await expect(async () => {
-		// A press that took the phone to /turn started the song: it is on stage, where its card reads `add` again, so a
-		// second press would queue it twice.
-		if (pressed && new URL(phone.url()).pathname === '/turn') return;
+		// A press that started the song (the phone at /turn, or the You're up banner over the page) put it on stage, where
+		// its card reads `add` again, so a second press would queue it twice.
+		if (pressed && (new URL(phone.url()).pathname === '/turn' || (await phone.locator(UP_BANNER).isVisible()))) return;
 		// Bounded: a song starting under this try takes the phone to /turn, and an unbounded fill would wait out the retries.
 		const field = phone.locator(SEL.search);
 		if (new URL(phone.url()).pathname !== '/search') {

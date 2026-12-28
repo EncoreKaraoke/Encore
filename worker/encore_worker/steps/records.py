@@ -113,6 +113,7 @@ class TextRef:
     windows: tuple[Segment, ...] = ()
     #: `Transcribed.model`: whisper's checkpoint where Cohere handed it the song.
     asr_model: str | None = None
+    witnessed: str | None = None
 
     def __setstate__(self, state: Sequence[object]) -> None:
         restore_appended(self, state)

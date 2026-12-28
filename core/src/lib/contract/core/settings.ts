@@ -46,6 +46,7 @@ import {
 } from '../lyrics/lyrics-engines';
 // TYPE-ONLY: lyrics.ts is dependency-free, and a value import is the first edge to compromise that.
 import type { LyricsTiming } from '../lyrics/lyrics';
+import { DEFAULT_LIST_SHELVES, isListShelves, type ListShelves } from '../lists';
 
 /** The box-wide settings. The model fields moved to the model profile (D-15). See docs/SERVER.md#settings-scopes. */
 export interface GlobalSettings {
@@ -240,6 +241,8 @@ export interface StoredRoomSettings {
 	/** D-22's phase times, minutes after local midnight; late may pass 1440 (after midnight) and is after peak. */
 	phasePeakAt: number;
 	phaseLateAt: number;
+	/** #6103: the outside shelves Discover shows, a party setting. */
+	listShelves: ListShelves;
 }
 
 export type TvBehind = 'beat' | 'one' | 'viz';
@@ -290,7 +293,8 @@ export const DEFAULT_ROOM_SETTINGS: StoredRoomSettings = {
 	songsPerGuest: 10,
 	audioOutput: 'tv',
 	phasePeakAt: 1320,
-	phaseLateAt: 1470
+	phaseLateAt: 1470,
+	listShelves: DEFAULT_LIST_SHELVES
 };
 
 /** EVERY field falls back to the CURRENT room value. */
@@ -330,7 +334,8 @@ const ROOM_FIELD_RULES: FieldRules<StoredRoomSettings> = {
 	audioOutput: admitted(isAudioOutput),
 	// shortcut: each time is held to its range alone; PUT /api/room/settings refuses a late that is not after peak.
 	phasePeakAt: clampedInt(0, MAX_PHASE_AT),
-	phaseLateAt: clampedInt(0, MAX_PHASE_AT)
+	phaseLateAt: clampedInt(0, MAX_PHASE_AT),
+	listShelves: admitted(isListShelves)
 };
 
 /** Coerce a partial/untrusted object to valid StoredRoomSettings, falling back per-field. */
