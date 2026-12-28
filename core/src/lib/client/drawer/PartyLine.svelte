@@ -68,7 +68,14 @@
 	import { myTurnScreen } from '$lib/client/wide/band-status.svelte';
 	import { acceptInvite, declineInvite } from '$lib/client/duet/answer';
 
-	let { wide = false }: { wide?: boolean } = $props();
+	let {
+		wide = false,
+		outShown = false
+	}: {
+		wide?: boolean;
+		/** The page already says you're out with its own Get back in (Now's now-left-line strip), so Mine doesn't. */
+		outShown?: boolean;
+	} = $props();
 
 	const online = $derived(party.connection === 'online');
 	const caps = $derived(party.me?.capabilities ?? { line: 'yes' as const, people: 'yes' as const });
@@ -640,7 +647,7 @@
 				</div>
 			{/if}
 		{:else if mine.length}
-			{#if outN}
+			{#if outN && (lined || !outShown)}
 				<div class="out" data-region="line-out">
 					{#if lined}
 						<p><b>{t.line.outSome(outN)}</b></p>

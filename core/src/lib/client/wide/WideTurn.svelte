@@ -5,7 +5,9 @@
   made). The head opens Now in place, as the band's song does. ENC-NGNOW-004 (#5906): on Now (`on="now"`) the same
   head is the page's turn heading and the actions sit under it, the first one full width; Now's rows below have Let
   others go first, so Not yet is the band's alone. `upafter` (#6237) is "You're up after this" and the song's time
-  left, with no actions. After your song on Now (now-b-after): Find a song, then Save to a playlist for it. -->
+  left, with no actions. After your song on Now (now-b-after): Find a song, then Save to a playlist for it. Partner
+  not ready on Now (now-up-partner): the song with the other singer, "<name> isn't ready.", Start anyway and Move us
+  later. -->
 <script lang="ts">
 	import { untrack, type Snippet } from 'svelte';
 	import { formatClock } from '$lib/clock';
@@ -24,7 +26,7 @@
 	import { letOthersFirst } from '$lib/client/drawer/line';
 	import { startSwap, startTurnSwap } from '$lib/client/songs/swap.svelte';
 	import { failedTurnOf, nextReadyOf, singInstead } from '$lib/client/turn/failed';
-	import { cantTurnOf, type TurnScreen } from '$lib/client/turn/turnState';
+	import { cantTurnOf, otherSinger, type TurnScreen } from '$lib/client/turn/turnState';
 	import { markEndedMine, unmarkEndedMine } from '$lib/client/turn/handoff';
 	import { remake } from '$lib/client/song/remake';
 	import type { ErrorCode } from '$lib/party/phone-view';
@@ -130,6 +132,25 @@
 		if (!sent) pending = null;
 	}
 
+	// Partner not ready on Now (now-up-partner): the other singer isn't here. Start anyway is Start now; Move us later
+	// is /turn's (`line.let-others-first`, not optimistic), and Now follows the line.
+	const partnerOut = $derived(onNow && shape === 'up' && screen === 'partner');
+	const mate = $derived.by(() => {
+		if (!partnerOut || !now) return null;
+		const singer = party.personView(now.singer.singerId);
+		const partner = now.partner ? party.personView(now.partner.singerId) : null;
+		return otherSinger(singer, partner, party.me?.singerId);
+	});
+	function later(): void {
+		if (!now || pending) return;
+		pending = 'later';
+		const sent = ops()?.run(
+			{ op: 'line.let-others-first', turnId: now.turnId },
+			{ message: t.toast.duetLater, onSettled: () => void (pending = null) }
+		);
+		if (!sent) pending = null;
+	}
+
 	// Singing's Skip, asked in the band: the after-song says "ended early", so it's marked on send (SingingHost's).
 	function endMine(): void {
 		onkeep();
@@ -211,6 +232,7 @@
 			case 'upafter':
 				return { big: w.upAfter, st: live ? w.endsIn(live, leftClock) : '' };
 			case 'up':
+				if (partnerOut && mate) return { big: t.turn.up.label, st: `${live} ${t.turn.up.withMate(mate.firstName)}` };
 				return {
 					big: t.turn.up.label,
 					st: left === null ? (onNow ? '' : live) : onNow ? w.startsSoon : w.startsIn(live)
@@ -227,13 +249,16 @@
 {#snippet lines()}
 	<span class="big">{head.big}</span>
 	<span class="st"
-		>{head.st}{#if shape === 'up' && !asking && left !== null}<b>{left}</b>{/if}</span
+		>{head.st}{#if shape === 'up' && !asking && !partnerOut && left !== null}<b>{left}</b>{/if}</span
 	>
 {/snippet}
 
 {#if onNow}
 	<!-- now.md's `.turn`: the page's turn heading in the sign's lit pink, its line under it. -->
-	<h2 class="nturn" data-now-turn={shape}>{@render lines()}</h2>
+	<h2 class="nturn" data-now-turn={partnerOut ? 'partner' : shape}>{@render lines()}</h2>
+	{#if partnerOut && mate}
+		<p class="plate" data-region="turn-partner" role="status">{t.turn.up.partnerTitle(mate.firstName)}</p>
+	{/if}
 {:else}
 	<button type="button" class="bturn" data-band-song aria-label={t.wide.bandSong(head.big)} onclick={openNowInPlace}>
 		{@render lines()}
@@ -268,6 +293,13 @@
 	{:else if shape === 'prep' && deckId}
 		<Button variant="primary" size="tap" onclick={() => deckId && void startSwap(deckId, deckTitle)}
 			>{t.turn.deck.prepSingOther}</Button
+		>
+	{:else if partnerOut}
+		<Button variant="primary" size="tap" loading={pending === 'start'} offline={offline} onclick={start}
+			>{t.turn.up.startAnyway}</Button
+		>
+		<Button variant="secondary" size="tap" loading={pending === 'later'} offline={offline} onclick={later}
+			>{t.turn.up.moveLater}</Button
 		>
 	{:else if shape === 'up'}
 		<Button variant="primary" size="tall" loading={pending === 'start'} offline={offline} onclick={start}
@@ -355,6 +387,15 @@
 		text-shadow: 0 0 var(--enc-glow-blur-text) var(--enc-color-accent-primary);
 	}
 	.nturn .st {
+		font-size: var(--enc-font-size-phone-body);
+	}
+	/* Partner not ready (now-up-partner): the wireframe's plate, in the line's out strip's sunken fill. */
+	.plate {
+		margin: 0;
+		padding: var(--enc-space-sm) var(--enc-space-base);
+		border-radius: var(--enc-radius-md);
+		background: var(--enc-color-surface-sunken);
+		color: var(--enc-color-text-primary);
 		font-size: var(--enc-font-size-phone-body);
 	}
 	/* Up after this has no action of its own. */

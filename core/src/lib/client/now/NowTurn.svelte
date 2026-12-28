@@ -18,10 +18,12 @@
 
 	let { shape, screen }: { shape: NowTurn; screen: TurnScreen } = $props();
 
-	// Your next turn: the one told up after this (#6237), else On deck's.
+	// Your next turn: the one told up after this (#6237), else On deck's. Partner not ready (now-up-partner) has none.
 	const songTurn = $derived(
 		shape === 'up'
-			? party.now?.turnId
+			? screen === 'partner'
+				? undefined
+				: party.now?.turnId
 			: shape === 'upafter'
 				? (party.me?.upAfter?.turnId ?? deckTurnId() ?? undefined)
 				: shape === 'next' || shape === 'prep'

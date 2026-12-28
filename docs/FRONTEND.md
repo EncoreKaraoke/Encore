@@ -1585,7 +1585,11 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   After your song (now-b-after) is the band's "Nice one" with Find a song and Save to a playlist, then the song that
   plays now, whole; the song after your own is `justSangOf`, which Now and the mini-player share. While you sing,
   Now is your song's own card: it has no lyrics yet, so the mini-player's row and the banner keep the Singing sheet
-  then (#6264). Every other tap on either opens Now (NG-037 rule 6).
+  then (#6264). Every other tap on either opens Now (NG-037 rule 6). A duet up with the other singer away
+  (now-up-partner, /turn's `partner` screen) is "You're up", the song with them, "<name> isn't ready.", then Start
+  anyway (`play.resume`; the duet stays) and Move us later (`line.let-others-first`, not optimistic), with no count and
+  no song block, on either singer's phone. Out of the line (now-left-line), Now keeps the song on stage whole, then
+  "Out of the line · songs kept" with Get back in (`line.step-in`).
 - **Cheers on Now** (ENC-NGNOW-006 #5908, ENC-NGBE-009 #5934, NEW-01): on someone else's song, `CheersRow` in place
   of the accordion. It shows your last 4 different cheers, newest first (the server's `me.recentCheers`, `cheerRow`),
   seeded with Clap, Love, On fire and Star, then ⋯. One tap sends (`sendCheer`), a halo flashes on the pressed one,
