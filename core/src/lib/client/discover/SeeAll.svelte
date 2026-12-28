@@ -1,6 +1,7 @@
 <!-- G-07 See all: a history shelf's whole list behind Discover's See all. The title row (Back, title, Search), the sub
   line, the All / Ready now chips counted over the full list (D-10), then the rows, 50 a page, the next page asked for
-  as the end comes near. The first page streams in under S-04's Loading. A chip replaces the URL, never pushes (AT-03).
+  as the end comes near. On the phone (ENC-NGRM-002, list-shelf) the head is ListHead's and the rows are flat, each
+  with its ⋯ (AT-RM-04); None ready is list-none's plate. The first page streams in under S-04's Loading. A chip replaces the URL, never pushes (AT-03).
   Add is G-05's: one `line.add` through the ops queue (D-04), so it queues offline (AR-23).
   A row's body opens G-10's sheet.
   Back with no in-app entry goes to Discover. -->
@@ -31,6 +32,9 @@
 	import type { SeeAllFilter } from './see-all';
 	import { songViewOf } from '$lib/party/song-view';
 	import { layout } from '$lib/client/layout.svelte';
+	import { SEP } from '$lib/text/dots';
+	import ListHead from './ListHead.svelte';
+	import PhoneSongRows from './PhoneSongRows.svelte';
 
 	let {
 		shelf,
@@ -117,6 +121,14 @@
 	const title = $derived(t.shelf[shelf].title);
 	const sub = $derived(t.browse.sub[shelf]);
 	const head = $derived(pages.head);
+	// ENC-NGRM-002 (list-shelf, list-none): the phone head's meta, its sub line and count, or Ready now's count.
+	const meta = $derived(
+		!head
+			? sub
+			: f === 'ready'
+				? t.browse.readyNow(head.readyCount)
+				: [sub, t.search.scope.songs(head.total)].filter(Boolean).join(SEP)
+	);
 	const chips = $derived(
 		head
 			? [
@@ -127,15 +139,26 @@
 	);
 </script>
 
-<main data-region="browse" class="browse">
-	<div class="top" data-region="browse-head">
-		<Button variant="secondary" size="icon" aria-label={backLabel} onclick={back}><Back aria-hidden="true" /></Button>
-		<h1 class="big" tabindex="-1">{title}</h1>
-		<Button variant="secondary" size="icon" href={resolve('/search')} aria-label={t.browse.search}
-			><Search aria-hidden="true" /></Button
-		>
-	</div>
-	{#if sub}<p class="sub">{sub}</p>{/if}
+<main data-region="browse" class="browse" class:phone={!layout.canvas}>
+	{#if layout.canvas}
+		<div class="top" data-region="browse-head">
+			<Button variant="secondary" size="icon" aria-label={backLabel} onclick={back}><Back aria-hidden="true" /></Button>
+			<h1 class="big" tabindex="-1">{title}</h1>
+			<Button variant="secondary" size="icon" href={resolve('/search')} aria-label={t.browse.search}
+				><Search aria-hidden="true" /></Button
+			>
+		</div>
+		{#if sub}<p class="sub">{sub}</p>{/if}
+	{:else}
+		<ListHead
+			kicker={t.browse.kicker}
+			title={title}
+			meta={meta}
+			backLabel={backLabel}
+			onback={back}
+			region="browse-head"
+		/>
+	{/if}
 	{#if showHead && lovesHead && !phone}<RoomHistoryHead history={lovesHead} />{/if}
 
 	<Loading pending={head === undefined} label={t.state.loading.generic} shape="rows">
@@ -159,22 +182,26 @@
 			</div>
 			{#if showHead && lovesHead && phone}<RoomHistoryHead history={lovesHead} fold />{/if}
 			{#if views.length}
-				<!-- #4999: a row that leaves Ready now while it holds focus hands it to the next row. -->
-				<ul class="rows" data-region="browse-list" bind:this={rowsEl} use:keepRowFocus>
-					{#each views as song (song.id)}
-						<li>
-							<SongCard
-								song={song}
-								layout="row"
-								added={songs.added.has(song.id)}
-								mine={songs.mine.has(song.id)}
-								onopen={(id) => openSongSheet(id)}
-								onadd={() => songs.add(song)}
-								onmine={() => songs.dup()}
-							/>
-						</li>
-					{/each}
-				</ul>
+				{#if !layout.canvas}
+					<PhoneSongRows songs={views} adder={songs} bind:list={rowsEl} />
+				{:else}
+					<!-- #4999: a row that leaves Ready now while it holds focus hands it to the next row. -->
+					<ul class="rows" data-region="browse-list" bind:this={rowsEl} use:keepRowFocus>
+						{#each views as song (song.id)}
+							<li>
+								<SongCard
+									song={song}
+									layout="row"
+									added={songs.added.has(song.id)}
+									mine={songs.mine.has(song.id)}
+									onopen={(id) => openSongSheet(id)}
+									onadd={() => songs.add(song)}
+									onmine={() => songs.dup()}
+								/>
+							</li>
+						{/each}
+					</ul>
+				{/if}
 				{#if pages.next && pages.moreFailed}
 					<!-- The alert is the line alone; Try again sits beside it, not inside (the #4948 review). -->
 					<div class="error" data-region="browse-more-error">
@@ -198,6 +225,19 @@
 			{:else if pages.filtering}
 				<!-- Ready now's page is on its way and none of the rows up yet are ready: rows, not "None of these…" (#5001). -->
 				<SkeletonRows count={3} label={null} />
+			{:else if f === 'ready' && head.total > 0 && !layout.canvas}
+				<!-- list-none: the plate with Show all at its end. -->
+				<p class="plate" data-region="browse-empty">
+					<b>{t.browse.noneReady.title}</b>
+					<button
+						type="button"
+						class="lnk"
+						onclick={() => {
+							firstChip()?.focus();
+							show('all');
+						}}>{t.browse.noneReady.action}</button
+					>
+				</p>
 			{:else if f === 'ready' && head.total > 0}
 				<div data-region="browse-empty">
 					<EmptyCard icon={Music} title={t.browse.noneReady.title}>
@@ -300,5 +340,35 @@
 	}
 	.error p {
 		margin: 0 0 var(--enc-space-2xs);
+	}
+	/* The phone's column: the head's own gaps, the chips and rows closer under it. */
+	.browse.phone {
+		gap: var(--enc-space-md);
+	}
+	/* list-none's plate: the line, then Show all at its end; it wraps under at 320. */
+	.plate {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: var(--enc-space-2xs) var(--enc-space-sm);
+		margin: 0;
+		padding: var(--enc-space-md);
+		border: var(--enc-border-line) dashed var(--enc-color-border-strong);
+		border-radius: var(--enc-radius-row);
+		background: var(--enc-color-surface-raised);
+	}
+	/* A 44 px tap whose padding the negative margins take back, as Discover's. */
+	.lnk {
+		appearance: none;
+		padding: calc((var(--enc-size-tap-min) - 1lh) / 2) 0;
+		margin-block: calc((1lh - var(--enc-size-tap-min)) / 2);
+		border: 0;
+		background: none;
+		color: var(--enc-color-accent-add);
+		font: inherit;
+		font-weight: var(--enc-font-weight-semibold);
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+		cursor: pointer;
 	}
 </style>

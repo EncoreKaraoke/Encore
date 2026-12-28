@@ -132,6 +132,11 @@ export const browse = {
 	back: 'Back to Discover',
 	search: 'Search',
 	sub: { 'sung-tonight': 'Newest first' } as Partial<Record<string, string>>,
+	/** ENC-NGRM-002 (F-13, F-14): the phone list's kicker over its title; a crate's names who made it. */
+	kicker: 'Shelf',
+	crateKicker: (name: string) => `Crate · from ${name}`,
+	/** list-none's meta, under Ready now. */
+	readyNow: (n: number) => `${n} ready right now`,
 	noneReady: { title: 'None of these are ready now', action: 'Show all' },
 	empty: {
 		title: 'Nothing here yet',
