@@ -39,6 +39,7 @@
 	let shown = $state<SongPrefs>({ keyShift: 0, guideLevel: null });
 	let saved: SongPrefs = { keyShift: 0, guideLevel: null };
 	let n = 0;
+	let savedAt = 0;
 
 	async function load(): Promise<void> {
 		entry = undefined;
@@ -60,7 +61,11 @@
 			method: 'PUT',
 			body: JSON.stringify(next)
 		});
-		if (res.ok) saved = res.data;
+		// An answer older than the one `saved` holds is stale: a later failure must not put back an older setting.
+		if (res.ok && mine > savedAt) {
+			saved = res.data;
+			savedAt = mine;
+		}
 		// Only the latest change speaks: an earlier answer arriving late may not move the rows under the thumb.
 		if (mine !== n) return;
 		shown = saved;
