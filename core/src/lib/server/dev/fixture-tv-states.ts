@@ -48,6 +48,10 @@ function breakAt(now: Parameters<typeof fixtureLyricDoc>[0] & { positionSec: num
 	return now.positionSec < end ? end : null;
 }
 
+/** #6251: which of the door's docs the fixture turn has, 1 the plain one, as its `version`. The turn's `lyricsUrl`
+ *  names it (`?v=`), as a real turn's names its own doc, so a phone that read one doc reads the next on a load. */
+export const fixtureLyricVersion = (lineTimed?: boolean, breaks?: boolean): number => (breaks ? 3 : lineTimed ? 2 : 1);
+
 /** T-04: the fixture turn's `LyricDoc` (D-47), the prototype's lines over the whole song, one every 4.5 s, each
  *  word an even share of its line; a duet's lines take party.js's parts in order (R4C-02). */
 export function fixtureLyricDoc(
@@ -84,7 +88,7 @@ export function fixtureLyricDoc(
 			part: now.partner ? parts[i % parts.length]! : null
 		});
 	}
-	return { songId: now.songId, version: 1, lines };
+	return { songId: now.songId, version: fixtureLyricVersion(lineTimed, breaks), lines };
 }
 
 /** T-05's song is party.js's failing one (tv.js `failE()`, `failures[0]`: Kai's Livin' on a Prayer) when Kai is here,

@@ -62,7 +62,7 @@ const signsSince = (tv: Page, since: number) =>
 async function queueReady(phone: Page, q: string): Promise<void> {
 	await openBrowseFromHome(phone);
 	await phone.locator(SEL.search).fill(q);
-	await phone.locator(SEL.addTurn).first().click();
+	await phone.locator(SEL.addTurn).first().press('Enter');
 }
 
 test('at 20 natural ends, half with a missed preload, the intro only ever names the singer who is starting', async ({

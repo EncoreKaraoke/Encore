@@ -26,7 +26,13 @@ export const playlist = {
 		emptyTitle: 'No songs yet',
 		goneHeading: 'Playlist',
 		goneTitle: 'That playlist is gone',
-		loadFailed: "This playlist didn't load"
+		loadFailed: "This playlist didn't load",
+		// ENC-NGYOU-002 (list-playlist): the count, and how many are ready to sing.
+		ready: (n: number, ready: number) => `${plural(n, 'song', 'songs')} · ${ready} ready`,
+		// The header ⋯ (playlist-menu, NG-060), and its page on wide (spot-playlist-menu).
+		menu: 'Playlist options',
+		editOrder: 'Edit order',
+		done: 'Done'
 	},
 	row: {
 		more: (title: string, artist: string) => `More for ${byArtist(title, artist)}`,
@@ -34,7 +40,10 @@ export const playlist = {
 		inSongs: 'In your songs',
 		inSongsMenu: 'In your songs · see the line',
 		remove: (name: string) => `Remove from ${name}`,
-		gone: 'No longer here'
+		gone: 'No longer here',
+		// The song menu's last item on a playlist row (song-menu-playlist), and a gone row's link.
+		removeFromList: 'Remove from playlist',
+		removeGone: 'Remove'
 	},
 	announce: { moved: (title: string, n: number) => `Moved ${title} to ${ord(n)}` },
 	name: {
@@ -46,7 +55,10 @@ export const playlist = {
 		ideaChips: ['Go-tos', 'Warm-ups', 'With Priya', 'Big nights'],
 		goesIn: 'Goes in first',
 		create: 'Create playlist',
-		saveName: 'Save name'
+		saveName: 'Save name',
+		// ENC-NGSR-004: the Save page's own New playlist, in place under the lists.
+		field: 'Playlist name',
+		createSave: 'Create and save'
 	},
 	save: {
 		sub: (title: string, artist: string) => (artist ? `${title} · ${artist}` : title),
@@ -74,8 +86,8 @@ export const playlist = {
 	delete: {
 		title: (name: string) => `Delete ${name}?`,
 		titleGeneric: 'Delete this playlist?',
-		body: 'The songs stay in the library.',
-		yes: 'Delete it'
+		body: (n: number) => `${plural(n, 'song', 'songs')}. Songs already in the line stay.`,
+		yes: 'Delete'
 	},
 	toast: {
 		moved: (title: string) => `Moved ${title}.`,
@@ -101,28 +113,22 @@ export const you = {
 	// Its rows read each screen's own title (`you.name.title`, …) and the room's (`room.hub.title`, #5573).
 	home: {
 		at: (party: string) => `At ${party}`,
+		// NEW-06 (ENC-NGBE-006): the hero's stats line.
+		stats: (songs: number, nights: number, cheers: number) =>
+			`${plural(songs, 'song', 'songs')} · ${plural(nights, 'night', 'nights')} · ${plural(cheers, 'cheer', 'cheers')}`,
 		groupAbout: 'About you',
-		groupPhone: 'This phone',
-		groupLeave: 'Leave',
-		// " · n locked" only when something is (G-29 §8).
-		roomOtherHost: (name: string, n: number) => (n ? `${name} is the host · ${n} locked` : `${name} is the host`),
-		toFix: (n: number) => `${n} to fix`,
 		accountKept: 'Kept',
 		accountLogin: 'Login set',
+		// Account's last two rows (ENC-NGSET-011).
 		logout: 'Log out on this phone',
-		delhist: 'Delete your history',
-		noHistory: 'Nothing to delete yet'
+		delhist: 'Delete your history'
 	},
-	// G-35 Phone settings: this phone's own, never sent to the box.
+	// ENC-NGSET-011: Profile's switches, this phone's own and never sent to the box.
 	phone: {
-		title: 'Phone settings',
 		buzzLabel: "Buzz when I'm next",
 		buzzCant: "Can't buzz here: the screen lights up",
-		groupSeeing: 'Seeing',
 		rmLabel: 'Reduce motion',
-		bigLyrLabel: 'Bigger lyrics',
-		// Its one line is party.js `lyrics[0]`, `room.tvPreview.lines[0]`.
-		preview: 'Preview'
+		bigLyrLabel: 'Bigger lyrics'
 	},
 	// G-36 Help and about. Guest text never names the app (R8); the box is "the box" (AR-38). Rich lines are
 	// [bold lead, rest] or [before, code, after].
@@ -165,6 +171,7 @@ export const you = {
 	},
 	name: {
 		title: 'Name and colour',
+		edit: 'Edit name and colour',
 		takenTitle: (name: string) => `${name}'s taken`,
 		takenBody: (name: string) => `Someone called ${name} is here tonight. Try another, like ${name} B.`,
 		slotTaken: (name: string) => `${name} too`,
@@ -223,6 +230,18 @@ export const you = {
 		taken: 'That name is taken',
 		invalid: 'Use 3-24 letters, numbers or _',
 		wrongPassword: "That password isn't right"
+	},
+	// NG-044 Sung before (its title is Search's keyword, `search.sungBefore`): each song you sang in a kept night, the
+	// latest first, with the key and guide its next add uses.
+	sung: {
+		// No guide part while the song follows the room's guide.
+		meta: (artist: string, key: string, guide: string | null) =>
+			[artist, `key ${key}`, guide && `guide ${guide}`].filter(Boolean).join(' · '),
+		empty: 'Songs you sing show here',
+		// you-song (ENC-NGBE-004): one song's page, "3:51 · you sang it 3×, last on Fri".
+		times: (length: string, n: number, last: string) => `${length} · you sang it ${n}×, last on ${last}`,
+		setting: 'Your setting',
+		notSung: "You haven't sung this one"
 	},
 	// G-33 Your nights.
 	nights: {

@@ -40,6 +40,8 @@ export type SettingsControl =
 			badge?: string;
 			/** ENC-NGSET-002: the fix dot before the value, until the thing is done (Ready tonight's "None yet"). */
 			fix?: boolean;
+			/** The value is still being read: the row's end holds its place unseen, so its arrival moves nothing (#2728). */
+			pending?: boolean;
 			tag?: { variant: Exclude<TagVariant, 'host'>; icon?: Component; label: string };
 			onnavigate?: (e: MouseEvent) => void;
 			/** ENC-NGSET-013: the row whose page is open beside the list (SettingsSplit): lit, `aria-current="page"`. */
@@ -82,7 +84,12 @@ export type SettingsControl =
 			plain?: boolean;
 	  }
 	/** A row that does one thing at once, with no confirm, because it only affects you (A-20's Sign out). */
-	| { kind: 'action'; onselect: () => Promise<void> }
+	| {
+			kind: 'action';
+			onselect: () => Promise<void>;
+			/** Ends in a chevron, as the tap moves on (ENC-NGSR-004's Who with: the row sends and the page says so). */
+			chevron?: boolean;
+	  }
 	| { kind: 'info'; value: string };
 
 export interface SettingsRowProps {

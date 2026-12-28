@@ -1,6 +1,6 @@
 // canRoom(), the one room-control decision (03 §1.5, D-02, D-40). QA-15.
 import { test, expect, describe } from 'bun:test';
-import { canRoom, ROOM_CONTROLS, type HostState } from '$lib/contract';
+import { canRoom, GRANTABLE_CONTROLS, isGrantable, ROOM_CONTROLS, type HostState } from '$lib/contract';
 
 const me = { singerId: 'me' };
 const T = Date.parse('2026-12-03T20:00:00Z');
@@ -44,5 +44,27 @@ describe('canRoom (QA-15)', () => {
 		expect(canRoom(me, room, 'skip', T - 1)).toBe('locked');
 		expect(canRoom(me, room, 'skip', T)).toBe('yes');
 		expect(canRoom(me, room, 'line', T + 60_000)).toBe('yes');
+	});
+
+	test('#6222: a grant opens its own control through a lock or Lock everything, for the person it names only', () => {
+		const grants = { me: ['skip' as const] };
+		for (const all of [false, true]) {
+			const room = { host: host({ locks: ['skip', 'sound', 'people'], all, grants }) };
+			expect(canRoom(me, room, 'skip', T)).toBe('yes');
+			expect(canRoom(me, room, 'sound', T)).toBe('locked');
+			expect(canRoom(me, room, 'people', T)).toBe('locked');
+			expect(canRoom({ singerId: 'priya' }, room, 'skip', T)).toBe('locked');
+			// A screen is no singer: no grant is ever its.
+			expect(canRoom({ singerId: '' }, room, 'skip', T)).toBe('locked');
+		}
+	});
+
+	test('#6222: only skip and sound are grantable; a stored grant naming anything else opens nothing', () => {
+		expect(GRANTABLE_CONTROLS).toEqual(['skip', 'sound']);
+		expect(ROOM_CONTROLS.filter(isGrantable)).toEqual(['skip', 'sound']);
+		const forged = { me: ['people', 'night'] } as unknown as HostState['grants'];
+		const room = { host: host({ locks: ['people', 'night'], grants: forged }) };
+		expect(canRoom(me, room, 'people', T)).toBe('locked');
+		expect(canRoom(me, room, 'night', T)).toBe('locked');
 	});
 });

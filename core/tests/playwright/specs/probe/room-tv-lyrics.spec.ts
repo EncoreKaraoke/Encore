@@ -127,12 +127,9 @@ test.describe('previewed', () => {
 
 	test('C-04-AT-03: /room → TV look: lyrics → a change → Back is /room, Forward returns', async ({ world }) => {
 		const sam = await world.openPhone('Sam');
+		// ENC-NGSET-003: Room settings has no TV look row until ENC-NGSET-004, so the page is entered by URL.
 		await sam.goto('/room');
-		await sam
-			.getByRole('link', { name: /^TV look: lyrics/ })
-			.first()
-			.click();
-		await expect(sam).toHaveURL(/\/room\/tv\/lyrics$/);
+		await sam.goto('/room/tv/lyrics');
 		await picture(sam, k.style.bounce).click();
 		await expect.poll(async () => (await lyricsOf(sam)).style).toBe('bounce');
 		await sam.goBack();

@@ -30,6 +30,7 @@ import {
 	playlists,
 	queueEntries,
 	roomCheckState,
+	roomGrants,
 	rooms,
 	searchLog,
 	songPrefs
@@ -98,7 +99,9 @@ const OLD_PRUNE: Column[] = [
 	hostAsks.singerId,
 	playbackState.pausedBy,
 	// Newer than the EXISTS, held to the same rule: a guest's saved key and guide go with them (NEW-05).
-	songPrefs.singerId
+	songPrefs.singerId,
+	// #6222: what the host let a guest through a lock goes with them.
+	roomGrants.singerId
 ];
 
 /** A valid row of each table with id `k`, naming `h` wherever a participant must be named. */
@@ -121,6 +124,7 @@ function base(t: SQLiteTable, k: string): Record<string, unknown> {
 		[roomCheckState, { roomId: R, checkId: k }],
 		[hostInvites, { id: k, roomId: R, askedBy: 'h', toSingerId: 'h', createdAt: 1, expiresAt: 2 }],
 		[hostAsks, { roomId: R, singerId: 'h', control: k, at: 1 }],
+		[roomGrants, { roomId: R, singerId: 'h', control: k }],
 		[playbackState, { roomId: R }],
 		[personDevices, { id: k, tokenHash: k, createdAt: 1, lastSeenAt: 1 }],
 		[personLogins, { username: k, passwordHash: 'x', createdAt: 1, updatedAt: 1 }]

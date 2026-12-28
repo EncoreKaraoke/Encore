@@ -167,6 +167,7 @@ export const turn = {
 		// ENC-NGW-008 (wide.md yoursong-remove / leave): the canvas asks in place.
 		removeAsk: (title: string) => `Remove ${title}?`,
 		leaveAsk: 'Leave the line? Songs kept',
+		leaveYes: 'Leave',
 		// AT-NOW-12: a key or guide set here is the queued turn's own, for when it plays.
 		saved: 'Saved for when your song plays',
 		gone: 'This song isn’t in the line any more.',
@@ -185,7 +186,9 @@ export const duet = {
 		open: 'Open: anyone can join',
 		send: (name: string) => `Send invite to ${name}`,
 		postOpen: 'Post it as open',
-		empty: 'Nobody else is here yet'
+		empty: 'Nobody else is here yet',
+		// ENC-NGSR-004: the pushed page's line under a name, for someone in the room and not away.
+		here: 'here now'
 	},
 	invite: {
 		title: (name: string) => `${name} wants to sing with you`,

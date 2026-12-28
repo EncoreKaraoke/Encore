@@ -451,7 +451,7 @@
 <ReportOver />
 {#if docked}
 	<div class="dock" data-region="nowbar">
-		<PartyNowBar tab="discover" onTurn />
+		<PartyNowBar tab="room" onTurn />
 	</div>
 {/if}
 

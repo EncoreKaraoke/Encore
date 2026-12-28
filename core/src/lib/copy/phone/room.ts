@@ -33,7 +33,46 @@ export const room = {
 	},
 	// C-01 §8: the hub's titles, its host card and its area list. The Host row reuses the Room sheet's words above.
 	hub: {
-		title: 'Room settings'
+		title: 'Room settings',
+		// ENC-NGSET-003 (settings.md §5 room-settings): the code row, and the room group's new labels and values. Rows
+		// named by an area reuse that area's words (Screens, Crates, Everyone, Turns, None yet, the stepper's).
+		code: (code: string) => `Room code ${code}`,
+		share: 'Share',
+		tvSound: 'TV and sound',
+		who: 'Who can do what',
+		fairRounds: 'Fair rounds',
+		pickSome: 'Pick some'
+	},
+	// ENC-NGSET-010 (settings.md §5 settings-box): This box, the Server admin's only. Its rows open the admin pages.
+	box: {
+		title: 'This box',
+		signedIn: 'Signed in as admin',
+		onPhone: 'on this phone',
+		stems: 'Stem splitter',
+		reader: 'Lyrics reader',
+		timing: 'Lyric timing',
+		quality: 'Quality ceiling',
+		processing: 'Processing at once',
+		atLeast: (n: number) => `per person · at least ${n}, the room's Songs in queue`,
+		heldOpen: "per person · the room's Songs in queue has no limit",
+		fewer: 'Fewer',
+		more: 'More',
+		remake: 'Remake songs at higher quality',
+		source: 'Audio source',
+		workers: 'Workers',
+		connected: (n: number) => `${n} connected`,
+		join: 'Join address',
+		library: 'Library',
+		accounts: 'Accounts',
+		stats: 'Processing stats',
+		logs: 'Song logs',
+		server: 'Storage, ports, worker devices',
+		// The mock's "Set on the server"; guest copy never says "server" (S-01-AT-09), and the box is the server.
+		setOnBox: 'Set on the box',
+		signOut: 'Sign out everywhere',
+		signOutAsk: 'Sign out every admin?',
+		signOutAct: 'Sign out',
+		signedOut: 'Signed out everywhere'
 	},
 	hostCard: {
 		noneTitle: 'No host',
@@ -176,18 +215,19 @@ export const room = {
 			longer: 'Longer wait'
 		}
 	},
-	// C-12 Crates (§8): the room's list. A tile's caption is `caption(n)` plus one suffix.
+	// C-12 Crates (§8): the room's list, one row a crate ("Featured · 12", ENC-NGSET-006).
 	crates: {
 		caption: (n: number) => plural(n, 'song', 'songs'),
 		featured: 'Featured',
-		notYet: "Guests can't see it yet",
 		startTitle: 'Start from a starter',
 		startBody: 'Guests see it at 3 ready songs.',
 		starter: { duets: 'Duets', warmup: 'Warm-up', belters: 'Belters', lastcall: 'Last call' },
 		newCrate: 'New crate',
-		defaultName: 'New crate',
+		// ENC-NGSET-006 (settings-crates-new): New crate opens in its row, a Name field and Make; the field's label is
+		// `playlist.name.label`.
+		namePlaceholder: 'Power ballads',
+		make: 'Make',
 		made: (name: string) => `Made ${name}. Add songs next.`,
-		madeNew: 'Made a new crate. Add songs next.',
 		making: 'Making…',
 		loadFailed: "Crates didn't load"
 	},
@@ -220,28 +260,22 @@ export const room = {
 			info: "The singer's voice, quietly under theirs."
 		}
 	},
-	// C-10 People (§8, less text: no intro, a shorter Away note and empty card, owner rule)
+	// C-10 Everyone (ENC-NGSET-007): a row's second line is `singer.host`, `person.awayMin` or `inLine`
 	people: {
 		emptyTitle: 'Only you so far',
 		showCode: 'Show the join code',
-		here: (n: number) => `Here (${n})`,
-		away: (n: number) => `Away (${n})`,
 		you: (name: string) => `${name} (you)`,
-		whereYouHost: 'You · the host',
-		// C-11's Tonight value; a C-10 row is `since`, under its Here group.
-		hereSince: (time: string) => `Here since ${time}`,
-		since: (time: string) => `Since ${time}`,
-		awayFor: (m: number) => `Phone quiet ${m} min`,
-		songs: (n: number) => plural(n, 'song', 'songs')
+		inLine: (n: number) => `${n} in line`
 	},
 	// C-13 Crate editor; Feature it's toasts and TV line are H-10's (`toast.crateFeatured`, `notice.crate`)
 	crateEdit: {
+		// ENC-NGSET-006 (settings-crate): the page's title; the crate's name is its Name row.
+		title: 'Crate',
 		fewTitle: 'Hidden from guests',
 		fewBody: (r: number) => ` · ${r} of 3 ready`,
 		moved: (title: string) => `Moved ${title}`,
 		removed: (title: string, crate: string) => `Removed ${title} from ${crate}`,
 		showHead: 'Show it',
-		feature: 'Feature it',
 		hide: 'Hide from guests',
 		phase: 'Feature automatically at',
 		never: 'Never',
@@ -253,18 +287,13 @@ export const room = {
 		libraryRemoved: (n: number) =>
 			n === 1 ? '1 song was removed from the library' : `${n} songs were removed from the library`
 	},
-	// C-11 Person. Make host's toast and disabled reason are C-23's (`toast.host.inviteSent`, `host.ctl.handWaiting`).
+	// C-11 Person (ENC-NGSET-007). Make host's ask is `confirm.inRow.askedHost`, Remove's `confirm.inRow.remove`.
 	person: {
 		about: 'About',
 		awayMin: (m: number) => `Away ${m} min`,
-		hosting: 'Hosting',
-		here: 'Here',
-		songs: 'Songs tonight',
-		actions: 'Actions',
+		can: (name: string) => `${name} can`,
 		makeHost: 'Make host',
 		remove: 'Remove from the room',
-		confirmTitle: (name: string) => `Remove ${name} from the room?`,
-		confirmBody: (name: string) => `${name}'s songs come out of the line.`,
 		toastRemoved: (name: string) => `Removed ${name} from the room`,
 		gone: 'That person has left the room.'
 	},
@@ -293,6 +322,18 @@ export const room = {
 		codeHelp: (code: string) => `For phones that can't scan: ${code}`,
 		nextPill: 'Next:',
 		cheers: (n: number) => plural(n, 'cheer', 'cheers')
+	},
+	// ENC-NGSET-004 TV and sound (settings.md §5 settings-tv). The title is `hub.tvSound`, the pictures `behind`'s and
+	// Guide voice `turn.sound.guide` with `turn.guide`'s steps, Huge `tvLyrics.size.huge` and Cheers `cheer.pickerTitle`.
+	tvSound: {
+		size: { label: 'Lyric size', big: 'Normal', bigger: 'Large' },
+		lines: 'Lines',
+		upNext: 'Up next',
+		joinCode: 'Join code',
+		sound: 'Sound',
+		// #6172: the settings-tv mock's names for D-44's looks (`tvBehind`); the old C-05 page keeps `room.behind`'s,
+		// whose Visualizer both use (`client/room/tv-sound.ts` `lookName`).
+		looks: { beat: 'Picture', one: 'Colour' }
 	},
 	// C12 CheckRow: the words every check row shares, then each check's own (H-04 §8). The server composes a check's
 	// `line` from these (D-13), so the phone, the TV and the admin read one sentence.
@@ -414,17 +455,18 @@ export const room = {
 		toastRemoved: (n: string) => `Removed ${n}`,
 		toastBack: (n: string) => `${n} is back in the party.`
 	},
-	// C-08's one-screen sheet (§8)
+	// C-08's open row (ENC-NGSET-005, settings.md §5); its Name and Save are `playlist.name.label` and `you.name.save`.
 	screen: {
-		shows: 'What it shows',
-		all: 'Everything',
+		shows: 'Show',
+		all: 'Lyrics and line',
 		board: 'Up next',
-		words: 'Words only',
-		mainNote: "The main TV can't be removed.",
-		remove: 'Remove this screen',
-		toastSaved: (name: string, x: string) => `Saved ${name}. Shows: ${x}.`,
-		goneTitle: 'That screen was removed',
-		goneBack: 'Back to screens'
+		words: 'Lyrics',
+		mainNote: "The main TV can't be forgotten.",
+		forget: 'Forget this screen',
+		forgetAsk: (name: string) => `Forget ${name}?`,
+		keep: 'Keep',
+		forgetAct: 'Forget',
+		toastSaved: (name: string, x: string) => `Saved ${name}. Shows: ${x}.`
 	},
 	// C-14 Add songs to a crate (§8).
 	addSongs: {
@@ -438,12 +480,11 @@ export const room = {
 		cant: "can't make tonight",
 		held: 'on hold',
 		none: "No songs match. Try the artist's name.",
-		// With nothing ticked the footer is Add songs, off, and a tap says why (P3).
+		// C-13's dashed ＋ row that pushes this page (ENC-NGSET-006).
 		add: 'Add songs',
-		tickFirst: 'Tick songs first',
-		// At one add-many's cap (D-42): a tick more is refused.
-		limit: (n: number) => `${n} at a time. Add these, then tick more.`,
-		addN: (n: number) => `Add ${plural(n, 'song', 'songs')}`,
+		// A row's round ＋, and the same button once its song is in (settings-crate-add).
+		addOne: (title: string) => `Add ${title}`,
+		addedOne: (title: string) => `${title} is in`,
 		added: (n: number, crate: string) => `Added ${plural(n, 'song', 'songs')} to ${crate}`
 	}
 } as const;

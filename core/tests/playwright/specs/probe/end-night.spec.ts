@@ -1,6 +1,6 @@
 // ENC-HOST-309 (H-09; D-23, D-39, AR-30, AR-34): End the night from the Room sheet on a real build, previewed
 // (DL-BLD-58): the confirm, End now straight to Night saved, and One more song, then end. S-07 and the
-// Undo on Night saved are ended.spec.ts's; the locked row is room-hub.spec.ts's (H-09-AT-09).
+// Undo on Night saved are ended.spec.ts's; a guest's missing End row is c24-locked.spec.ts's.
 // shortcut: no fixtures run in this build, so the `?at=` parity (AT-04) lands with the fixture-backed probes.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';

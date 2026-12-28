@@ -37,7 +37,7 @@ async function heldRoom(world: World): Promise<Page> {
 	const page = await world.openPhone('Sam');
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto('/search?q=caroline');
-	await page.getByRole('button', { name: /^Add sweet-caroline/ }).click({ timeout: 15_000 });
+	await page.getByRole('button', { name: /^Add sweet-caroline/ }).press('Enter', { timeout: 15_000 });
 	await page.goto('/?state=cantmake');
 	await expect(page.locator(`${S10} h2`)).toBeFocused({ timeout: 15_000 });
 	return page;
@@ -107,7 +107,7 @@ test.describe('previewed', () => {
 		const page = await world.openPhone('Sam');
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.goto('/search?q=caroline');
-		await page.getByRole('button', { name: /^Add sweet-caroline/ }).click({ timeout: 15_000 });
+		await page.getByRole('button', { name: /^Add sweet-caroline/ }).press('Enter', { timeout: 15_000 });
 		await page.goto('/line');
 		// The row is held once the server sees no worker can make it; the line's words may split at the dot.
 		const held = page.getByRole('button', { name: /^Held/ }).first();

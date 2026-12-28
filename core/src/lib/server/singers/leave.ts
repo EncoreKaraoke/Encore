@@ -70,6 +70,9 @@ export function doLeave(app: SingersRoomDeps, singerId: string): LeaveResult {
 	if (host?.by.singerId === singerId) {
 		app.rooms.releaseHost(app.activeRoomId);
 		app.outbox.roomChanged({ key: 'notice.release', by: host.by, at: new Date(app.now()).toISOString() });
+	} else if (host?.grants?.[singerId]) {
+		// #6222: what the host let them through goes with them, and a removal's Undo doesn't bring it back.
+		app.rooms.clearGrants(app.activeRoomId, singerId);
 	}
 	// One side effect worth naming, since it is the only way this is observable beyond the roster: refreshing re-runs `presence.evaluate`, which starts the grace clock for ANY singer sitting socket-less with nothing queued — up to 20s earlier than the sweep would have. That is the documented intent (the clock starts on an empty queue, not on the socket drop) and is what a line cmd already does. It is NOT affected by where this sits relative to the removals above: those remove only the leaver's own entries, and the leaver is forgotten by the time `evaluate` runs, so no remaining singer's pending set can differ either side of them.
 

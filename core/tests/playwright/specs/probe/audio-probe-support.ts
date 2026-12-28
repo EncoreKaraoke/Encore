@@ -258,7 +258,8 @@ export async function singTrack(
 ): Promise<ReadyMedia> {
 	await fillSearch(page, track.q);
 	const row = page.locator(SEL.songRow).filter({ hasText: track.title }).first();
-	await row.locator(SEL.addOrSing).first().click();
+	// Enter, not a click: a phone's flat row (ENC-NGSR-002) shows its Add only under the keyboard.
+	await row.locator(SEL.addOrSing).first().press('Enter');
 	let found: ReadyMedia | undefined;
 	await expect
 		.poll(
@@ -331,7 +332,7 @@ export async function queueReadyTrack(phone: Page, track: { title: string; q: st
 	const row = phone.locator(SEL.songRow).filter({ hasText: track.title }).first();
 	// `SEL.addAction`, not `SEL.addTurn`: the latter is SCOPED (`.row [data-testid=…]`), so chained under a row
 	// locator it resolves to `.row >> .row …` and matches nothing — a hang against a perfectly current contract.
-	await row.locator(SEL.addAction).click();
+	await row.locator(SEL.addAction).press('Enter');
 }
 
 /** The search box is the first element in the home column, so there is nothing to click — but it must have

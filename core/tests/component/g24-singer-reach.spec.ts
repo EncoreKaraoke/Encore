@@ -166,22 +166,22 @@ test('the tabs stay live under the sheet, and a tab closes it', async ({ page })
 	);
 	// And the tabs take the tap: what is under the middle tab is the tab.
 	const hit = await tabs(page)
-		.getByRole('link', { name: en.nav.playlists })
+		.getByRole('link', { name: en.nav.search })
 		.evaluate((a) => {
 			const r = a.getBoundingClientRect();
 			return a.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
 		});
-	expect(hit, 'the Playlists tab is hit-testable under the sheet').toBe(true);
+	expect(hit, 'the Search tab is hit-testable under the sheet').toBe(true);
 	// The whole screen: the sheet with Pause in its row, over the live tabs.
 	await expect(page).toHaveScreenshot('g24-singing-sheet-tabs-320.png', {
 		animations: 'disabled',
 		mask: [sheet(page).locator('[data-mask="progress"]'), sheet(page).locator('[data-mask="time"]')]
 	});
-	await tabs(page).getByRole('link', { name: en.nav.playlists }).click();
-	await expect(page).toHaveURL(/\/playlists/);
+	await tabs(page).getByRole('link', { name: en.nav.search }).click();
+	await expect(page).toHaveURL(/\/search/);
 	await expect(sheet(page)).toHaveCount(0);
 	await expect(mine(page)).toBeVisible();
-	// A tab is a new page, not the sheet's entry: Back goes to Discover, and the sheet stays shut.
+	// A tab is a new page, not the sheet's entry: Back goes to Room, and the sheet stays shut.
 	await page.goBack();
 	await expect(sheet(page)).toHaveCount(0);
 });
@@ -213,8 +213,8 @@ test('film: turn start, close, Pause on the bar, the line, the sheet over live t
 	await expect(sheet(page)).toBeVisible();
 	await page.waitForTimeout(400);
 	await shot(4);
-	await tabs(page).getByRole('link', { name: en.nav.playlists }).click();
-	await expect(page).toHaveURL(/\/playlists/);
+	await tabs(page).getByRole('link', { name: en.nav.search }).click();
+	await expect(page).toHaveURL(/\/search/);
 	await page.waitForTimeout(400);
 	await shot(4);
 

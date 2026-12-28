@@ -514,7 +514,6 @@
 
   /* motion.cheer */
   --enc-motion-cheer-sparks: 16; /* Most sparks one cheer throws. */
-  --enc-motion-cheer-cooldown-taps: 5; /* Fast taps before Cheer rests with Nice! */
 
   /* motion.push */
   --enc-motion-push-distance: 0.3; /* How far the page underneath moves when a page is pushed, as a fraction of its width (GAP-4). */

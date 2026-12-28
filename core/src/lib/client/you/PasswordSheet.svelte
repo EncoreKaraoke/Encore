@@ -19,6 +19,7 @@
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { passwordProblem, refusalOf, usernameOf } from './password';
+	import { hereAll } from '$lib/client/wide/here';
 
 	let {
 		onclose,
@@ -27,7 +28,7 @@
 	}: { onclose: () => Promise<void>; onusername: () => void; fromUsername?: boolean } = $props();
 	let userRow = $state<HTMLElement | null>(null);
 	const initialFocus = () => (fromUsername ? userRow?.querySelector<HTMLElement>('a, button') : null);
-	const p = t.you.password;
+	const p = $derived(hereAll(t.you.password));
 	const u = t.you.username;
 
 	// Fixed for the sheet's life: a set that succeeds closes it.

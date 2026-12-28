@@ -1,6 +1,6 @@
 <!-- ENC-NGNOW-001 (next-gen now.md, layout B, NG-035): Now, the page the mini-player pushes. ⌄ top-left closes it (no
   grabber, no swipe-down: NG-023), then the song on stage as an unboxed block with its transport, and Key and Guide
-  (ENC-NGNOW-002). Until ENC-NGNOW-003 and -006 restyle them, today's reactions, The line and the Room row follow.
+  (ENC-NGNOW-002), then the whole line (ENC-NGNOW-003) and the Room row.
   ENC-NGNOW-004 (#5906): when you're next, up after this, up, after your song, or your song couldn't play, your turn
   leads (NowTurn); out of the line, Get back in follows the song. -->
 
@@ -97,7 +97,7 @@
 			</p>
 		{/if}
 	</div>
-	<div data-part="line"><PartyLine outShown={shape === 'out'} /></div>
+	<div data-part="line"><PartyLine now outShown={shape === 'out'} /></div>
 	<!-- The drawer's shallow `/now`, restored over this page on a reload, brings its own Room row and sheet; one sheet. -->
 	{#if !page.state.drawer}<PartyRoom />{/if}
 </main>
