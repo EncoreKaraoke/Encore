@@ -2307,6 +2307,9 @@ over it, on the load's own entry (AR-32).
   `actions` snippet, then the avatar), one muted line of the phase word and head count, and Surprise me as the hero's
   own row with the gift. Search is a tab, so the phone has no search door; the canvas keeps its pin and heading. Every
   shelf is `EncRail` (3.5 across, the corner ＋).
+- **Swap modes on the phone (ENC-NGRM-003)** are one slim line in the hero, under the head count: "Pick a song for
+  <title>" with Cancel, or a turn swap's "Pick a ready song · spot kept" with Back. No toast repeats it. A shelf song's
+  ＋ or its sheet's Swap it in then takes your song's place. The canvas keeps G-21's plate under the search row.
 - **Surprise me** shows when the page's load says enough songs qualify (`/api/room/surprise`, D-36's `song: null`
   hides it), so it never flashes, and opens G-11's sheet.
 - **The status line's headcount** waits for the socket's snapshot rather than read "0 here" (#4918). "More crates" and

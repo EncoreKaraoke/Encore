@@ -105,6 +105,9 @@ export const discover = {
 	swapPlateLead: 'Swapping ',
 	// G-25's turn swap (G-05 `discover.turnSwapPlate`), all bold.
 	turnSwapPlate: 'Pick a ready song instead',
+	// ENC-NGRM-003 (room.md room-swap, room-turnswap): the phone Room tab's slim swap line.
+	swapLineLead: 'Pick a song for ',
+	turnSwapLine: 'Pick a ready song · spot kept',
 	lastCallTonight: ' tonight',
 	moreCrates: (name: string) => `More crates from ${name}`,
 	moreCratesNone: 'More crates',
