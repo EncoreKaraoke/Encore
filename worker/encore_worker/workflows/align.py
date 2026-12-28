@@ -34,6 +34,7 @@ from encore_worker.domain.lyrics.search import (
 from encore_worker.protocol.vocabulary import SyncMode
 from encore_worker.steps.api import (
     AlignSteps,
+    InfraFault,
     NotOurJob,
     Pin,
     language_of,
@@ -131,7 +132,13 @@ async def run_align(job: JobRef, steps: AlignSteps) -> AlignOutcome:
     #: (`align_floor`, docs/arch/04-alignment.md §3.3), and the ASR tier's own stem pass when it comes.
     stem_heard: tuple[TextRef | Babble | None, str | None] | None = None
     if pin is None and not line_only and audio.vocals_path and any(not t.has_own_timings for t in texts):
-        stem_heard = await _words_heard(job, audio, steps, written_by, on_vocals=True)
+        try:
+            stem_heard = await _words_heard(job, audio, steps, written_by, on_vocals=True)
+        except (InfraFault, NotOurJob):
+            raise  # the machinery or the lease, not the floor (XA-17)
+        except Exception as exc:  # noqa: BLE001 - a floor is an aid: without one the sheet is timed as before
+            why = f"no intro floor, the transcript failed: {type(exc).__name__}: {exc}"
+            await steps.note(job, STATE_TEXTS, 0, "intro-floor", why, None)
     floor = stem_heard[0].segments if stem_heard and isinstance(stem_heard[0], TextRef) else ()
     step = search.begin()
 

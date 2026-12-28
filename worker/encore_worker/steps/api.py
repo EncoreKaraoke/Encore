@@ -12,6 +12,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
+from encore_worker.adapters.ports import InfraFault as InfraFault  # the workflow's view of XA-17
 from encore_worker.artifacts import keys, scratch
 from encore_worker.host.config import ASR_MODELS
 from encore_worker.protocol.vocabulary import SyncMode

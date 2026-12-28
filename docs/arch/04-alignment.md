@@ -390,6 +390,38 @@ the frames before, the rest from the floor. It re-decodes and never clamps. Wher
 the first decode is returned untouched, byte for byte. An ASR text, a text with its own times and a pinned
 job have no floor. The bench reading is LOG.md, "A spoken intro in blind mode".
 
+A line whose opening words are not unique still gets a floor from TALK (`talk_floor`). If the transcript
+has 10 or more words before its first segment with a three-word run of the sheet, and at least half of that
+segment's runs are the sheet's, on a transcript §3.4 calls readable, then line 0 is floored at that segment's start less the margin. This floor
+binds only under the same 10 s rule. Kana and Thai have no spaces, so each of their characters is a token.
+A line that opens with one is floored on its first four.
+
+### 3.4 Lines the audio does not support are left untimed (#6113)
+
+The owner's rule is that an honest "can't time this" beats a wrong line. After the ladder's own untimed
+lines are removed, `align_floor.unheard` names two more kinds of line. Each one leaves the document the
+same way an untimed line already does. The TV draws no text for it, and the scorer counts it as missing,
+not wrong. The trail notes which lines went.
+
+- **Talk.** At least 80% of the line's span lies in the intro's talk: the segments before the first one
+  that hears the sheet, when they hold 10 or more words. The rule covers the intro only. Mid-song, a sung
+  line that Whisper mishears can also share no run with the sheet.
+- **Cram.** Five or more lines in a row are decoded at under 0.25 s a word, each with a word scoring under
+  −5 (one line between two such lines is bridged). Within 1 s of each line, the transcript says nothing,
+  or less than 30% of what it says is a word of the sheet. A fast rap the transcript says stays.
+
+Both rules, and the talk floor in §3.3, read "no run of the sheet" as "not sung". That holds only on a
+transcript that hears the sheet elsewhere (`readable`): at least 30% of its segments hear it, and there
+are at least 6 segments a minute. Whisper told the wrong language hears almost none: a Spanish stem
+transcribed as English is gibberish where the singing is. And a coarse transcript cannot place talk.
+
+A held note is never untimed. A rule for a line whose start snagged before a long held word was tried
+and dropped: it untimed held lines that started right as often as wrong ones (LOG.md).
+
+The rule applies only where the floor is armed (`req.heard`). It never touches a pinned text, a text with
+its own times or an ASR text. If every line would go, the document is kept whole. Where no line is named,
+the document is the ladder's own, byte for byte. The bench reading is LOG.md, "Talk, crams and held words".
+
 ## 4. Repair: the four rungs, the drop, and the clamp
 
 The global decode is one monotone path. Where it misbinds — a repeated chorus bound to the wrong
