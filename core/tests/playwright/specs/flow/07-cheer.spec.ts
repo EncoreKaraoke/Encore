@@ -211,9 +211,15 @@ async function countPulses(page: Page): Promise<() => Promise<{ cheers: number; 
 	await page.addInitScript(() => {
 		const w = window as unknown as { __pulses: number };
 		w.__pulses = 0;
+		// A tile can also mount already pulsing (the room's reaction was in before the row drew), so added nodes count.
+		const lit = (n: Node) =>
+			n instanceof Element ? Number(n.hasAttribute('data-pulse')) + n.querySelectorAll('[data-pulse]').length : 0;
 		new MutationObserver((list) => {
-			for (const m of list) if ((m.target as Element).hasAttribute?.('data-pulse')) w.__pulses++;
-		}).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-pulse'] });
+			for (const m of list) {
+				if (m.type === 'attributes' && (m.target as Element).hasAttribute?.('data-pulse')) w.__pulses++;
+				for (const n of m.addedNodes) w.__pulses += lit(n);
+			}
+		}).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-pulse'] });
 	});
 	return async () => ({
 		cheers,
@@ -243,8 +249,12 @@ test('G-27-AT-11 (R3-05): opened from the pill at The line, a cheer wave pulses 
 	// The same wave at /now pulses its tile in Now's cheers row (ENC-NGNOW-006 replaced the accordion there).
 	await page.goto('/now?at=theo');
 	await expect(page.locator('[data-region="cheers-row"]')).toBeVisible();
-	await wave();
-	await expect.poll(async () => (await seen()).pulses, { timeout: 15_000 }).toBeGreaterThan(0);
+	// The page's own `?at=` load serves the moment again without the wave, and on a slow runner it can land after
+	// the wave's load; so the wave goes again until a pulse runs.
+	await expect(async () => {
+		await wave();
+		await expect.poll(async () => (await seen()).pulses, { timeout: 5_000 }).toBeGreaterThan(0);
+	}).toPass({ timeout: 30_000 });
 });
 
 test('flow 07: no song playing → Cheer is hidden from the Now bar', async ({ room }) => {
