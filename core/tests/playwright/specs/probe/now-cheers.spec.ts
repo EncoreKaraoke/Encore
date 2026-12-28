@@ -78,9 +78,10 @@ async function hold(page: Page, button: Locator, ms: number): Promise<void> {
 test('AT-CH-04, AT-CH-06: Clap held 3 s on Now streams about 24 cheers in at most 12 ops, "×24", lit from ×10', async ({
 	world
 }) => {
-	const { worker, fans } = await stage(world, 2);
+	// Fans 2 and 3 have no turn: Fan 1's next turn leads Now (ENC-NGNOW-004), with no cheers row.
+	const { worker, fans } = await stage(world, 3);
 	try {
-		const fan = fans[0];
+		const fan = fans[1];
 		const sent = reactsOf(fan);
 		await fan.setViewportSize({ width: 390, height: 844 });
 		await fan.goto('/now');
@@ -99,7 +100,7 @@ test('AT-CH-04, AT-CH-06: Clap held 3 s on Now streams about 24 cheers in at mos
 		await expect(clap.locator('[data-combo-badge]')).toHaveCount(0, { timeout: 3_000 });
 
 		// The wide band's Clap streams the same, on a second fan's canvas (the first one's Now stays open).
-		const wide = fans[1];
+		const wide = fans[2];
 		const wideSent = reactsOf(wide);
 		await wide.setViewportSize({ width: 1180, height: 820 });
 		await wide.goto('/');

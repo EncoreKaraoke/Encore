@@ -7,6 +7,7 @@
 	import type { SongId, SongView } from '$lib/party/types';
 	import Tag from '../tag/Tag.svelte';
 	import EncRail from '../rail/EncRail.svelte';
+	import { inCanvas } from '../canvas';
 
 	interface ShelfProps {
 		id: ShelfId;
@@ -27,6 +28,8 @@
 	}
 
 	let { id, title, caption, captionIcon, songs, seeAll, menu, panel, layout, card, seen }: ShelfProps = $props();
+	// The small caps label is the canvas's (r6 `spot-rest`); the phone's Room tab rail keeps its heading (ENC-NGRM-001).
+	const canvas = inCanvas();
 
 	const uid = $props.id();
 	const wide = new MediaQuery('min-width: 64em');
@@ -65,7 +68,7 @@
 
 {#if shown.includes(true)}
 	<!-- Empty, or on wide every song a repeat from above: no shelf, not a heading over nothing. -->
-	<section class="shelf" class:label={layout === 'enc-rail'} aria-labelledby="{uid}-h" data-shelf={id}>
+	<section class="shelf" class:label={canvas && layout === 'enc-rail'} aria-labelledby="{uid}-h" data-shelf={id}>
 		<div class="head">
 			<!-- An h2: a shelf sits right under Discover's h1 (#4558), and an h3 there skipped a level. -->
 			<h2 id="{uid}-h">{title}</h2>
