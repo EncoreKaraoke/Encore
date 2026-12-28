@@ -163,7 +163,7 @@
 				/>
 				<!-- Beside the list's other rows the hero is a row too, named by what it shows (WCAG 2.5.3). -->
 				<span class="name"
-					>{me.name}{#if split}<span class="vh">, {t.you.name.edit}</span>{/if}</span
+					>{me.name}{#if split}<span class="vh"> {t.you.name.edit}</span>{/if}</span
 				>
 			</a>
 		</EncHero>
