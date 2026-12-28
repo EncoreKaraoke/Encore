@@ -130,7 +130,7 @@
 
 	const base = { now: now(), lines: solo, current: 1, sung: 0.45, phase: 'peak', nextUp: next, room } as const;
 
-	// ENC-TVF-010's live case: a timed song (a 40-character line, a 64-letter word, a 6 s gap) on a clock the page's
+	// ENC-TVF-010's live case: a timed song (a 49-character line, a 64-letter word, a 6 s gap) on a clock the page's
 	// tests drive. `seek`, `pause` and `play` are the room's; `drift` moves the clock without telling the engine.
 	const timed = (start: number, ...words: string[]): LyricLine => {
 		const w = words.map((word, i) => ({ word, start: start + i * 0.6, end: start + i * 0.6 + 0.5 }));
@@ -141,7 +141,7 @@
 		words: [],
 		lines: [
 			timed(1, 'Coming', 'out', 'of', 'my', 'cage'),
-			timed(4.5, 'And', 'I', 'have', 'been', 'doing', 'just', 'fine', 'tonight'),
+			timed(4.5, 'And', 'I', 'have', 'been', 'doing', 'just', 'fine', 'tonight', 'everybody'),
 			timed(10, 'Gotta', 'gotta', 'be', 'down'),
 			timed(19, 'X'.repeat(64)),
 			timed(22, 'It', 'started', 'out', 'with', 'a', 'kiss')

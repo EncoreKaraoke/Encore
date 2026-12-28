@@ -1,5 +1,5 @@
-// #5641's live case (C11 `?case=live-wrap`): lines too wide for two TV-08 rows (two rows the stage's fit then wrapped,
-// lighting both lines of a row at once), in the scripts the owner saw it in. Each is word-timed (its words spread evenly) or line-timed (no word times), 8 s
+// #5641's live case (C11 `?case=live-wrap`): lines too wide for two TV-08 rows at the old column's 38 (two rows the stage's
+// fit then wrapped, lighting both lines of a row at once; most are two full rows at the lyric box's 46, #6272), in the scripts the owner saw it in. Each is word-timed (its words spread evenly) or line-timed (no word times), 8 s
 // long, 10 s apart. Tests and the shot spec name a line by `WRAP_LINES[i].name` and seek to its `start`.
 import type { LyricLine, LyricsDoc } from '$lib/tv/lyrics';
 
