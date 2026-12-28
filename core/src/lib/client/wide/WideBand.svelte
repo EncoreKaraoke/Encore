@@ -19,7 +19,6 @@
 	import RangeMeter from '$lib/client/now/RangeMeter.svelte';
 	import { rangeMeter } from '$lib/client/now/range';
 	import CheerButton from '$lib/client/cheer/CheerButton.svelte';
-	import { useCheerCooldown } from '$lib/client/cheer/useCheerCooldown.svelte';
 	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
 	import Pause from '$lib/components/enc/icons/Pause.svelte';
 	import Play from '$lib/components/enc/icons/Play.svelte';
@@ -118,12 +117,10 @@
 	// NEW-02: the live song's range at the key the room set; shown from 73.75em (CSS), absent with no data.
 	const range = $derived(party.now ? rangeMeter(party.songs.get(party.now.songId)?.range, party.now.keyShift) : null);
 
-	const cooldown = useCheerCooldown();
 	let said = $state('');
-	function clap() {
-		if (!cooldown.tap()) return;
-		p.oncheer();
-		said = cooldown.resting ? t.cheer.nice : t.cheer.sent(t.cheer.clap);
+	function clap(n: number) {
+		p.oncheer(n);
+		said = t.cheer.sent(t.cheer.clap);
 	}
 </script>
 
@@ -188,7 +185,7 @@
 				>
 			{/if}
 			{#if v.action === 'clap'}
-				<span class="clap"><CheerButton name={v.singer} resting={cooldown.resting} onclick={clap} /></span>
+				<span class="clap"><CheerButton name={v.singer} onsend={clap} /></span>
 				<p class="vh" role="status">{said}</p>
 			{/if}
 		</div>

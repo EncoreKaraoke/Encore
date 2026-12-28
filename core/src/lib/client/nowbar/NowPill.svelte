@@ -27,7 +27,8 @@
 		onopen: (part: 'song' | 'line', from?: 'row') => void;
 		/** The drawer or side panel it opens is up: the wide strip's Line and controls says so (G-18 §6). */
 		expanded?: boolean;
-		oncheer: () => void;
+		/** Sends `n` claps (NEW-08: a press held streams them). */
+		oncheer: (n: number) => void;
 		/** Get ready, on "You're next": the caller opens On deck; the bar never goes there itself. None (on /turn): Clap. */
 		onready?: () => void;
 		/** NG-037's inputs from the line and the stage (`PillInput`). */
@@ -65,7 +66,6 @@
 	import SingerBubble from '$lib/components/enc/singer/SingerBubble.svelte';
 	import { slotColour } from '$lib/components/enc/singer/singer';
 	import CheerButton from '$lib/client/cheer/CheerButton.svelte';
-	import { useCheerCooldown } from '$lib/client/cheer/useCheerCooldown.svelte';
 	import { pill } from './pill';
 
 	let {
@@ -132,12 +132,10 @@
 	const tail = $derived(`${bare && !hinted ? '' : n.join} ${n.openNow}`);
 	const tailIn = $derived(!hinted && !bare ? (p.line2.status ? 'st' : 'lead') : null);
 
-	const cooldown = useCheerCooldown();
 	let said = $state('');
-	function clap() {
-		if (!cooldown.tap()) return;
-		oncheer();
-		said = cooldown.resting ? t.cheer.nice : t.cheer.sent(t.cheer.clap);
+	function clap(n: number) {
+		oncheer(n);
+		said = t.cheer.sent(t.cheer.clap);
 	}
 </script>
 
@@ -224,7 +222,7 @@
 			{:else if p.action === 'ready'}
 				<span class="ready"><Button variant="primary" size="tap" onclick={onready}><Mic />{n.getReady}</Button></span>
 			{:else if p.action === 'clap'}
-				<span class="clap"><CheerButton name={p.singer} resting={cooldown.resting} onclick={clap} /></span>
+				<span class="clap"><CheerButton name={p.singer} onsend={clap} /></span>
 				<p class="vh" role="status">{said}</p>
 			{/if}
 			<span class="side">

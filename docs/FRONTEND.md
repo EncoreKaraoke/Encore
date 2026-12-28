@@ -1550,8 +1550,16 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   `pushTo`), not the drawer. ⌄ top-left goes back (home if Now was the first entry). It has no dock or bar. The song
   is `NowCard page`: no card around it, 5.5 rem art beside an `h2` title, a pink progress bar with the time left
   (elapsed only while paused), round icon transport, then Key and Guide (`NowSound`, ENC-NGNOW-002), and cheers.
-  Today's line and Room row follow until ENC-NGNOW-003 and -006. The handle and the pull-up still open the drawer
+  The whole line follows (ENC-NGNOW-003, below), then the Room row. The handle and the pull-up still open the drawer
   meanwhile; wide is unchanged. The Room sheet over Now has no drawer under it (`onNowPage`), so its ‹ is Close.
+- **The line on Now** (ENC-NGNOW-003 #5905): `PartyLine now`, the same flat rows as the canvas's Line pane. The head
+  is "Line" in caps over a full-width "Everyone · n / Mine · n". The song on stage sits under "Now singing" with the
+  pink edge. Under fair and least-recently-sung order the rows are grouped under "This round" and "Round k" headings
+  (`nowLabelsOf`, from `roundMarkersOf`). Past round 5 one "Later" heading takes the rest. Your own rows are filled
+  (`--enc-color-surface-mine`), tagged You, and say how far off they are ("next", "in 7 songs", "in ~9 songs" once a
+  round marker is passed, `awayOf`). Mine's rows read "This round · in 7 songs". With the line locked, the grips on
+  your own rows still work, but only among your own places: a drop sends `line.move-mine` (`moveOwn`), never
+  `line.move`. Every ⋯ menu and Add another song are unchanged.
 - **Key and Guide on Now** (#5904, #5674): open to anyone the room's `sound` capability lets, the singer included.
   On someone else's song a change toasts who it was for ("Key +1 for Maya") with Undo, which puts back the level
   from before the run of changes (`extendRun`). Locked, the row names the host's controls and opens Locked. ⋯ opens
@@ -1680,11 +1688,15 @@ Clap is G-18's (ENC-NOW-127).
 - **Who:** everyone but the singers gets Clap and +4 (Love, On fire, Star, Again!); the singer and a duet partner get
   the ripple instead ("1 person cheered · Jo just now", the server's count and its two newest names; just the count
   when the names haven't arrived), and nothing at all before the first cheer.
-- **A tap** is one `react` op through the ops queue (D-06); the count is never bumped on the phone. One cooldown per
-  page (`useCheerCooldown` returns the page's counter), so the pill and the card count together: the fifth tap in 3 s
-  rests every reaction button on "Nice!" for 2 s. A resting button is `aria-disabled` and ignores taps, so keyboard
-  focus stays on it; offline ones are plain `disabled`. A Clap that sends, from the pill or the card, buzzes 12 ms
-  (§6, `buzz.clap`, #4980), under the same device Buzz setting as the turn's buzzes (DL-D-56).
+- **Cheers are unlimited** (NEW-08, ENC-NGBE-012, cheers.md §4). A tap is one cheer; a press held streams 8 a second
+  (`CheerStream`, `cheer/cheer-stream.svelte.ts`). The phone sends at most one `react` op every 300 ms, each carrying
+  `n` (1-8 cheers of one kind), so a held stream never starves the sender's other ops; the count is the server's
+  (D-06). One stream per page (`useCheerStream`), so the pill, the band, the card and Now's row count one combo. The
+  combo badge "×N" (`ComboBadge`, from ×2) sits on the button and is in its name ("Clap for Jo, 12"); the icon tilts,
+  from ×10 it glows and wiggles once per cheer, stronger from ×25; reduced motion drops the tilt and wiggle. The
+  combo ends 1.5 s after its last cheer. No toast per cheer and no "Nice!" rest; only the Cheers picker's one-tap send
+  toasts "Sent". Each cheer buzzes 12 ms, every 10th 30 ms (`buzz.cheer`, #4980), under the device Buzz setting
+  (DL-D-56). A keyboard press (Enter or Space) is one cheer; offline buttons are plain `disabled`.
 - **The room's reaction** (`roomReactionOf`, `derive.ts`): the most frequent kind in the last 10 s of bursts, a tie
   to the newest; the accordion pulses it only when it changes, and never while the drawer was opened at The line.
 - **Off and offline:** when the room turns reactions off (`settings.tvOnScreen.cheers`), or while the song waits in
@@ -2337,6 +2349,12 @@ over it, on the load's own entry (AR-32).
 - **At 320** the placeholder fits: an empty field's end padding is the small one, as it has no Clear. The
   "Or try a crate" line is gone: a phone's crates are the hero's scopes (ENC-NGSR-001), and the canvas's focused
   field shows its chips alone (ENC-NGW-007).
+- **The canvas (ENC-NGW-007, r6 spot-search).** One chip row under the band: Songs and Artists lead it, then the
+  crates as scopes, fading at the column's edge. Artists lists the results' artists, or the library's with no query,
+  most songs first (`artistsOf`, at most 20); a tap searches that artist and turns Songs back on. Focus shows Recent,
+  Searched tonight and Keywords as a phone does. Results are the phone's flat rows under "Library · n" and
+  "Online · n", with Load more. A banned top row is the toast "Not tonight: banned here" with Pick another, not the
+  popup; the row leaves the results the same way.
 - shortcut: the crate chips link to G-08's route; the
   fixture-backed cases (`?at=`, `?state=`) come with the fixture probes; the wide layout is phase 5.
 
@@ -3072,10 +3090,16 @@ canvas's Yours row (`wide/YoursDoors.svelte`, whose Sung before and Your nights 
 - **The page:** a pushed page (Back, "Sung before"), then each song sung in a kept night, the latest first
   (`GET /api/me/songs`, NEW-05), as SongRows: "{artist} · key {n} · guide {Off|Low|Full}", the guide part left out
   while the song follows the room's guide. A row swipes or taps + to add (the server adds it at that key and guide),
-  opens the song sheet, and its ⋯ has Add, Save and Sing with someone. A failed read shows Try again; none sung is one
-  line. On wide it is a centre page.
-- shortcut: the song's own page with Key and Guide to edit (you-song) is ENC-NGBE-004 (#5929); until then a row opens
-  the song sheet.
+  pushes the song's own page (below; a song the room can't play opens the song sheet, for its plate and
+  alternatives), and its ⋯ has Add, Save, Sing with someone and Report a problem. A failed read shows Try again; none
+  sung is one line. On wide it is a centre page.
+- **A song you sang** (you-song, ENC-NGBE-004 #5929): `you/SungSong.svelte` at `/you/sung/[mediaId]`. The title and
+  artist head it, then the art beside "3:51 · you sang it 3×, last on Fri" (`timesSung`; the weekday within the
+  week, else the date, `lastOn`). Your setting is Key (−4 to +4) and Guide (Off / Low / Full, ⋯ for the exact level),
+  the ones its next add uses. Each change shows at once and is saved with `PUT /api/me/songs/{mediaId}/prefs`; only
+  the latest answer moves the rows, and a failed save puts back the server's value with "Couldn't save". Then Add to
+  the line, which waits saying "In the line" while it is already yours there, and is absent for a song the room
+  can't play. Back re-reads Sung before, so the row reads the new key (AT-BE-05). A song you never sang says so.
 
 ### Your nights (G-33)
 
