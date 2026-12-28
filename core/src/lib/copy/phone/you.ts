@@ -18,7 +18,6 @@ export const playlist = {
 		// R5-23 (P1): the count, with an (i) that says who sees the list.
 		whoSees: 'Only you see this list.',
 		whoSeesName: 'Who sees this list',
-		addAll: 'Add all',
 		songs: 'Songs',
 		rename: 'Rename',
 		delete: 'Delete playlist',
@@ -64,25 +63,6 @@ export const playlist = {
 		sub: (title: string, artist: string) => (artist ? `${title} · ${artist}` : title),
 		emptyBody: (title: string) => `Make one and ${title} goes straight in.`
 	},
-	addAll: {
-		label: 'Add all to the line',
-		title: (name: string) => `Add all of ${name}?`,
-		// The summary's rows: [the count's words, in bold; the rest].
-		ready: (n: number) => [`${n} ready`, ''] as const,
-		// #5160: the box's own figure for the longest of them (`prepMin`), or no number while it can't tell.
-		prep: (n: number, min?: number) =>
-			(min ? [`${n} to make`, `, up to ${min} min each`] : [`${n} need`, ' getting ready first']) as readonly [
-				string,
-				string
-			],
-		cant: (n: number) => [`${n} can't be made tonight`, ''] as const,
-		already: (n: number) => [`${n} already`, ' in your songs'] as const,
-		dontFit: (n: number) => ['', `Only ${n} fit your picks right now`] as const,
-		go: (n: number) => `Add ${plural(n, 'song', 'songs')}`,
-		nothing: 'Nothing to add',
-		nothingWhy: "Every song is already in your songs or can't be made tonight.",
-		previewFailed: "Couldn't check this playlist"
-	},
 	delete: {
 		title: (name: string) => `Delete ${name}?`,
 		titleGeneric: 'Delete this playlist?',
@@ -97,13 +77,6 @@ export const playlist = {
 		renamed: (name: string) => `Renamed to ${name}`,
 		savedTo: (name: string) => `Saved to ${name}`,
 		removedFrom: (name: string) => `Removed from ${name}`,
-		added: (n: number, name: string, cantPart = '', placePart = '') => `${n} added from ${name}${cantPart}${placePart}`,
-		// G-16 §6's two parts of `added` (app.js:2317).
-		addedCant: (n: number) => ` · ${n} can't be made tonight`,
-		addedPlace: (place: number) => `. You're ${ord(place)}.`,
-		allIn: (name: string) => `All of ${name} is already in your songs`,
-		yourPlaylist: 'your playlist',
-		noneMade: 'Nothing here can be made tonight',
 		deleted: (name: string) => `Deleted ${name}`
 	}
 } as const;
