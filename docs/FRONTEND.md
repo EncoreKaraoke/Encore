@@ -2968,8 +2968,11 @@ dialog is named "Add all to the line" (`aria-label`), not by its title, so the n
 - **Reads:** all from the party store, except the nights count (`GET /api/me/nights`, D-35) and the playlists count
   from the playlists module. The nights count shows the tab's last count at once and keeps it when a read fails
   (`nights.ts`, #4017); "–" only before any count (a spec deviation, #5139).
+- **Stats line** (NEW-06, ENC-NGBE-006): "23 songs · 6 nights · 214 cheers" under the chip, from `GET /api/me/stats`.
+  It is absent until the read answers, when it fails, and with no history (all three 0).
 - **Offline:** the links still work.
-- **Wide:** the column at the content column's left edge, 1.8 phones; the chip is unlit (R2-31).
+- **Wide:** the column at the content column's left edge, 1.8 phones; the chip is unlit (R2-31). No stats line: the
+  canvas's Yours row carries the counts.
 
 ### Name and colour (G-30)
 

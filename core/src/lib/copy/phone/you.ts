@@ -113,6 +113,9 @@ export const you = {
 	// Its rows read each screen's own title (`you.name.title`, …) and the room's (`room.hub.title`, #5573).
 	home: {
 		at: (party: string) => `At ${party}`,
+		// NEW-06 (ENC-NGBE-006): the hero's stats line.
+		stats: (songs: number, nights: number, cheers: number) =>
+			`${plural(songs, 'song', 'songs')} · ${plural(nights, 'night', 'nights')} · ${plural(cheers, 'cheer', 'cheers')}`,
 		groupAbout: 'About you',
 		accountKept: 'Kept',
 		accountLogin: 'Login set',
