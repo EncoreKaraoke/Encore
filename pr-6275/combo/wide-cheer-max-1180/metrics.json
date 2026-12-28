@@ -1,0 +1,151 @@
+{
+  "scenario": "wide-cheer-max-1180",
+  "what": "Wide 1180, the band: Clap at ×24, one more cheer → ×25: max glow, the icon wiggles",
+  "capturedAt": "2026-12-28T17:33:11.466Z",
+  "stepMs": 16,
+  "scale": 2,
+  "declared": [
+    {
+      "kind": "CSSAnimation",
+      "name": "svelte-wc4834-wiggle",
+      "target": "span.ic",
+      "durationMs": 320,
+      "delayMs": 0,
+      "endTimeMs": 320,
+      "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+      "iterations": 1,
+      "fill": "none",
+      "properties": [
+        "rotate"
+      ],
+      "vestibular": true,
+      "source": {
+        "duration": "svelte-wc4834-wiggle var(--enc-motion-duration-ui) var(--enc-motion-easing-out)",
+        "durationIsToken": true,
+        "literalTimings": [],
+        "colours": [],
+        "literalColours": []
+      }
+    }
+  ],
+  "tokens": {
+    "problems": [],
+    "waived": [],
+    "waiver": null,
+    "unchecked": [],
+    "summary": "tokens: durations and colours are var() tokens"
+  },
+  "motionEndMs": 320,
+  "seekFrames": 22,
+  "seekObserved": {
+    "combo": "max",
+    "badge": "×25",
+    "wiggle": true
+  },
+  "subject": {
+    "selector": "[data-region=\"band\"] [data-rx=\"clap\"]",
+    "missingMs": {
+      "seek": [],
+      "reduced": []
+    }
+  },
+  "heldTimers": [
+    {
+      "delayMs": 0,
+      "atMs": 118
+    },
+    {
+      "delayMs": 300,
+      "atMs": 227
+    },
+    {
+      "delayMs": 250,
+      "atMs": 278
+    },
+    {
+      "delayMs": 1500,
+      "atMs": 1559
+    }
+  ],
+  "live": {
+    "runs": 3,
+    "animations": [
+      {
+        "kind": "CSSAnimation",
+        "name": "svelte-wc4834-wiggle",
+        "target": "span.ic",
+        "durationMs": 320,
+        "delayMs": 0,
+        "endTimeMs": 320,
+        "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "iterations": 1,
+        "fill": "none",
+        "properties": [
+          "rotate"
+        ],
+        "vestibular": true,
+        "source": {
+          "duration": "svelte-wc4834-wiggle var(--enc-motion-duration-ui) var(--enc-motion-easing-out)",
+          "durationIsToken": true,
+          "literalTimings": [],
+          "colours": [],
+          "literalColours": []
+        }
+      }
+    ],
+    "others": [],
+    "observed": {
+      "combo": "max",
+      "badge": "×25",
+      "wiggle": true
+    },
+    "droppedFrames": {
+      "median": 1,
+      "min": 0,
+      "max": 1
+    },
+    "longAnimationFrames": {
+      "median": 1,
+      "min": 1,
+      "max": 1
+    },
+    "longAnimationFramesSupported": true,
+    "frameIntervalP50Ms": {
+      "median": 33.3,
+      "min": 33.3,
+      "max": 33.4
+    },
+    "frameIntervalP95Ms": {
+      "median": 50,
+      "min": 50,
+      "max": 50
+    },
+    "clsMax": 0
+  },
+  "reducedMotion": {
+    "animationsStarted": 0,
+    "animations": [],
+    "honoured": true,
+    "noVestibularMotion": true,
+    "others": [],
+    "burstFrames": 5,
+    "observed": {
+      "combo": "max",
+      "badge": "×25",
+      "wiggle": true
+    }
+  },
+  "timingsMs": {
+    "seekMs": 19351,
+    "encodeMs": 2395,
+    "liveMs": 12167,
+    "reducedMs": 4305,
+    "reducedEncodeMs": 426
+  },
+  "files": {
+    "clip.gif": 697584,
+    "clip-slow4x.gif": 697584,
+    "filmstrip.png": 185821,
+    "filmstrip-reduced.png": 53492
+  }
+}
