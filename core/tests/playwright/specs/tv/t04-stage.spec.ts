@@ -163,10 +163,10 @@ test('T-04-AT-02: every state, crowd and host fits; the lyric lines always show'
 	}
 });
 
-test('T-04-AT-03: a line over 38 characters is two rows', async ({ browser, world }) => {
+test('T-04-AT-03: a line over 46 characters is two rows', async ({ browser, world }) => {
 	const { ctx, page } = await open(browser, world.baseURL, 'at=theo');
 	try {
-		// #3590: the first line (37 characters) is one row; the next (39) is two. No fixture line is over two rows'
+		// #3590, #6272: the first line (37 characters) is one row; the next (53) is two. No fixture line is over two rows'
 		// width, so none is three (#5641).
 		await expect(cur(page).locator('.row')).toHaveCount(1);
 		await expect(page.locator(`${STAGE} .ly[data-role="next"] .row`)).toHaveCount(2);
@@ -673,7 +673,7 @@ test('T-04-AT-09: budgets while each row of a two-row line wipes: DOM under 250,
 }) => {
 	const { ctx, page } = await open(browser, world.baseURL, 'at=theo');
 	try {
-		// The second line (39 characters, two rows since #3590) is the first two-row one. Each row is measured while its
+		// The second line (53 characters, two rows at the lyric box's 46, #6272) is the first two-row one. Each row is measured while its
 		// own wipe runs (a row's pair exists only while it is lit), so a slow load can't shift the samples.
 		await expect(cur(page).locator('.row')).toHaveCount(2, { timeout: 15_000 });
 		const wiping = (n: number) =>

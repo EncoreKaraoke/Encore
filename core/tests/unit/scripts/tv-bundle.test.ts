@@ -383,13 +383,15 @@ test("#3799: a lazy screen's JS, and a chunk only it imports, are summed apart; 
 test('#3799: a lazy screen imported statically fails, naming the chain; one reached through import() passes', () => {
 	const extra = {
 		'src/lib/tv/screens-load.svelte.ts': "const p = () => import('./lazy-screens');",
-		'src/lib/tv/lazy-screens.ts': "export { default as T03Intro } from './screens/T03Intro.svelte';",
-		'src/lib/tv/screens/T03Intro.svelte': '<p></p>'
+		'src/lib/tv/lazy-screens.ts': "export { default as IntroColumn } from './screens/IntroColumn.svelte';",
+		'src/lib/tv/screens/IntroColumn.svelte': '<p></p>'
 	};
-	const caught = run(core("import T03Intro from './screens/T03Intro.svelte';\nexport const a = T03Intro;", { extra }));
+	const caught = run(
+		core("import IntroColumn from './screens/IntroColumn.svelte';\nexport const a = IntroColumn;", { extra })
+	);
 	expect(caught.code).toBe(1);
 	expect(caught.err).toContain(
-		'denylisted module src/lib/tv/screens/T03Intro.svelte (a lazy screen, statically imported (#3799)) reached: src/routes/tv/+page.svelte -> src/lib/tv/a.ts -> src/lib/tv/screens/T03Intro.svelte'
+		'denylisted module src/lib/tv/screens/IntroColumn.svelte (a lazy screen, statically imported (#3799)) reached: src/routes/tv/+page.svelte -> src/lib/tv/a.ts -> src/lib/tv/screens/IntroColumn.svelte'
 	);
 	const lazy = run(core("export const a = () => import('./lazy-screens');", { extra }));
 	expect(lazy.err).toBe('');
