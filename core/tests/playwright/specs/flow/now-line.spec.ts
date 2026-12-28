@@ -64,6 +64,21 @@ test('AT-NOW-05: under fair rotation Now groups the line under This round and Ro
 	expect(await fill(yours)).not.toBe(await fill(rows(page, 'everyone').filter({ hasText: 'Dancing Queen' })));
 });
 
+test('Now leaves the one-time round hint for the drawer, which shows it', async ({ room }) => {
+	const { guest } = await room.open('theo', { guest: '/now', host: '/search', tv: '/tv' });
+	const page = guest.page;
+	// `mine-seed` gives Sam a second song, past the Round 2 marker.
+	await room.load('theo', 'mine-seed');
+	const own = rows(page, 'everyone').filter({ has: page.locator('[data-mine]') });
+	await expect(own.nth(1)).toBeVisible({ timeout: 15_000 });
+	await expect(page.getByText(en.line.roundHint)).toHaveCount(0);
+	await page.goto('/you?at=theo');
+	await room.load('theo', 'mine-seed');
+	await page.locator('[data-region="nowbar"] .handle').click({ timeout: 15_000 });
+	const drawer = page.getByRole('dialog', { name: 'Now playing, the line and the room' });
+	await expect(drawer.getByText(en.line.roundHint)).toBeVisible(QUICK);
+});
+
 test('AT-NOW-06: with the line locked a guest’s grip swaps their own song among their places; the host moves anyone', async ({
 	room
 }) => {

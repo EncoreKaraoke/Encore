@@ -134,10 +134,11 @@
 		roundAt(roundMarkersOf(entriesOf(movedLine(everyoneIds, everyoneIds, id, at)), ordering), at);
 
 	// The first time this device shows a marker with one of your turns past it, the hint sits under the first marker
-	// while the drawer stays open, and never again (`device.seenHints`, as the swipe peek).
+	// while the drawer stays open, and never again (`device.seenHints`, as the swipe peek). Now draws labels, not
+	// markers, so it leaves the hint for the drawer.
 	let hint = $state(false);
 	$effect(() => {
-		if (hint || layout.lineView !== 'everyone' || device.seenHints.has('round-hint')) return;
+		if (now || hint || layout.lineView !== 'everyone' || device.seenHints.has('round-hint')) return;
 		const first = Math.min(...markers.keys());
 		if (everyone.some((v, i) => v.mine && i >= first)) {
 			hint = true;

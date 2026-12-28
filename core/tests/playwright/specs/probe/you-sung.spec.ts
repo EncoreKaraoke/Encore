@@ -120,6 +120,38 @@ test('you-song: a save that fails puts the key back and says so', async ({ world
 	await expect(page.getByText(en.you.sung.notSung)).toBeVisible();
 });
 
+test('you-song: a late answer to an older save is not what a later failure puts back', async ({ world }) => {
+	const page = await world.openPhone('Cy');
+	await stub(page, structuredClone(SONGS));
+	let release = () => {};
+	const held = new Promise<void>((r) => (release = r));
+	let count = 0;
+	let lateAnswered = false;
+	await page.route('**/api/me/songs/*/prefs', async (r) => {
+		const body = r.request().postDataJSON() as SongPrefs;
+		const at = ++count;
+		// The first save answers last; the third fails.
+		if (at === 3)
+			return r.fulfill({ status: 500, contentType: 'application/json', body: '{"ok":false,"code":"internal"}' });
+		if (at === 1) await held;
+		await r.fulfill(json(body));
+		if (at === 1) lateAnswered = true;
+	});
+	await page.goto('/you/sung/val');
+	const song = page.locator('[data-screen="NG-044-song"]');
+	const key = song.getByRole('group', { name: en.turn.sound.key });
+	const up = song.getByRole('button', { name: en.turn.key.up });
+	await up.click();
+	await up.click();
+	await expect.poll(() => count).toBe(2);
+	await expect(key).toContainText('+2');
+	release();
+	await expect.poll(() => lateAnswered).toBe(true);
+	await up.click();
+	await expect(page.locator('[data-region="toast"]').getByText(en.state.couldntSaveShort)).toBeVisible();
+	await expect(key).toContainText('+2');
+});
+
 test('F-32: a failed read says so with Try again, and none sung shows the empty line', async ({ world }) => {
 	const page = await world.openPhone('Lu');
 	await stub(page, null);

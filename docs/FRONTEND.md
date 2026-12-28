@@ -3336,7 +3336,8 @@ is the live join since switch group 1 (ENC-JOIN-090, #2000; see The join screen)
 - shortcut: the preview chip truncates a long name (#4598) where §11 says it wraps, until the spec says which.
 - **I'm in** posts `/api/join` with one `opId` per page, closes this page's socket, tells the phone's other tabs
   (#996), and replaces the entry with home (AR-30), or with a checked `?next=` (#2947), as That's me does. No toast.
-  The name it sends is cut to 16 units on a code-point boundary (`cutName`), so an emoji is never split.
+  The name it sends is cut to 16 units on a code-point boundary (`cutName`), so an emoji is never split. Home is the
+  Room tab (ENC-NGSH-005, AT-J-01); the next-gen join keeps today's pages and copy (parity F-01..06 "Kept").
 - **S-11, the party is full** (ENC-PROB-211), in place with no history entry: from the preview's `full` flag (it
   answers 200 with the cap and the name), or from a join refused `409 room_full` after the form was sent. "It's full
   at {n} phones. Try again in a minute." with the server's cap; Try again re-reads the preview, or re-sends a sent

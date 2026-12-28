@@ -22,7 +22,11 @@ async function samUp(world: World, w: number): Promise<Page> {
 	await sam.goto('/search');
 	await sam.locator(SEL.search).fill('believin');
 	// Search's flat row (ENC-NGSR-002): its Add shows only under the keyboard, so Enter.
-	await sam.locator(SEL.songRow, { hasText: /believin/i }).first().locator('button.sra').press('Enter');
+	await sam
+		.locator(SEL.songRow, { hasText: /believin/i })
+		.first()
+		.locator('button.sra')
+		.press('Enter');
 	await expect(sam.locator(UP_BANNER)).toBeVisible({ timeout: 15_000 });
 	return sam;
 }

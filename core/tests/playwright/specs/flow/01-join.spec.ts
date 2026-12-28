@@ -37,6 +37,56 @@ async function holdWarmup(phone: Page): Promise<void> {
 	expect(res.ok(), `PUT /api/room/phase manual: ${res.status()}`).toBe(true);
 }
 
+const shotDir = process.env.PLAYLIST_SHOTS;
+/** The PR's frames at 390 and 360, when asked for. */
+async function shoot(page: Page, name: string): Promise<void> {
+	if (!shotDir) return;
+	for (const width of [390, 360]) {
+		await page.setViewportSize({ width, height: PHONE.height });
+		await page.screenshot({ path: `${shotDir}/${name}-${width}.png` });
+	}
+	await page.setViewportSize(PHONE);
+}
+
+test('AT-J-01 (ENC-NGSH-005): from the TV QR a new guest types a name, picks a colour and lands on the Room tab', async ({
+	world,
+	browser
+}) => {
+	const sam = await newPhone(world, browser);
+	await sam.goto(`/join/${world.code}`);
+	await expectScreen(sam, 'G-01');
+	await sam.getByLabel(j.name.label).fill('Sam');
+	await sam.getByRole('button', { name: j.name.changeColour }).click();
+	await sam.getByRole('button', { name: 'Lime', exact: true }).click();
+	await expect(sam.getByRole('button', { name: 'Lime', exact: true })).toHaveAttribute('aria-pressed', 'true');
+	await shoot(sam, 'join-colour');
+	await sam.getByRole('button', { name: en.nav.back }).click();
+	await shoot(sam, 'join-name');
+	await sam.getByRole('button', { name: j.name.cta }).click();
+	await expect(sam).toHaveURL(/\/$/, { timeout: 15_000 });
+	await expect(sam.getByRole('link', { name: en.nav.room, exact: true })).toHaveAttribute('aria-current', 'page');
+	// Lime is the fifth colour: the join kept the pick.
+	const me = await (await sam.request.get('/api/me')).text();
+	expect(me).toContain('"slot":5');
+	await sam.context().close();
+});
+
+test('AT-J-02 (ENC-NGSH-005): a wrong room code shows the wrong-code plate and the field keeps the code', async ({
+	world,
+	browser
+}) => {
+	const sam = await newPhone(world, browser);
+	await sam.goto('/join');
+	await expect(sam.getByRole('textbox')).toBeFocused();
+	const wrong = world.code === 'ZZZZ99' ? 'ZZZZ98' : 'ZZZZ99';
+	await sam.keyboard.type(wrong);
+	await sam.getByRole('button', { name: j.code.cta }).click();
+	await expect(sam.getByRole('alert')).toContainText(j.code.wrongTitle);
+	await expect(sam.getByRole('textbox')).toHaveValue(wrong);
+	await shoot(sam, 'join-code-wrong');
+	await sam.context().close();
+});
+
 test('flow 01, typed address: G-02 with no code; a wrong code says so; the TV’s code opens G-01', async ({
 	world,
 	browser
