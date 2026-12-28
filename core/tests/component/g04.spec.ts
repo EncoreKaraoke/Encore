@@ -14,6 +14,8 @@ test.beforeAll(async () => {
 	code = await activeRoomCode(gallery.baseURL);
 });
 test.afterAll(async () => gallery?.stop());
+// The sheet is the phone's: on the canvas G-04 is the solo page (ENC-NGW-011, flow/wide-solo.spec.ts).
+test.use({ viewport: { width: 390, height: 844 } });
 
 const SHEET = '[data-screen="G-04"]';
 const RETURNING = '?at=arrive&state=returning';
@@ -108,7 +110,9 @@ test('G-04-AT-05: ?state=login-error and login-locked show their plates; offline
 	const reason = (await cta.getAttribute('aria-describedby'))!.split(' ').pop()!;
 	await expect(page.locator(`[id="${reason}"]`)).toBeHidden();
 	await expect(page.locator(`[id="${reason}"]`)).toHaveText('Reconnecting… try again in a moment');
-	// Forced: Playwright counts aria-disabled as disabled; a finger isn't stopped.
+	// Forced: Playwright counts aria-disabled as disabled; a finger isn't stopped. A forced tap skips the wait for a
+	// still target, so it waits for the sheet's rise to end with Log in on screen (#5450).
+	await expect(cta).toBeInViewport({ ratio: 1 });
 	await cta.click({ force: true });
 	await expect(page.locator('[data-region="toast"]')).toContainText('Reconnecting… try again in a moment');
 	await page.context().setOffline(false);
