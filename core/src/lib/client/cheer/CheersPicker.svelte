@@ -18,7 +18,6 @@
 	import { cheerLabel } from './cheer-row';
 	import { searchEmoji } from './emoji';
 	import { sendCheer } from './send';
-	import { useCheerCooldown } from './useCheerCooldown.svelte';
 
 	const BUILT_IN: { kind: Exclude<SentCheer['kind'], 'emoji'>; Icon: Component }[] = [
 		{ kind: 'clap', Icon: Clap },
@@ -30,7 +29,6 @@
 
 	let query = $state('');
 	const found = $derived(searchEmoji(query));
-	const cooldown = useCheerCooldown();
 	// As Now's row: nothing to cheer with the room's cheers off, before the singer's Start, offline, or your own song.
 	const meId = $derived(party.me?.singerId);
 	const can = $derived(
@@ -47,8 +45,8 @@
 		else void goto(resolve('/now'), { replaceState: true });
 	}
 	function send(c: SentCheer) {
-		if (!can || !cooldown.tap()) return;
-		if (sendCheer(c)) back();
+		if (!can) return;
+		if (sendCheer(c, 1, { toast: true })) back();
 	}
 	// Online with nothing to cheer (your own song, the intro, cheers off, nobody on stage): back to Now, which shows why,
 	// instead of a screen of disabled buttons. Offline stays, the shell's connection line says why.

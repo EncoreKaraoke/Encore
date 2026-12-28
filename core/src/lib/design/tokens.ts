@@ -36,7 +36,6 @@ export const easings = {
 } as const;
 export const coalesceMs = 250 as const;
 export const cheer = {
-	"sparks": 16,
-	"cooldown-taps": 5
+	"sparks": 16
 } as const;
 export const singerSlots = 10 as const;
