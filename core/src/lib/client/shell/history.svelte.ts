@@ -196,26 +196,29 @@ export const openAddScreen = (): void => openSheet('/room/screens/add', 'add-scr
 /** G-31 → G-32: the password sheet over Account, a shallow `/you/account/password` entry (AR-32). */
 export const openPasswordSheet = (): void => pushState('/you/account/password', { sheet: 'password' });
 
-/** ENC-NGBE-090: the phone has no drawer. The song, the line and On deck are all Now (ENC-NGNOW-001/003/004), pushed
- *  as a page; on Now already, nothing happens. */
-const pushNow = (): void => {
-	if (!onNowPage()) pushTo(resolve('/now'));
-};
+/** ENC-NGBE-090: the phone has no drawer. The song and the line are Now (ENC-NGNOW-001/003), and On deck its own page
+ *  at `/now/deck` (G-23), each pushed; on that page already, nothing happens. */
+function pushNow(at: DrawerPart): void {
+	if (at === 'deck') {
+		if (page.route.id !== '/(client)/now/deck') pushTo(resolve('/now/deck'));
+	} else if (!onNowPage() || page.route.id === '/(client)/now/deck') pushTo(resolve('/now'));
+}
 
 /** The canvas's side panel at its part (ENC-WIDE-002): layout state, no history entry, so the page beside it keeps
- *  Back; asked again for the part it shows, it closes. On the phone, Now. */
+ *  Back; asked again for the part it shows, it closes. On the phone, a page (`pushNow`). */
 export function openDrawer(at: DrawerPart): void {
-	if (!layout.canvas) return pushNow();
+	if (!layout.canvas) return pushNow(at);
 	// Closing goes through `closePanel`, so a panel that came from a drawer entry gives that entry back too.
 	if (layout.panelOpen && layout.drawerAt === at) return closePanel();
 	layout.drawerAt = at;
 	layout.panelOpen = true;
 }
 
-/** G-23 (DL-BLD-205): On deck's Back shows the side panel's song card (On deck is the panel's only; the phone's is
- *  Now's). */
+/** G-23 (DL-BLD-205): On deck's Back shows the song card: the side panel's on the canvas; on a phone Now takes On
+ *  deck's entry, so Back still leaves for the page under it. */
 export function deckBack(): void {
-	layout.drawerAt = 'song';
+	if (layout.canvas) layout.drawerAt = 'song';
+	else void goto(resolve('/now'), { replaceState: true });
 }
 
 /** G-20 §6 (DL-BLD-192): Everyone or Mine, layout state alone. */

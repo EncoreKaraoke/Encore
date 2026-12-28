@@ -263,8 +263,8 @@
 					expanded: layout.canvas && layout.panelOpen,
 					// D-06, NEW-08: one op carries `n` claps; the stream is the button's, the count the server's.
 					oncheer: (n: number) => void sendCheer({ kind: 'clap' }, n),
-					// G-23 (DL-BLD-205): Get ready opens On deck, the side panel's; on a phone, Now, which leads with it.
-					...(onTurn ? {} : { onready: () => (layout.canvas ? openDrawer('deck') : openFromPill()) }),
+					// G-23 (DL-BLD-205): Get ready opens On deck: the side panel's, or on a phone its page.
+					...(onTurn ? {} : { onready: () => openDrawer('deck') }),
 					mySong,
 					justSang,
 					...(startsInSec !== undefined ? { startsInSec } : {}),
