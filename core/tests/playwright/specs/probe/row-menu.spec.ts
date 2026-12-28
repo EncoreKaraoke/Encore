@@ -54,7 +54,7 @@ test.describe('previewed', () => {
 		await expect(rowOf(sam, 'Xi')).toHaveCount(0);
 		// AR-30: Xi's phone is told, on S-08.
 		await expect(xi).toHaveURL(/\/removed$/, { timeout: 10_000 });
-		await expect(xi.getByText(en.state.removed.title('Sam'))).toBeVisible();
+		await expect(xi.getByText(en.state.removed.body('Sam'))).toBeVisible();
 		// D-24: Undo within the toast puts Xi and Xi's song back.
 		await sam.getByRole('button', { name: 'Undo' }).click();
 		await expect(rowOf(sam, 'Xi')).toHaveCount(1, { timeout: 10_000 });

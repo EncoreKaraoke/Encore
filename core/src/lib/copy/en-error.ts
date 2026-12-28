@@ -4,16 +4,20 @@ export const enError = {
 	back: 'Back',
 	backToRoom: 'Back to the room',
 	error: {
-		title: 'Something broke',
+		// ENC-NGSH-004 (error): the shared state's words.
+		title: 'Something went wrong',
+		// The plain top-bar page's title under /tv and /admin, as error.html's, until their own slice.
+		short: 'Something broke',
 		// Lean (#3548): S-02's one sentence, shown only when in the line; a phone with no place shows the title alone.
-		body: 'Your place in the line is safe.',
+		body: 'Your songs are safe.',
 		// G-01, G-02 and G-04's failed-join plates, which keep their line until the join group's lean PR.
 		bodyNoPlace: 'Encore hit a problem on this page.'
 	},
 	notFound: {
-		title: "That doesn't exist",
+		// ENC-NGSH-004 (notfound).
+		title: 'Nothing here',
 		// The plain top-bar page's title under /tv and /admin.
 		short: 'Not found',
-		body: "That night, song or link isn't here any more."
+		body: "That page doesn't exist."
 	}
 } as const;
