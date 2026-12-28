@@ -220,12 +220,15 @@ async function askSomeoneElse(): Promise<void> {
 
 /** G-24 §1.1: your turn starts (D-37, sent only to its singer and joined partner). The phone buzzes once and the You're
  *  up banner shows over whatever tab you're on, with no move to `/turn` (ENC-NGSH-003). On the wide canvas the band is
- *  the turn (ENC-NGW-004): the phone buzzes and the band grows where you are. */
-function youUp(turnId: string): void {
+ *  the turn (ENC-NGW-004): the phone buzzes and the band grows where you are. NG-037 rule 3: a turn told up after the
+ *  song playing (#6237) starts in that song's last seconds, which tells it here first (UpBanner); once per turn. */
+export function youUp(turnId: string): void {
 	if (!firstTelling(sessionStorage, turnId)) return;
 	buzzYouUp(turnId);
-	if (page.url.pathname !== '/turn' && !layout.canvas) showUpBanner(turnId);
+	if (!TURN_PAGES.has(page.url.pathname) && !layout.canvas) showUpBanner(turnId);
 }
+/** Where your turn already shows: no banner over them. */
+const TURN_PAGES = new Set(['/turn', '/now']);
 
 /** D-24, S-08: someone took you out of the room, from wherever you are, `/turn` included. Who, the room's code and
  *  who you were are read now, while the store still has them; the moment replaces this entry (AR-30). */

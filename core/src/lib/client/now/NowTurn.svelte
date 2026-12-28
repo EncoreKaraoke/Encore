@@ -1,7 +1,8 @@
-<!-- ENC-NGNOW-004 (now.md now-b-next, -upafter, -up, -failed; #5906): Now leads with your turn. Another song on stage
-  is one row (its thumb, title, singer and transport); then your turn's heading and its action (WideTurn on Now:
-  I'm ready, Start now, Try again with Sing another and Pick another); then your song's block (YourSong): the deck
-  turn's Key and Guide set ahead, or You're up's song with the room's own. Couldn't play has no block. -->
+<!-- ENC-NGNOW-004 (now.md now-b-next, -upafter, -up, -after, -failed; #5906): Now leads with your turn. Another song
+  on stage is one row (its thumb, title, singer and transport); then your turn's heading and its action (WideTurn on
+  Now: I'm ready, Start now, Find a song, Try again with Sing another and Pick another); then your song's block
+  (YourSong): the deck turn's Key and Guide set ahead, or You're up's song with the room's own. Couldn't play has no
+  block; after your song, the song that plays now follows whole. -->
 <script lang="ts">
 	import { party } from '$lib/party/store.svelte';
 	import { capOf } from '$lib/client/drawer/controls';
@@ -59,6 +60,8 @@
 		{/if}
 	</WideTurn>
 </section>
+<!-- After your song (now-b-after): Nice one and its actions, then the song that plays now, whole. -->
+{#if shape === 'after' && party.now}<PartyNowCard page />{/if}
 
 <style>
 	/* The prototype's `.turn` then the song block: one column, `md` apart. */

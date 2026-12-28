@@ -39,9 +39,10 @@ test('your own turn on stage wins over a stale signal', () => {
 	for (const s of ['up', 'singing', 'failed'] as const) expect(nowTurnOf(s, 12)).toBe(s);
 });
 
-test('AT-NOW-08 and AT-NOW-10: next, getting ready, up and failed lead with your card; the rest do not', () => {
-	for (const s of ['next', 'prep', 'up', 'failed'] as const) expect(nowTurnCard(s)).toBe(true);
-	for (const s of ['rest', 'singing', 'after', 'out'] as const) expect(nowTurnCard(s)).toBe(false);
+test('AT-NOW-08 and AT-NOW-10: next, getting ready, up, failed and after your song lead with your card', () => {
+	for (const s of ['next', 'prep', 'up', 'failed', 'after'] as const) expect(nowTurnCard(s)).toBe(true);
+	// Your song playing is the song on stage (NG-037 rule 4); at rest and out of the line, the song on stage leads.
+	for (const s of ['rest', 'singing', 'out'] as const) expect(nowTurnCard(s)).toBe(false);
 });
 
 test("now.md's words for the turn lines", () => {

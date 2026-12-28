@@ -1,7 +1,8 @@
 <!-- ENC-NGNOW-001 (next-gen now.md, layout B, NG-035): Now, the page the mini-player pushes. ⌄ top-left closes it (no
   grabber, no swipe-down: NG-023), then the song on stage as an unboxed block with its transport, and Key and Guide
   (ENC-NGNOW-002). Until ENC-NGNOW-003 and -006 restyle them, today's reactions, The line and the Room row follow.
-  ENC-NGNOW-004 (#5906): when you're next, up after this, up, or your song couldn't play, your turn leads (NowTurn). -->
+  ENC-NGNOW-004 (#5906): when you're next, up after this, up, after your song, or your song couldn't play, your turn
+  leads (NowTurn). -->
 
 <script lang="ts">
 	import { goto } from '$app/navigation';
@@ -20,6 +21,7 @@
 	import { playheadSec } from '$lib/playhead';
 	import { nowTurnCard, nowTurnOf, upAfterLeft } from './now-turn';
 	import NowTurn from './NowTurn.svelte';
+	import { justSangOf } from '$lib/client/nowbar/PartyNowBar.svelte';
 
 	// ENC-NGNOW-004 (#5906): your turn's state, as the band and /turn find it, and the server's up-after (#6237).
 	const screen = $derived(
@@ -44,12 +46,18 @@
 	const upAfterSec = $derived(
 		party.now ? upAfterLeft(party.me?.upAfter, party.now, party.now.durationSec - playheadSec(party.now, nowMs)) : null
 	);
+	const yours = $derived(
+		!!party.now &&
+			!!party.me &&
+			(party.now.singer.singerId === party.me.singerId || party.now.partner?.singerId === party.me.singerId)
+	);
 	const shape = $derived(
 		nowTurnOf(
 			bandShapeOf({
 				screen,
 				preparing: screen === 'deck' && party.turns.get(party.nextUp?.turnId ?? '')?.status === 'preparing',
-				justSang: false,
+				// NG-037's "Nice one": the song after your own, as the mini-player tracks it (#5906).
+				justSang: justSangOf(party.now?.turnId ?? null, yours),
 				out: isOut(mineIdsOf(party.lineOrder, party.turns), party.turns)
 			}),
 			upAfterSec
