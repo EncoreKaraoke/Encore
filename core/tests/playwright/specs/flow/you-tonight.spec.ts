@@ -77,12 +77,21 @@ test('the invite row: who asked, the song, their place and wait, then Decline an
 	// Not yours until it is answered.
 	await expect(page.locator(`${SLICE} [data-turn="t-priya"]`)).toHaveCount(0);
 	await shots(page, 'you-invite');
-	// Decline: the row goes at once and the toast offers Undo; taken, the invite is still waiting, so the row is back
-	// once the toast has gone.
+	// Decline: the row goes at once and the toast offers Undo; taken, the row is back at once, not on a timer (#6304).
 	await row.getByRole('button', { name: en.wide.decline }).click();
 	await expect(row).toHaveCount(0);
 	await toastSaying(page, en.toast.duet.toldNo('Priya')).getByRole('button', { name: en.toast.undo }).click();
-	await expect(row).toBeVisible({ timeout: 15_000 });
+	await expect(row).toBeVisible({ timeout: 1_000 });
+});
+
+test('#6304: a kept phone with songs tonight and no history yet reads its count, not New here', async ({ room }) => {
+	const guest = await open(room, 'login');
+	const snap = guest.room()!;
+	expect(snap.me?.kept).toBe(true);
+	expect(snap.turns.some((x) => x.mine)).toBe(true);
+	const line = guest.page.locator(`${PAGE} [data-region="me"] .mut`);
+	await expect(line).toHaveText(/^\d+ songs? tonight$/);
+	await expect(line).not.toHaveText(en.you.home.newHere);
 });
 
 test('AT-YOU-03: a long line scrolls sideways from Now with a right-edge fade while there is more; blocks keep their size', async ({

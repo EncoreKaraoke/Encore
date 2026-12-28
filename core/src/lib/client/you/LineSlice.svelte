@@ -5,9 +5,10 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
-	import type { Block } from './slice';
+	import { BLOCK_PX, type Block } from './slice';
 
-	let { groups }: { groups: Block[][] } = $props();
+	/** `blockPx`: a block plus its gap as drawn (1/13 of the column), for the labels' layout (`sliceOf`). */
+	let { groups, blockPx = $bindable(BLOCK_PX) }: { groups: Block[][]; blockPx?: number } = $props();
 
 	const tn = t.you.tonight;
 	const two = $derived(groups.some((g) => g.some((b) => b.lo)));
@@ -17,7 +18,12 @@
 	let el = $state<HTMLElement | null>(null);
 	let more = $state(false);
 	const measure = () => {
-		if (el) more = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+		if (!el) return;
+		more = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+		const pl = el.querySelector<HTMLElement>('.pl');
+		const gap = pl?.parentElement ? parseFloat(getComputedStyle(pl.parentElement).columnGap) || 0 : 0;
+		const pitch = pl ? Math.round((pl.getBoundingClientRect().width + gap) * 10) / 10 : 0;
+		if (pitch > 0 && pitch !== blockPx) blockPx = pitch;
 	};
 	$effect(() => {
 		void groups;
