@@ -76,8 +76,9 @@ test.describe('previewed', () => {
 
 		// From People: Screens pushed with Add open; the room's TV, in the snapshot after it opens, is no new screen.
 		await sam.goto('/room/people');
+		// A tap before hydration opens nothing, so it taps again only while People is still up.
 		await expect(async () => {
-			await sam.getByRole('button', { name: en.room.people.showCode }).click();
+			if (/\/room\/people$/.test(sam.url())) await sam.getByRole('button', { name: en.room.people.showCode }).click();
 			await expect(sam.locator(ADD)).toBeVisible({ timeout: 1_000 });
 		}).toPass({ timeout: 15_000 });
 		await expect(sam).toHaveURL(/\/room\/screens$/);
@@ -124,7 +125,9 @@ test.describe('previewed', () => {
 		await expect(sam.locator(ADD)).toHaveCount(0);
 	});
 
-	test("C-09-AT-08, AT-SET-23: with screens locked, the row and People's Show the join code toast, never the invite", async ({
+	// People's Show the join code only shows to someone alone, and a locked guest never is (the host is here), so the
+	// row is the locked path; People's own check is the same `openLocked('screens')`.
+	test('C-09-AT-08, AT-SET-23: with screens locked, Add a screen toasts, never the invite', async ({
 		browser,
 		world
 	}) => {
@@ -136,19 +139,14 @@ test.describe('previewed', () => {
 		);
 		const sam = await world.openPhone('Sam');
 		const locked = sam.locator('[data-sonner-toast]').filter({ hasText: 'Alex locked this' });
-		await sam.goto('/room/people');
+		await openScreens(sam);
 		await expect(async () => {
-			await sam.getByRole('button', { name: en.room.people.showCode }).click();
+			if (!(await locked.isVisible())) await addRow(sam).click();
 			await expect(locked).toBeVisible({ timeout: 1_000 });
 		}).toPass({ timeout: 15_000 });
-		await expect(sam).toHaveURL(/\/room\/screens$/);
 		await expect(sam.getByRole('dialog')).toHaveCount(0);
 		await expect(sam.locator(ADD)).toHaveCount(0);
 		expect((await sam.request.post('/api/room/screens/invite', { data: {} })).status()).toBe(403);
-		await expect(locked).toBeHidden({ timeout: 15_000 });
-		await addRow(sam).click();
-		await expect(locked).toBeVisible();
-		await expect(sam.locator(ADD)).toHaveCount(0);
 	});
 
 	test('#5021: a refetch at expiry that fails shows Try again and posts nothing more until it is tapped', async ({

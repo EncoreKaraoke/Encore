@@ -11,6 +11,7 @@
 	import { party } from '$lib/party/store.svelte';
 	import type { PersonView } from '$lib/party/types';
 	import { openAddScreen } from '$lib/client/shell/history.svelte';
+	import { openLocked } from '$lib/client/host/locked.svelte';
 	import RoomShell from '$lib/client/room/RoomShell.svelte';
 	import { everyoneOf, inLineOf, lineOf } from '$lib/client/room/people';
 	import { Button } from '$lib/components/ui/button';
@@ -26,6 +27,8 @@
 	);
 	const everyone = $derived(everyoneOf(views, meId));
 	const alone = $derived(everyone.length <= 1);
+	// With Screens locked, Show the join code says who locked it here (C-24's toast) and opens nothing.
+	const showCode = () => (party.me?.capabilities.screens === 'locked' ? openLocked('screens') : openAddScreen());
 
 	// "Away 12 min" moves on once a minute (§7).
 	let now = $state(Date.now());
@@ -52,13 +55,13 @@
 	});
 </script>
 
-<!-- Nothing here writes, so the shell's fieldset never turns Show the join code off (Screens' Add a screen row says why when it can't open). -->
+<!-- Nothing here writes, so the shell's fieldset never turns Show the join code off (it says why when it can't open). -->
 <RoomShell title={t.line.everyone} back="/room" control="people" screen="C-10" ownOffline ownLocked>
 	<div class="people" bind:this={page}>
 		{#if alone}
 			<div class="empty" data-region="people-empty">
 				<h3>{k.emptyTitle}</h3>
-				<Button variant="quiet" block onclick={openAddScreen}><Qr aria-hidden="true" />{k.showCode}</Button>
+				<Button variant="quiet" block onclick={showCode}><Qr aria-hidden="true" />{k.showCode}</Button>
 			</div>
 		{/if}
 		<div data-region="people-everyone">
