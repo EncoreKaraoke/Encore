@@ -1300,7 +1300,22 @@ kept** — NFKD decomposes plenty of non-letters onto letters, so an unguarded f
 symbol into character targets a singer never sings. One folded character may yield several targets, and
 both carry the **original** character's index, which is what keeps syllable regrouping exact.
 
-(LOG.md, "The language is an INPUT", "The language reading", "Review M9, LIVE".)
+**The stem's transcript is taken in an untimed sheet's language when Whisper hears it there (#6288).** The
+intro floor and the untime rules (§3.3, §3.4) read "no three-word run of the sheet" as "not sung", which
+holds only when the transcript is in the sheet's language. A declared language that is not the sheet's,
+or Whisper's own detection on a stem's first 30 s (often an intro with no voice), turns a Spanish stem
+into English gibberish that matches no line. So when an untimed sheet's language, as above, differs from
+the declared one, Whisper's language odds are read on 30 s from the stem's first voiced frame (one encoder
+pass, no decode). The first sheet language at `SHEET_ODDS` (0.15) or more names the transcript's
+language, on the trail. Otherwise the declared language stands, or Whisper detects it as before. The odds
+are the guard against a sheet in the wrong language, from wrong lyrics or a misread romanised sheet:
+English scores 0.07 or less on a stem sung in another language without English parts. There is no margin
+against Whisper's own top pick: on every measured stem where the top differed from a sheet language at
+0.15 or more, the sheet's was the right one. When every sheet language is the declared one, no odds are
+read and nothing changes.
+
+(LOG.md, "The language is an INPUT", "The language reading", "Review M9, LIVE", "The transcript's language
+from the sheet".)
 
 ### 9.1 Units: what a word and a syllable ARE in a script with no spaces
 

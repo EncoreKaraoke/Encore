@@ -2884,6 +2884,11 @@ class CachedTranscriber:
         #: disk / computed — how each call was served, for the run's metadata.
         self.served: Counter[str] = Counter()
 
+    @property
+    def voiced_odds(self) -> Any:
+        """`inner`'s language odds, uncached (one encoder pass), or None when it has none."""
+        return getattr(self.inner, "voiced_odds", None)
+
     def transcribe(self, audio_path: str, *, language: str | None = None) -> ports.Transcribed:
         key_language = language or ""
         stored = self.store.load_segments(audio_path, key_language)

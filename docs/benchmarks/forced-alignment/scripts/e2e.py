@@ -1030,8 +1030,10 @@ class RecordingSteps:
         # Never reached: a bench job carries no pin (`pinnedRef` / `pinnedText`). Delegated like the rest.
         return await self._impl.fetch_pinned_text(job)
 
-    async def transcribe(self, job: JobRef, audio: AudioRef, *, on_vocals: bool) -> TextRef | None:
-        heard = await self._impl.transcribe(job, audio, on_vocals=on_vocals)
+    async def transcribe(
+        self, job: JobRef, audio: AudioRef, *, on_vocals: bool, sheet_languages: Sequence[str] = ()
+    ) -> TextRef | None:
+        heard = await self._impl.transcribe(job, audio, on_vocals=on_vocals, sheet_languages=sheet_languages)
         self.transcriptions.append((on_vocals, heard is not None))
         return heard
 

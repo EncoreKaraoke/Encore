@@ -270,6 +270,16 @@ def routing_note(language: str, bundle_language: str, *, on_mix: bool) -> str | 
     )
 
 
+#: Whisper's least odds for a sheet's language, to transcribe the stem in it (docs/arch/04-alignment.md §9).
+SHEET_ODDS = 0.15
+
+
+def sheet_language(candidates: Sequence[str], odds: Iterable[tuple[str, float]]) -> tuple[str, float] | None:
+    """The first of `candidates` whose `odds` reach `SHEET_ODDS`, with them (docs/arch/04-alignment.md §9)."""
+    scored = dict(odds)
+    return next(((code, scored[code]) for code in candidates if scored.get(code, 0.0) >= SHEET_ODDS), None)
+
+
 def fold_to_base(ch: str) -> str:
     """`ch` with its diacritics removed, for a vocabulary that lacks the composed letter.
 

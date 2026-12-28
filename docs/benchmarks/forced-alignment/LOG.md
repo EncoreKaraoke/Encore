@@ -10622,3 +10622,88 @@ Lines that go missing, per set:
 - The other sets: only the five songs above with a floor or an untimed line differ: Tom's Diner, No Woman No Cry, Where Did You Sleep, Someone Like You and Hotel California. Every other document is identical.
 
 **ASR cost is unchanged.** The rules read the transcript the floor already takes (0.09-0.11× song length, above), and add no ASR.
+
+### The transcript's language from the sheet (2026-12-28)
+
+#6288. The floor and the untime rules read "no three-word run of the sheet" as "not sung". That holds only when the stem's transcript is in the sheet's language. The bench declares one language a run, so a Spanish song in an English run was transcribed as English gibberish. In the product no language is declared, and Whisper detects it from the stem's first 30 s.
+
+**Whisper's own pick on the first 30 s is often wrong; 30 s from the first voice is better.** Whisper base language odds on 93 vocal stems:
+- The first voiced frame is the first 0.1 s frame at a tenth of the stem's loudest.
+- On the first 30 s, the top pick is wrong on 15 songs (16 stems) that the sheet's language, at 0.15 or more, would fix. Examples:
+  - three English stems read as Nynorsk or Welsh: Blue (extended), One More Time and Shine On;
+  - `wc-rap-choppers` read as Turkish, Adele live as Welsh, and No Woman No Cry as Latin;
+  - four Korean, Chinese and Hindi stems read as English;
+  - a Thai stem read as Nynorsk.
+- **Right sheet languages score at least 0.16** on 30 s from the first voice. The lowest are Lag Jaa (hi 0.16, Whisper's top is ur) and No Woman No Cry (en 0.24).
+  - Two exceptions carry little singing in the sheet's language: Tequila (es 0.01, one shouted word) and a Thai song Whisper hears as English or Welsh (th 0.02).
+  - Both keep the old behaviour.
+- **English scores 0.07 or less on stems sung in another language.** The exceptions are songs with real English parts, at 0.21-0.35: DDU-DU DDU-DU, a Korean ballad and that Thai song.
+- lingua misreads some sheets, and Whisper scores all of those 0.00-0.07, so the odds refuse them:
+  - romanised Hindi and Korean read as `tl` or `fi`, and First Love's romanised sheet as `en`;
+  - Nessun Dorma as `it` (Whisper hears `la`);
+  - Despacito's remix, which opens in English, as `es`.
+
+**The rule.** When an untimed sheet's language differs from the declared one, the worker reads the odds on 30 s from the first voice: one encoder pass, about 1 s. The first sheet language at 0.15 or more is used for the transcript, and the trail says so. Otherwise the declared language stands, or Whisper detects it as before. When every sheet language is the declared one, no odds are read.
+
+**No margin against Whisper's top pick.** A margin would keep the old language where Whisper's top scores well above the sheet's. On 30 s from the first voice, five measured stems have a sheet language at 0.15 or more that is not Whisper's top. In all five, the sheet's language is the right one:
+- three Hindi sheets in Devanagari, where the top is Urdu: Kesariya (by 0.05), Pal Pal (0.15) and Lag Jaa (0.23);
+- No Woman No Cry (en 0.24 against la 0.51);
+- Adele live (en 0.46 against cy 0.52).
+
+A margin of 0.1 would keep three of them (Pal Pal, Lag Jaa, No Woman No Cry) in the wrong language, and nothing measured needed one. So no margin is applied.
+
+**The bench, before and after, each from one commit.**
+- Commits: before 67ff57452c (#6281's head), after 08b19a1a96 (this change). Later commits touch docs and comments only, plus one equivalent rewrite: `language_of`'s three lines become one expression.
+- Every #6113 group plus core-28, blind mode, `--detector lingua`, which production uses.
+- Each run was made from a worktree pinned to its commit.
+- The after run recomputed every transcript and emission, since the bench's cache key covers `ml.py`. The English groups still came out byte-identical, so the recompute is deterministic.
+
+| set | wrecked before → after | documents identical | stems transcribed in the sheet's language |
+| --- | --- | --- | --- |
+| edge | 1/13 → 1/13 | 25/25 | 0 |
+| lat1, rap, broken | 2/6, 3/7, 3/4, unchanged | 32/32 | 0 |
+| lat2 | 4/9 → 4/9 | 14/14 | 8 of 9 (not Tum Hi Ho) |
+| hi, ja, ko, zh | 1/6, 2/4, 0/8, 2/9, unchanged | 35/35 | 0 (declared = sheet) |
+| live, live-es, live-fr, live-ko | 3/3, 0/1, 0/1, 0/1, unchanged | 12/12 | 0 |
+| new | 4/10 → 4/10 | 20/20 | 2 (Ai Se Eu Te Pego, Fujisan) |
+| intro | 1/7 → 1/7 | 14/14 | 0 |
+| core-28 | 6/28 → 6/28 | 56/56 | 0 |
+
+No song got worse: every document in every set is byte-identical, including the ten songs now transcribed in their own language. No song was saved either. What changed is how much of the sheet the floor and the untime rules can read:
+
+| song | heard the sheet, English → own language | readable before → after |
+| --- | --- | --- |
+| Adiós (es) | 6/54 11% → 38/44 86% | no → yes |
+| Hijo de la Luna (es) | 17/37 46% → 21/33 64% | yes → yes |
+| Sabor a Mí (es) | 7/28 25% → 20/27 74% | no → yes |
+| La Vie en Rose (fr) | 2/28 7% → 11/27 41% | no → yes |
+| Águas de Março (pt) | 0/98 0% → 53/71 75% | no → yes |
+| Ai Se Eu Te Pego (pt) | 1/35 3% → 21/32 66% | no → yes |
+| Lạc Trôi (vi) | 0/37 0% → 4/38 11% | no → no |
+| Fujisan (zh) | 0/132 0% → 14/16 88% | no → no (16 segments for 4.3 min, under 6 a minute) |
+
+The two Thai songs are refused before and after, so they have no document to read against.
+
+**Mixed-language songs, line by line.** Run offline with the shipped `talk_floor`, `floors` and `unheard`, on each song's published document and stem transcripts in each language:
+- **DDU-DU DDU-DU** (Korean with English parts): the rule keeps English (ko 0.09; lingua reads a romanised sheet as `tl`, at 0.00). A Korean transcript would hear less of the sheet (3/55 against 8/86); neither is readable, so no rule acts either way.
+- **Despacito remix** (Spanglish): the rule keeps the old language (es 0.00). Forced to Spanish, the transcript turns readable: a talk floor at 62 s, and lines 0-8 untimed. Those lines are already 17.6-24.6 s off, because the sheet is for another cut.
+- **First Love** (Japanese with English parts): declared and sheet `ja`, so nothing changes. English or Korean transcripts would untime line 0, which is 18.0 s off, and line 1, which has no timing.
+- **Bam Pyeonji live** (Korean): declared and sheet `ko`, so nothing changes. An English transcript hears none of the sheet.
+- **A Korean ballad with English parts**: refused before and after, no document.
+
+On these songs, no line within 2 s of truth would be floored or untimed in any language. No Hinglish song was tested: none in the bench is known to mix English into Hindi.
+
+**ASR cost** stays at or under 0.15× song length on 16 CPU cores, against the 0.5× budget. It was measured with the worker's `WhisperTranscriber` on the ten stems that change language. On every other song no odds are read and the transcription is the same call.
+
+| song | length | before (en) | after (odds + own language) |
+| --- | --- | --- | --- |
+| Adiós | 205 s | 22.2 s, 0.108× | 0.9 + 21.9 s, 0.111× |
+| Hijo de la Luna | 260 s | 28.6 s, 0.110× | 0.9 + 24.6 s, 0.098× |
+| Sabor a Mí | 161 s | 18.9 s, 0.117× | 0.9 + 16.2 s, 0.106× |
+| La Vie en Rose | 186 s | 19.2 s, 0.103× | 0.9 + 20.5 s, 0.115× |
+| Águas de Março | 206 s | 25.2 s, 0.122× | 0.9 + 24.1 s, 0.121× |
+| Lạc Trôi | 231 s | 24.6 s, 0.107× | 0.9 + 26.5 s, 0.119× |
+| Khop Fa (th) | 256 s | 28.1 s, 0.109× | 1.0 + 33.0 s, 0.133× |
+| Made in Thailand | 248 s | 21.9 s, 0.088× | 0.9 + 24.7 s, 0.103× |
+| Ai Se Eu Te Pego | 168 s | 18.4 s, 0.110× | 1.1 + 23.9 s, 0.149× |
+| Fujisan | 259 s | 34.4 s, 0.133× | 1.0 + 28.5 s, 0.113× |

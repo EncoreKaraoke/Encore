@@ -458,8 +458,10 @@ class PoolSteps(e2e.RecordingSteps):
         self.acquired.extend(found)
         return found
 
-    async def transcribe(self, job: JobRef, audio: AudioRef, *, on_vocals: bool) -> TextRef | None:
-        heard = await super().transcribe(job, audio, on_vocals=on_vocals)
+    async def transcribe(
+        self, job: JobRef, audio: AudioRef, *, on_vocals: bool, sheet_languages: Sequence[str] = ()
+    ) -> TextRef | None:
+        heard = await super().transcribe(job, audio, on_vocals=on_vocals, sheet_languages=sheet_languages)
         if heard is not None:
             self.acquired.append(heard)
         return heard

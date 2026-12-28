@@ -106,6 +106,7 @@ class Fake:
         #: What `fetch_pinned_text` serves a pinned job; None = the pin could not be read.
         self._pinned = pinned
         self.calls: list[str] = []
+        self.sheet_languages: list[tuple[str, ...]] = []
         self.timed: list[TimeRequest] = []
         self.notes: list[tuple[str, str, str | None]] = []
         #: Each note's `why`, parallel to `notes`.
@@ -135,8 +136,11 @@ class Fake:
         self.calls.append("fetch_pinned_text")
         return self._pinned
 
-    async def transcribe(self, job: JobRef, audio: AudioRef, *, on_vocals: bool) -> TextRef | None:
+    async def transcribe(
+        self, job: JobRef, audio: AudioRef, *, on_vocals: bool, sheet_languages: Sequence[str] = ()
+    ) -> TextRef | None:
         self.calls.append(f"transcribe:{'vocals' if on_vocals else 'mix'}")
+        self.sheet_languages.append(tuple(sheet_languages))
         return self._transcribed if on_vocals else self._transcribed_on_mix
 
     async def time_text(self, req: TimeRequest) -> TimedDoc | Refused | None:
@@ -390,6 +394,14 @@ async def test_an_untimed_sheet_is_decoded_with_the_stems_transcript_taken_first
     assert outcome.asr_model is None, "a floor's transcript is not the ASR tier publishing"
 
 
+async def test_the_floors_transcript_is_offered_the_untimed_sheets_languages() -> None:
+    """#6288: the step may transcribe in an untimed sheet's language; a timed sheet's is not offered."""
+    plain = TextRef(tier=Tier.CANDIDATE, label="plain", segments=({"text": "hola"},), language="es")
+    fake = Fake(provider=plain, transcribed=asr_text(), reports=[CLEAN])
+    await run_align(JOB, fake)
+    assert fake.sheet_languages == [("es",)]
+
+
 async def test_the_asr_tier_reuses_the_floors_transcript_rather_than_transcribing_twice() -> None:
     plain = TextRef(tier=Tier.CANDIDATE, label="plain", segments=({"text": "hello"},))
     fake = Fake(provider=plain, transcribed=asr_text(), reports=[INCOHERENT, CLEAN])
@@ -416,7 +428,9 @@ class FailingTranscript(Fake):
         super().__init__(**kw)  # type: ignore[arg-type]
         self._error = error
 
-    async def transcribe(self, job: JobRef, audio: AudioRef, *, on_vocals: bool) -> TextRef | None:
+    async def transcribe(
+        self, job: JobRef, audio: AudioRef, *, on_vocals: bool, sheet_languages: Sequence[str] = ()
+    ) -> TextRef | None:
         self.calls.append(f"transcribe:{'vocals' if on_vocals else 'mix'}")
         raise self._error
 

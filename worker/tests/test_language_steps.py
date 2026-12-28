@@ -194,6 +194,59 @@ async def test_a_transcriber_that_reports_no_language_leaves_the_script_to_decid
     assert ("asr-language", "language") not in out.pairs, "nothing disagreed, so nothing is noted"
 
 
+class Voiced(Heard):
+    """`Heard`, with whisper's language odds on the stem's first voice, recording the language asked for."""
+
+    def __init__(self, odds: Sequence[tuple[str, float]]) -> None:
+        super().__init__(FRENCH, None)
+        self.odds = list(odds)
+        self.asked: list[str | None] = []
+        self.scored = 0
+
+    def voiced_odds(self, audio_path: str) -> list[tuple[str, float]]:
+        self.scored += 1
+        return self.odds
+
+    def transcribe(self, audio_path: str, *, language: str | None = None) -> ports.Transcribed:
+        self.asked.append(language)
+        return super().transcribe(audio_path, language=language)
+
+
+@pytest.mark.parametrize("declared", ["en", None])
+async def test_the_stem_is_transcribed_in_the_sheets_language_when_whisper_hears_it(
+    tmp_path: Path, declared: str | None
+) -> None:
+    """#6288: a Spanish stem transcribed as English is gibberish no sheet line matches, so the floor reads
+    sung lines as talk. Whisper's odds for the sheet's language decide, over the declared or detected one."""
+    heard = Voiced([("en", 0.6), ("es", 0.3)])
+    steps, out = impl(tmp_path, transcriber=heard)
+    params = {"language": declared} if declared else {}
+    await steps.transcribe(job(tmp_path, **params), audio(tmp_path), on_vocals=True, sheet_languages=("es",))
+    assert heard.asked == ["es"]
+    assert ("asr-language", "sheet-language") in out.pairs
+
+
+async def test_a_sheet_language_whisper_does_not_hear_keeps_the_declared_one(tmp_path: Path) -> None:
+    """An English sheet on a Spanish song (wrong lyrics) or a sheet lingua misread: odds under the floor."""
+    heard = Voiced([("es", 0.9), ("en", 0.1)])
+    steps, out = impl(tmp_path, transcriber=heard)
+    await steps.transcribe(job(tmp_path), audio(tmp_path), on_vocals=True, sheet_languages=("en",))
+    assert heard.asked == [None], "whisper detects it, as before"
+    assert ("asr-language", "sheet-language") not in out.pairs
+
+
+async def test_a_sheet_in_the_declared_language_reads_no_odds(tmp_path: Path) -> None:
+    """The bench's English songs and every job whose sheet agrees with it transcribe exactly as before."""
+    heard = Voiced([("es", 0.9)])
+    steps, _out = impl(tmp_path, transcriber=heard)
+    await steps.transcribe(
+        job(tmp_path, language="en"), audio(tmp_path), on_vocals=True, sheet_languages=("en", "en")
+    )
+    await steps.transcribe(job(tmp_path, language="en"), audio(tmp_path), on_vocals=True)
+    assert heard.scored == 0
+    assert heard.asked == ["en", "en"]
+
+
 async def test_the_job_param_is_still_an_override_for_a_latin_sheet(tmp_path: Path) -> None:
     """An operator's room-wide `language` was already read by `steps.api.language_of`; it now reaches the text
     too, which is what makes it an override of the English default rather than a value nothing consumes."""
