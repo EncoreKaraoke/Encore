@@ -1,7 +1,7 @@
 <!-- G-29 You (/you): your chip and party, then About you's C13 rows (name, account, nights, playlists; Room settings'
   door is the Room tab's ⚙ alone, AT-SET-13). This phone's switches, Help and Leave are Profile's, and Log out and
-  Delete your history are Account's, each asked in its row (ENC-NGSET-011). Renders from the party store; the one fetch is the nights count (D-35), "–"
-  until it answers; nothing else here writes.
+  Delete your history are Account's, each asked in its row (ENC-NGSET-011). Renders from the party store; the fetches are the nights count (D-35), "–"
+  until it answers, and the hero's stats line (NEW-06); nothing here writes.
   See docs/FRONTEND.md#g-29-you and #leave-log-out-delete-history-g-37. -->
 <script module lang="ts">
 	/** The row link that last opened a sub-page, so Back lands on it (§6). The page mounts again on return. */
@@ -13,6 +13,8 @@
 	import { afterNavigate } from '$app/navigation';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
+	import { request } from '$lib/party/api';
+	import type { MeStats } from '$lib/party/phone-view';
 	import { playlists } from '$lib/client/playlists/playlists.svelte';
 	import { ownerOf } from '$lib/client/playlists/cache';
 	import { focusPageHeading } from '$lib/components/enc/page-heading';
@@ -49,6 +51,16 @@
 	});
 	const playlistCount = $derived(playlists.list ? String(playlists.list.length) : '–');
 
+	// NEW-06 (AT-BE-07): the hero's stats line, absent until it answers, on a failure, and with no history (all 0).
+	let stats = $state<MeStats | null>(null);
+	const statsLine = $derived(
+		stats && (stats.songs || stats.nights || stats.cheers) ? h.stats(stats.songs, stats.nights, stats.cheers) : null
+	);
+	$effect(() => {
+		if (party.me?.singerId)
+			untrack(() => void request<MeStats>('/api/me/stats').then((r) => (stats = r.ok ? r.data : null)));
+	});
+
 	// §6: arriving, focus is on the heading; Back from a sub-page puts it on the row that opened it (#4980).
 	afterNavigate((nav) => {
 		const href = nav.type === 'popstate' ? openedFrom : null;
@@ -72,6 +84,7 @@
 	{#if me}
 		<div class="me" data-region="me">
 			<span class="mechip"><SingerChip person={me} size="lg" showHost={!!party.me?.isHost} /></span>
+			{#if statsLine}<p class="stats" data-region="stats">{statsLine}</p>{/if}
 			{#if party.room?.name}<p>{h.at(party.room.name)}</p>{/if}
 		</div>
 	{/if}
@@ -150,6 +163,10 @@
 		}
 		.mechip :global(.chip.lg) {
 			box-shadow: none;
+		}
+		/* The canvas's Yours row already carries the counts. */
+		.stats {
+			display: none;
 		}
 	}
 </style>
