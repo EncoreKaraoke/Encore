@@ -41,7 +41,9 @@ async function crate(world: World) {
 /** The crate's banned row opens its sheet, whose Add is refused: the popup over the sheet. Returns the sheet's Add. */
 async function popupOverSheet(page: Page, crateId: string) {
 	await page.goto(`/crates/${crateId}`);
-	const row = page.locator('[data-region="browse-list"] [data-song-card="row"]').filter({ hasText: BANNED });
+	// A card's row, or on a phone the flat row (ENC-NGRM-002); both open the sheet from `button.open`.
+	const rows = page.locator('[data-region="browse-list"] :is([data-song-card="row"], [data-song-row])');
+	const row = rows.filter({ hasText: BANNED });
 	await expect(row).toHaveCount(1, { timeout: 15_000 });
 	await row.locator('button.open').click();
 	const sheet = page.locator('[data-region="song-sheet"]');
