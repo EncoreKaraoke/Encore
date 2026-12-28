@@ -64,6 +64,8 @@
 	} from './line';
 	import Mic from '$lib/components/enc/icons/Mic.svelte';
 	import LineHostSwitches from '$lib/client/wide/LineHostSwitches.svelte';
+	import { stageHeadOf } from '$lib/client/wide/band-shape';
+	import { myTurnScreen } from '$lib/client/wide/band-status.svelte';
 	import { acceptInvite, declineInvite } from '$lib/client/duet/answer';
 
 	let { wide = false }: { wide?: boolean } = $props();
@@ -198,13 +200,19 @@
 				? { text: t.wide.lockedLine(lockedBy), warn: true }
 				: { text: t.wide.thisRound, warn: false }
 	);
-	/** The song on stage, heading the Line: it stays when the line is empty (wide.md §4 Host). */
+	/** The song on stage, heading the Line: it stays when the line is empty (wide.md §4 Host). While it's yours (you're
+	 *  up, singing or retrying) the row is lit as yours and its second line repeats the band (ENC-NGW-004). */
 	const live = $derived.by(() => {
 		const now = party.now;
 		const song = now && party.songView(now.songId);
 		if (!now || !song) return null;
+		const mine = wide ? stageHeadOf(myTurnScreen()) : null;
+		if (mine) {
+			const who = mine === 'up' ? t.turn.up.label : mine === 'failed' ? t.wide.turn.failed : t.wide.turn.youSinging;
+			return { title: song.title, who, mine: true };
+		}
 		const names = [now.singer, now.partner].flatMap((p) => (p ? [party.personView(p.singerId)?.firstName ?? ''] : []));
-		return { title: song.title, who: names.filter(Boolean).join(' + ') };
+		return { title: song.title, who: names.filter(Boolean).join(' + '), mine: false };
 	});
 	const sub = (id: TurnId) => {
 		const turn = party.turns.get(id);
@@ -543,7 +551,7 @@
 		{/if}
 		{#if layout.lineView === 'everyone'}
 			{#if wide && live}
-				<p class="live" data-region="line-live-song">
+				<p class="live" class:me={live.mine} data-region="line-live-song" data-mine={live.mine ? '' : undefined}>
 					<Mic aria-hidden="true" /><span><b>{live.title}</b><small>{live.who}</small></span>
 				</p>
 			{/if}
@@ -850,6 +858,10 @@
 		padding: var(--enc-space-3xs) var(--enc-space-sm);
 		border-radius: var(--enc-radius-row);
 		box-shadow: inset var(--enc-border-tube-lit) 0 0 var(--enc-color-accent-primary);
+	}
+	/* Yours on stage: lit as your rows are (LineRow's `.row.flat.mine`). */
+	.live.me {
+		background: var(--enc-color-surface-pressed);
 	}
 	.live :global(svg) {
 		flex: none;
