@@ -61,3 +61,21 @@ def test_a_word_heard_below_the_probability_floor_drops_its_line() -> None:
 def test_a_cjk_character_is_a_word() -> None:
     assert al.tokens("天地玄黃 宇宙") == ["天", "地", "玄", "黃", "宇", "宙"]
     assert al.grounded(["天地玄黃宇宙"], [("天地玄", 45.3, 0.8)]) == {0: 45.3}
+
+
+# ── in_order: a transcript with segment times only (LOG.md, "Line-sync wrecks were sheets on another clock")
+
+
+def test_in_order_pairs_lines_and_segments_keeping_both_orders() -> None:
+    sheet = ["Copper kettle on the stove", "Seven lanterns", "Marble stairs going down"]
+    segments = [("crowd noise", 1.0), ("copper kettle", 10.0), ("marble stairs", 30.0)]
+    assert al.in_order(sheet, segments) == {0: 10.0, 2: 30.0}
+    # Heard in the other order, the two cannot both pair: that would cross.
+    assert len(al.in_order(sheet, [("marble stairs", 5.0), ("copper kettle", 10.0)])) == 1
+
+
+def test_in_order_skips_a_shared_opening_and_a_line_two_segments_match() -> None:
+    chorus = ["甲乙丙丁戊己庚", "天地玄黃宇宙洪", "甲乙丙丁戊己辛", "日月盈昃辰宿列"]
+    segments = [("甲乙丙丁戊己", 60.0), ("天地玄黃宇宙", 70.0)]
+    segments += [("日月盈昃辰宿", 80.0), ("日月盈昃辰宿", 90.0)]
+    assert al.in_order(chorus, segments) == {1: 70.0}

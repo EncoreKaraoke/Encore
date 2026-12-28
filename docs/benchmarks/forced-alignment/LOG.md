@@ -10488,6 +10488,29 @@ Before Chaiyya's re-clock, it read as all 93 lines more than 5 s off, 84 of them
 
 No line of the 10 songs is graded high and more than 2 s off, except Despacito's against its untrusted sheet. Against Whisper, 24 of Despacito's published lines sit at -0.09 s.
 
+### Tom's Diner's spoken intro: no fix (2026-12-25)
+
+Tom's Diner's bench video opens with 83 s of talk, and no ASR fallback was asked for. Every line it publishes grades low, so it is left as is: a spoken intro is rare in a bench video, but common in a live upload. Blind mode on such videos spreads the first lines over the talk, which is #6257 ("A spoken intro in blind mode", below).
+
+### Line-sync wrecks were sheets on another clock (2026-12-25)
+
+Pal Pal Dil Ke Paas, Tum Hi Ho and 倔强 published their sheets' own line timings (line-sync, grade none), mapped onto the recording by the claim clock. In claim mode the claims ARE the truth, so any move scores as error. Was the move right?
+
+**Pal Pal and Tum Hi Ho: yes.** Their LRCLIB sheets run on another clock, and neither stem is silent before the first line, so `reclock.py`'s anchor refuses. `reclock.py --free` fits offset and scale together: the map that lands the most sheet starts within 0.3 s of a stem onset after a breath (envelope at 0.6 after 0.3 s under it). Offsets range over ±20 s and scales over 0.98-1.02. Sung phrases repeat, so a map is kept only when it lands 1.25 times the starts of the best map more than 1 s away. No decode is read.
+
+| song | starts landed (best >1 s away) | offset | scale | last line moves | engine's claim clock |
+| --- | --- | --- | --- | --- | --- |
+| Pal Pal | 38 of 48 (28) | −0.96 s | 0.9901 | −3.79 s | −0.81 s, 0.9908 |
+| Tum Hi Ho | 29 of 45 (20) | +0.09 s | 1.0113 | +2.68 s | −0.09 s, 1.0110 |
+
+**Read by eye on the stem.** For Pal Pal, voice onsets after each instrumental gap sit at 32.3, 101.9, 169.3 and 243.9 s against sheet starts of 33.02, 103.97, 171.58 and 246.96. For Tum Hi Ho, 12 voice onsets between 173 and 242 s land within 0.3 s of the re-clocked starts, while the sheet's 171.1 s falls in silence. Hand-picked pairs give 0.9899 and 1.0146.
+
+**Controls.** On six core-28 songs with checked truth, `--free` refuses hello, shape-of-you, bohemian-rhapsody and never-be-alone on the margin (24 against 24, 66/55, 28/25, 21/17). feel-my-heart fits −0.39 s at 1.0004, and rap-god, already re-clocked, fits −0.23 s at 1.0006. Neither is changed. Both maps are in `reclocks.json`, so `--apply` rebuilds them. Re-run, both score ok.
+
+**倔强: no.** The bench audio is a live take: there is crowd talk at 95 s and an extended outro. The stem fit ties (11 starts against 11). Whisper base heard 1 line, so the check uses faster-whisper medium. That model is downloaded for this bench check only and is not in the worker. Sheet lines are matched to its segments in order (`audio_lines.in_order`: the first 6 letters at ratio ≥ 0.67, and as `grounded`, no line whose opening another line shares or that two segments match). That gives 7 lines. Their offsets are −16.7 to −17.5 s on lines 3-5 and −12.2 to −13.9 s on lines 10-15, and the unmatched outro runs +25 s or more. No single map fits, so the sheet is marked `another_cut` with those 7 lines. Against them the published constant −12.78 s puts 3 lines over 2 s off, the worst 4.76 s. With fewer than 10 lines and none past 5 s, that scores no-truth, not wrong. A first pass without the shared-opening rule matched 13 lines, the chorus included, and read 4 lines over 2 s, worst 6.33 s. The decode agreed on 52% of lines, which passed the line-sync share. So 倔强 is a one-shift map over a sheet for another cut, but the lines the audio grounds do not prove a wreck.
+
+**Wrecked songs, #6113 set:** 4 (wrong timing), +2 no-truth (sheets for another cut: Blue (extended) and 倔强). The 4 are KHNH, Hai Kuo, Tom's Diner and lactroi.
+
 ### A spoken intro in blind mode (2026-12-25)
 
 A sheet with no line times decodes over the whole recording, and a live upload's spoken intro is speech the path spends the first lines on (#6257). The fix is the intro floor (docs/arch/04-alignment.md §3.3).
