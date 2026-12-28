@@ -1,5 +1,5 @@
 // T-03 Singer intro (screens/tv/T-03 §5, §7, §9): what the screen says, from the TV snapshot alone. Pure, so every
-// state is unit-tested; T03Intro renders it.
+// state is unit-tested; `TvApp` draws it as the You're up splash or `IntroColumn` (#6057).
 import type { PersonRef, TvSnapshot, TvTurn } from '$lib/contract';
 import { t } from '$lib/copy/en-tv';
 

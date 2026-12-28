@@ -177,6 +177,15 @@ export function holdFailed(
 const RANK: Record<Exclude<BandKind, 'paused'>, number> = { failed: 0, skipped: 1, back: 2 };
 const NO_BAND = new Set<TvScreenId>(['T-07', 'T-08', 'T-13', 'T-14', 'T-15', 'T-16']);
 
+/** The screens that wear the one header (ENC-NGTV-004: Singing; #6052: Between), whose left slot says the band's
+ *  Couldn't play, Paused or Skipped (`liveStates`). */
+export const HEADER_SCREENS: ReadonlySet<TvScreenId> = new Set<TvScreenId>(['T-02', 'T-04']);
+
+/** The band T-06 draws over `screen`: on a screen with the header only Back online, which the header has no word
+ *  for; on every other screen the band whole, so a headerless screen never loses one (#6057). */
+export const bandShown = (band: Band | null, screen: TvScreenId | null): Band | null =>
+	band && screen && HEADER_SCREENS.has(screen) && band.kind !== 'back' ? null : band;
+
 /** T-06: the one band at `now`, or null. Paused holds until the pause ends and nothing replaces it; otherwise the
  *  newest live timed band wins (a newer one replaces an older), and the precedence breaks a tie. */
 export function bandAt(i: BandInput): Band | null {

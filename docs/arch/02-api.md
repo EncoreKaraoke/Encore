@@ -42,7 +42,7 @@ and `lib/server`, then read).
   `/api/songs/search` (the banned-songs page). `lib/admin/api.ts` (`adminRequest`) wraps the typed client and sends
   `not_joined` or `admin_only` to sign-in.
 - **The TV reads one endpoint**, `GET /api/tv/turns/{turnId}/lyrics`, at the URL the server hands it as
-  `now.lyricsUrl` (`lib/tv/stage/lyrics-fetch.ts`, for `T04Stage.svelte`; `T03Intro.svelte` reads ahead). It branches
+  `now.lyricsUrl` (`lib/tv/stage/lyrics-fetch.ts`, for `T04Stage.svelte`; T-03's `intro-duties.svelte.ts` reads ahead). It branches
   on the status alone: 404 means no lyrics. Its first paint is `routes/tv/+page.server.ts`'s `TvSnapshot`, and
   everything else comes over the websocket.
 - **No app call site.** `/api/library`, `/api/search`, `GET /api/settings` and `/api/people` are fetched only by

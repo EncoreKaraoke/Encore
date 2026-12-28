@@ -5,7 +5,7 @@ import { expect, mock, test } from 'bun:test';
 import type * as Load from '$lib/tv/screens-load.svelte';
 
 void mock.module('$lib/tv/lazy-stage', () => ({ T04Stage: 'stage' }));
-void mock.module('$lib/tv/lazy-screens', () => ({ T03Intro: 'intro' }));
+void mock.module('$lib/tv/lazy-screens', () => ({ IntroColumn: 'intro' }));
 
 test('each lazy screen draws once its own chunk is in, and a screen in the route needs none', async () => {
 	// A module of its own each run: its loaders keep what they loaded, so under --rerun-each a shared copy starts with
@@ -22,6 +22,6 @@ test('each lazy screen draws once its own chunk is in, and a screen in the route
 	expect([isIn('T-04'), isIn('T-03'), isIn('T-16')]).toEqual([true, false, false]);
 
 	expect(await loadScreen('T-03')).toBe(true);
-	expect(screens.in).toEqual(expect.objectContaining({ T03Intro: 'intro' }));
+	expect(screens.in).toEqual(expect.objectContaining({ IntroColumn: 'intro' }));
 	expect([isIn('T-03'), isIn('T-16'), isIn('T-04')]).toEqual([true, true, true]);
 });
