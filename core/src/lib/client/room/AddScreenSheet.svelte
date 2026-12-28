@@ -1,132 +1,22 @@
-<!-- C-09 Add a screen (C9 ResponsiveSheet, C14 QrBlock): the code another TV or tablet scans to join this room's
-  screens, waiting until one does. Copy link flashes "Link copied" for 2 s; a new screen turns the plate green with
-  "{name} is on". A box that phones can't reach shows the join check's sentence and Ask {admin} (D-14). The screen opens
-  it (shallow, AR-32); every close is `onclose`, which goes back. See docs/FRONTEND.md#c-09-add-a-screen. -->
+<!-- C-09 Add a screen's sheet (C9 ResponsiveSheet) around its body (AddScreenBody), with Done. People opens it
+  (shallow, AR-32); every close is `onclose`, which goes back. See docs/FRONTEND.md#c-09-add-a-screen. -->
 <script lang="ts">
+	import type { ComponentProps } from 'svelte';
 	import { t } from '$lib/copy';
-	import { QR_WORDS } from '$lib/copy/kit';
-	import { durations } from '$lib/design/tokens';
-	import type { Screen, ScreenInvite } from '$lib/party/phone-view';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
 	import SheetActions from '$lib/components/enc/sheet/SheetActions.svelte';
-	import QrBlock from '$lib/components/enc/qr/QrBlock.svelte';
-	import { Button } from '$lib/components/ui/button';
-	import { toast } from '$lib/components/enc/toast/toast';
-	import { Alert, AlertDescription } from '$lib/components/ui/alert';
-	import AlertIcon from '$lib/components/enc/icons/Alert.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
-	import { plateState, shownAddress } from './add-screen';
+	import AddScreenBody from './AddScreenBody.svelte';
 
-	interface Props {
-		open: boolean;
-		/** Null until the first invite lands. */
-		invite: ScreenInvite | null;
-		/** The invite request failed (`internal`). */
-		failed: boolean;
-		/** A screen that joined after the sheet opened. */
-		joined: Screen | null;
-		/** D-13: the `join` check is not ready. */
-		joinBad: boolean;
-		/** The box admin's first name, for Ask {admin}. */
-		admin: string | undefined;
-		offline: boolean;
-		onclose: () => void;
-		onretry: () => void;
-		onask: () => void;
-		/** Swappable so the gallery copies nowhere. */
-		copy?: (text: string) => Promise<void>;
-	}
-	let {
-		open,
-		invite,
-		failed,
-		joined,
-		joinBad,
-		admin,
-		offline,
-		onclose,
-		onretry,
-		onask,
-		copy = (text) => navigator.clipboard.writeText(text)
-	}: Props = $props();
-
-	const a = t.room.addScreen;
-	let copied = $state(false);
-	let copiedTimer: ReturnType<typeof setTimeout> | undefined;
-	const plate = $derived(plateState({ invite, joined, copied, joinBad }));
-
-	async function onCopy(): Promise<void> {
-		if (!invite) return;
-		try {
-			await copy(invite.url);
-		} catch {
-			// A browser that refuses the clipboard: say so; the code on the plate still works.
-			return void toast.fail(a.copyFailed);
-		}
-		copied = true;
-		clearTimeout(copiedTimer);
-		copiedTimer = setTimeout(() => (copied = false), durations.done);
-	}
-	$effect(() => () => clearTimeout(copiedTimer));
+	type Props = ComponentProps<typeof AddScreenBody> & { open: boolean; onclose: () => void };
+	let { open, onclose, ...body }: Props = $props();
 </script>
 
-<ResponsiveSheet open={open} title={a.title} size="auto" onclose={onclose} data-screen="C-09">
-	<div class="body" data-region="sheet-body">
-		{#if offline}<p class="small" role="status">{t.state.offlineLine}</p>{/if}
-		{#if failed && !invite}
-			<Alert variant="error" data-invite-failed>
-				<AlertIcon aria-hidden="true" />
-				<AlertDescription>{t.state.couldntSave}</AlertDescription>
-			</Alert>
-			<Button variant="quiet" size="tap" onclick={onretry} data-retry>{t.state.tryAgain}</Button>
-		{:else}
-			<div data-region="qr">
-				<QrBlock
-					url={invite?.url ?? ''}
-					code={invite?.code ?? ''}
-					address={invite ? shownAddress(invite.url) : ''}
-					state={plate}
-					words={QR_WORDS}
-					caption={a.caption}
-					waiting={a.waiting}
-					successLabel={joined ? a.on(joined.name ?? a.unnamed) : undefined}
-					oncopy={() => void onCopy()}
-				/>
-			</div>
-		{/if}
-		{#if joinBad && !joined}
-			<Alert variant="error" data-box-problem>
-				<AlertIcon aria-hidden="true" />
-				<AlertDescription>{t.room.check.join.not}</AlertDescription>
-			</Alert>
-			<Button variant="quiet" size="tap" onclick={onask} data-ask>{a.ask(admin ?? t.box.adminWho())}</Button>
-		{/if}
-	</div>
+<ResponsiveSheet open={open} title={t.room.addScreen.title} size="auto" onclose={onclose} data-screen="C-09">
+	<AddScreenBody {...body} />
 	{#snippet footer()}
 		<div data-region="sheet-foot">
-			<SheetActions primary={{ label: a.done, icon: Check, onclick: onclose, 'data-done': '' }} />
+			<SheetActions primary={{ label: t.room.addScreen.done, icon: Check, onclick: onclose, 'data-done': '' }} />
 		</div>
 	{/snippet}
 </ResponsiveSheet>
-
-<style>
-	/* The prototype's sheet body gap (`.sbody`). */
-	.body {
-		display: grid;
-		gap: var(--enc-space-base);
-		justify-items: start;
-	}
-	.body > :global(*) {
-		max-width: 100%;
-	}
-	[data-region='qr'] {
-		width: 100%;
-	}
-	p {
-		margin: 0;
-		color: var(--enc-color-text-secondary);
-	}
-	.small {
-		font-size: var(--enc-font-size-phone-small);
-	}
-</style>

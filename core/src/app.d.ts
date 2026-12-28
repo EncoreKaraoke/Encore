@@ -25,8 +25,10 @@ declare global {
 			row?: string;
 			/** G-26: the turn whose Key and guide sheet is open (`sheet: 'sound'`), so it never opens over another. */
 			turn?: string;
-			/** C-08: the screen whose sheet is open (`sheet: 'screen'`), its id. */
+			/** C-08 (ENC-NGSET-005): the screen whose row is open on Screens, its id. */
 			screen?: string;
+			/** C-08 (ENC-NGSET-005): Add a screen is open in its row on Screens. */
+			addScreen?: boolean;
 			/** G-14: the playlist being renamed (`sheet: 'playlist-name'`); absent for a new one. */
 			playlist?: string;
 			/** G-14 in song mode over a G-15 that a cold load opened: no song sheet under it to go back to. */

@@ -1,8 +1,7 @@
 // C-14 Add songs to a crate (§5, §6, §7, §11): the lists the sheet shows and the one add-many it sends.
 import { afterEach, expect, test } from 'bun:test';
 import type { Shelf, Song } from '$lib/contract';
-import { MAX_ADD_MANY } from '$lib/contract/crates';
-import { historyOf, matchesOf, MAX_ROWS, noteOf, serverApi, toggled } from '$lib/client/room/crates/add-songs';
+import { historyOf, matchesOf, MAX_ROWS, noteOf, serverApi } from '$lib/client/room/crates/add-songs';
 
 const song = (id: string, state: Song['state'] = 'ready'): Song => ({
 	id,
@@ -47,19 +46,6 @@ test("a row's note: needs prep, can't make tonight, on hold; none when ready", (
 		'cant',
 		'held'
 	]);
-});
-
-test('ticks are by id, in the order made; a second tap unticks (§6, §11)', () => {
-	let t: string[] = [];
-	for (const id of ['b', 'a', 'c', 'a']) t = toggled(t, id);
-	expect(t).toEqual(['b', 'c']);
-});
-
-test('ticks stop at one add-many: a 51st is refused, so the toast counts what is sent', () => {
-	let t: string[] = [];
-	for (let i = 0; i < MAX_ADD_MANY + 1; i++) t = toggled(t, `s${i}`);
-	expect(t).toHaveLength(MAX_ADD_MANY);
-	expect(toggled(t, 's0')).toHaveLength(MAX_ADD_MANY - 1);
 });
 
 const realFetch = globalThis.fetch;

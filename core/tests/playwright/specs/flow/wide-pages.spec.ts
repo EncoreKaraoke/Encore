@@ -62,7 +62,7 @@ for (const [w, h] of SIZES)
 
 		await p.getByRole('button', { name: LEAVE }).click();
 		const leaveAsk = p.getByRole('group', { name: en.turn.yours.leaveAsk });
-		await expect(leaveAsk.getByRole('button', { name: en.you.home.groupLeave, exact: true })).toBeVisible();
+		await expect(leaveAsk.getByRole('button', { name: en.turn.yours.leaveYes, exact: true })).toBeVisible();
 		await expect(page).toHaveScreenshot(`your-song-leave-${w}x${h}.png`, shot);
 		await page.keyboard.press('Escape');
 		await expect(leaveAsk).toHaveCount(0);

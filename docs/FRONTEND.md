@@ -1550,8 +1550,16 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   `pushTo`), not the drawer. ⌄ top-left goes back (home if Now was the first entry). It has no dock or bar. The song
   is `NowCard page`: no card around it, 5.5 rem art beside an `h2` title, a pink progress bar with the time left
   (elapsed only while paused), round icon transport, then Key and Guide (`NowSound`, ENC-NGNOW-002), and cheers.
-  Today's line and Room row follow until ENC-NGNOW-003 and -006. The handle and the pull-up still open the drawer
+  The whole line follows (ENC-NGNOW-003, below), then the Room row. The handle and the pull-up still open the drawer
   meanwhile; wide is unchanged. The Room sheet over Now has no drawer under it (`onNowPage`), so its ‹ is Close.
+- **The line on Now** (ENC-NGNOW-003 #5905): `PartyLine now`, the same flat rows as the canvas's Line pane. The head
+  is "Line" in caps over a full-width "Everyone · n / Mine · n". The song on stage sits under "Now singing" with the
+  pink edge. Under fair and least-recently-sung order the rows are grouped under "This round" and "Round k" headings
+  (`nowLabelsOf`, from `roundMarkersOf`). Past round 5 one "Later" heading takes the rest. Your own rows are filled
+  (`--enc-color-surface-mine`), tagged You, and say how far off they are ("next", "in 7 songs", "in ~9 songs" once a
+  round marker is passed, `awayOf`). Mine's rows read "This round · in 7 songs". With the line locked, the grips on
+  your own rows still work, but only among your own places: a drop sends `line.move-mine` (`moveOwn`), never
+  `line.move`. Every ⋯ menu and Add another song are unchanged.
 - **Key and Guide on Now** (#5904, #5674): open to anyone the room's `sound` capability lets, the singer included.
   On someone else's song a change toasts who it was for ("Key +1 for Maya") with Undo, which puts back the level
   from before the run of changes (`extendRun`). Locked, the row names the host's controls and opens Locked. ⋯ opens
@@ -1659,6 +1667,19 @@ wide.md's r6 shots.
   draw the canvas. On it, `MomentShell`, the join columns and `CantMake` are one 32rem column centred both ways, and
   Can't make songs covers the band too. `flow/wide-solo.spec.ts` holds their baselines at both shot sizes. Log in
   stays the sheet over the join column for now.
+- **"This device"** (AT-W-29, wide.md §5): from 37.5em, copy about the device in your hand says "this device", not
+  "this phone": Kept on this device, Log out on this device?, and your other phones
+  are your other devices. One swap (`components/enc/device-words.ts`) is read through `wide/here.ts` (`here` for a
+  string, `hereAll` for a copy block), which applies it only at the canvas's width, so the phone keeps its words and
+  no key is doubled. Profile's This device and Help group is r6's App there. "Every phone" in the room keeps its word.
+  `probe/device-words.spec.ts` covers it. shortcut: the server paints the phone's words and the canvas swaps them on
+  hydration, as other width-led parts do; the host's Room checks still say "Hidden on your phone".
+- **Home shelves** (AT-W-30, F-12, `wide/HomeShelves.svelte`, `/profile/shelves`): the canvas's Discover has no crate
+  ⋯, so a shelf's options are a Home shelves row in Profile, on the canvas only. Each shelf in `HOME_SHELVES` has
+  Show on home ("Just on this device"), `device.hiddenShelves` in `enc-device`, which `discoverBlocks` leaves out,
+  its crate or playlist tiles too. The two crate shelves also have Feature on every phone (Host), which opens Crates
+  (C-12), where featuring and its lock live. The room can only feature a crate, so the built-in shelves have no
+  Feature row. Under 64em the ⋯ stays and Profile has no such row. `probe/home-shelves.spec.ts` covers both.
 
 - **The rail** is `fixed` on the left at the page's full height, as wide as `--enc-rail-w`, which the layout sets:
   `size.rail` (224 px) from 80em with "Encore" and the party's name, and `size.rail-icon` (72 px)
@@ -1689,11 +1710,15 @@ Clap is G-18's (ENC-NOW-127).
 - **Who:** everyone but the singers gets Clap and +4 (Love, On fire, Star, Again!); the singer and a duet partner get
   the ripple instead ("1 person cheered · Jo just now", the server's count and its two newest names; just the count
   when the names haven't arrived), and nothing at all before the first cheer.
-- **A tap** is one `react` op through the ops queue (D-06); the count is never bumped on the phone. One cooldown per
-  page (`useCheerCooldown` returns the page's counter), so the pill and the card count together: the fifth tap in 3 s
-  rests every reaction button on "Nice!" for 2 s. A resting button is `aria-disabled` and ignores taps, so keyboard
-  focus stays on it; offline ones are plain `disabled`. A Clap that sends, from the pill or the card, buzzes 12 ms
-  (§6, `buzz.clap`, #4980), under the same device Buzz setting as the turn's buzzes (DL-D-56).
+- **Cheers are unlimited** (NEW-08, ENC-NGBE-012, cheers.md §4). A tap is one cheer; a press held streams 8 a second
+  (`CheerStream`, `cheer/cheer-stream.svelte.ts`). The phone sends at most one `react` op every 300 ms, each carrying
+  `n` (1-8 cheers of one kind), so a held stream never starves the sender's other ops; the count is the server's
+  (D-06). One stream per page (`useCheerStream`), so the pill, the band, the card and Now's row count one combo. The
+  combo badge "×N" (`ComboBadge`, from ×2) sits on the button and is in its name ("Clap for Jo, 12"); the icon tilts,
+  from ×10 it glows and wiggles once per cheer, stronger from ×25; reduced motion drops the tilt and wiggle. The
+  combo ends 1.5 s after its last cheer. No toast per cheer and no "Nice!" rest; only the Cheers picker's one-tap send
+  toasts "Sent". Each cheer buzzes 12 ms, every 10th 30 ms (`buzz.cheer`, #4980), under the device Buzz setting
+  (DL-D-56). A keyboard press (Enter or Space) is one cheer; offline buttons are plain `disabled`.
 - **The room's reaction** (`roomReactionOf`, `derive.ts`): the most frequent kind in the last 10 s of bursts, a tie
   to the newest; the accordion pulses it only when it changes, and never while the drawer was opened at The line.
 - **Off and offline:** when the room turns reactions off (`settings.tvOnScreen.cheers`), or while the song waits in
@@ -1774,81 +1799,57 @@ Every `/room/*` page renders its body inside `RoomShell` (`src/lib/client/room/`
 
 ### Room settings (C-01)
 
-`/room` is the hub: the host card, then the area list, inside the shell (`control: null`, since Ready for tonight
-stays open under any lock). `hub.ts` holds the rules, unit-tested.
+ENC-NGSET-003 (settings.md §1 room-settings, NG-069, NG-073). `/room` is one page, `RoomSettings.svelte`, pushed from
+the Room tab's ⚙ (Discover's pin; on the canvas, the band's Room sheet). Profile has no door to it (AT-SET-13). It
+sits in the shell with `control: null` and waits offline itself. `room-settings.ts` holds the room group's rules,
+unit-tested; `hub.ts` the host's.
 
-- **Host card** (`HostCard`, `hostCardOf`):
-  - With no host it's "No host" with Take host, which opens C-22 over the hub as a shallow entry. This button is the
-    hub's one Take host (lean, #3548).
-  - When you're the host it's a green link to `/room/host`, with "N locked" or "Nothing locked".
-  - When someone else is, it's a lock plate: "Locked: …" in `ROOM_CONTROLS` order, "Everything locked" under Lock
-    everything, and a quiet phone's "Locks lift in N min", re-read each minute. Past `opensAt` the locks have lifted: no
-    countdown, "Nothing locked" (#4935). No card until the room is in, so it never says "No host" before it knows.
-  - Its Ask button asks about the first lock, or about being the host when nothing is locked (D-40).
-- **Area list** (`HubAreas`, `areaValues`): The party, The TV, Tonight's moments and The box, as C13 rows (no Host
-  group: the card is it).
-  - Each row has its value and no helper (lean), but Phases' "Auto paused": who can skip, the phase, here and away,
-    the room's crate count, the behind-the-lyrics look, the output.
-  - The crate count is the one value the room doesn't carry: `crate-count.ts` reads `GET /api/room/crates?all=1`
-    once per `cratesRev`, C-12's own list fills it too, and it shows once known (#3528). The same read names the featured crate on Feature a crate ("Now: {name}",
-    #4935).
-  - A Sound or TV check that isn't ready replaces its value with a tag, as do screens out of sync: "{n} out of
-    sync", not the spec's "{n} screen(s) out of sync", since the row already says Screens (#5127).
-  - Ask {host} sends one ask at a time, so a double tap gives one toast (`ask-host.ts`, #5127).
-  - At 390 and wider, a value sits whole beside its label, "Sound and output · TV speakers" included. C13's link rows
-    keep the label and value `xs` apart, not `md` (#4293).
-  - A value is never cut by its box: it is whole, or ends in "…" past 20 characters (C-SET-04, `clip`); an info
-    row's value (G-36's version) is always whole and wraps, as it is read out to support (#5193). At 320, one
-    that doesn't fit beside its label drops under it, at the row's end (#4450; #4081's one-line rows cut "Song
-    colours" to nothing).
-  - On this page's checks (C12), the "Not ready" chip and the name share a line when both fit; else the name drops
-    whole under the chip, as the prototype's `.chkh` does, and never breaks inside a word (#4451, DL-BLD-79).
-  - A locked area reads "Locked" and still opens. End the night asks first (H-09), or opens C-24 when it's locked.
-  - Show the night (Tonight's moments, D-17) plays T-11 on the TV at a tap. It is disabled with its reason while a
-    song is on or a turn is in line (`lineOrder`, the server's `inLine`), or before the first song. The `night` lock
-    that covers End the night covers it too (C-24).
-  - The box's one row, The box's admin, opens G-36's admin door (`AdminDoor`) over the page; `RoomShell` mounts it.
-- shortcut:
-  - The next step and the checklist are H-03 and H-04's (below).
+- **Two flat groups, no labels** (ENC-NGSET-002's rows):
+  - **The host row** when someone else hosts: "{Name} is the host", then "N locked" (or "Everything locked",
+    "Nothing locked", and a quiet phone's "Locks lift in N min" on core's clock), and Take host. With no host it is
+    a Take host row that takes it at once alone, else opens C-22 (#5279).
+  - **Take host asked** (AT-SET-12, self-ruled): `POST /api/room/host/ask { control: 'host' }` with no toast, then
+    "Asked {Name}" with Cancel in the row. There is no count and no takeover, and Cancel only puts the row back;
+    the 2:00 takeover needs a server rule (#6162).
+  - **The code row:** the room code in the sign face, and Share: the system share sheet with `/join/{code}` on this
+    box's own address, else the link copied ("Link copied").
+  - **Tonight**, for the host, or for anyone while no one hosts (every control is open then): Start the party while
+    the party hasn't started (self-ruled: it lived on the Ready for tonight card, which is gone; D-39's one request,
+    then Discover), Last call (`PUT /api/room/phase { lastCall }`), Lock everything (host only,
+    `PUT /api/room/host/locks` with the single locks kept), Songs in queue (`songsPerGuest`, the NGSET-001 stepper,
+    moved here from Turns), Show the night (self-ruled: kept from Tonight's moments, D-17, disabled with its reason
+    mid-song, with a turn in line, or before the first song) and End the night, asked in its row (Keep going /
+    End, AT-SET-10).
+- **The room group** (AT-SET-08): TV and sound (today's Behind the lyrics value, to `/room/tv/behind` until
+  ENC-NGSET-004), Screens (the one screen's name, a count, or "None yet" with the fix dot), Crates (the count, or
+  "Pick some" with the fix dot, read by `crate-count.ts` once per `cratesRev`), Everyone ("N here, M away"), Who can
+  do what (the host's only, "N locked") and Turns ("Fair rounds"). A guest's group has no Who can do what (AT-SET-11).
+  The fix dot goes once the row is fixed (AT-SET-09).
+- **Gone with C-01** (settings.md §9): the host card, Ready for tonight and its next step, Feature a crate's sheet
+  (Discover's shelf menu still features a crate) and The box's admin row (Help keeps the admin door). The checks
+  still feed the Now bar's and the drawer's "N to fix".
+- **Wide, two panes** (ENC-NGSET-014, settings.md §1 Wide, NG-072): on the canvas `room/+layout.svelte` draws
+  `RoomSettings` as `SettingsSplit`'s list, and the /room/* page under it opens on the right (`/room` itself leaves
+  the right blank). The row whose page is open lights; a page under a row's page (a crate, a person, Behind the
+  lyrics) gets the small back row to its parent. The open page's `RoomShell` finds `RoomSplitPage`'s context
+  (`room-split.ts`): it drops its head, banner and admin door, keeps the C-24 plate and its fieldset, and tells the
+  list its title and parent. Under 64em one pane shows at a time: the list's head goes and the right side's back row
+  (named Room settings, or Esc) returns to `/room`. A page opened from low in the list starts at the column's top.
+  The phone under 37.5em is unchanged.
+- **Tests:** `probe/enc-ngset-003.spec.ts` (AT-SET-08..13), `probe/enc-ngset-014.spec.ts` (AT-SET-32, AT-SET-33's
+  host half) and `unit/lib/client/room-settings.test.ts`.
 
 ### First-run setup and Ready for tonight (H-03, H-04)
 
-`ReadyTonight` puts the next step and the checks between the host card and the area list on `/room`. It stays open
-under every lock. `client/room/checks.ts` holds the rules (unit-tested), `check-actions.ts` the requests.
+ENC-NGSET-003 removed the Ready for tonight card from `/room` (settings.md §9): Screens' and Crates' fix dots took its
+place, and Start the party is Tonight's first row until the party starts. The checks themselves stay:
+`client/room/checks.ts` holds the rules (unit-tested), `toFixOf` and `toFix` share `needsFix` (Not ready, Needs you,
+or a hard check still checking, #5083), so the Now bar and the drawer agree on "N to fix".
 
-- **Next step before the party** (`NextStep`, `room.started === false`): with a hard check (`HARD_CHECKS`: the TV, Phones can join) not Ready, the one primary
-  "N to fix"; with only soft problems, that and a quiet "Start the party anyway"; with none, "Start the party". No
-  reason lines (lean): the gating rule is the heading's (i) (`InfoPop`). The primary scrolls to the first problem and focuses its first
-  button, as a fresh arrival does (once the snapshot's checks are in; Back and Forward keep the title's focus).
-- **Start the party** (`POST /api/room/start`): not optimistic, one request however fast the taps; `409 stale` (it
-  was already started) counts as started. Then the toast and Discover. Another phone's start takes this page to
-  party-on in place. Joined only, so Lock everything closes none of it (R4B-07); offline it waits. A `410
-room_ended` goes to S-07's `/ended`.
-- **Next step once it's on** (H-04): the amber "N to fix" scrolls to the first fix and focuses it; at 0 there is
-  none, and the heading carries the "6 of 6", green only when every check is Ready (one skipped or hidden reads
-  neutral, #5127). The Now bar drops its "Setup" line on `/room`. `toFixOf` and `toFix` share `needsFix` (Not ready,
-  Needs you, or a hard check still checking, #5083), leaving out checks skipped for the room or hidden on this phone,
-  so the Now bar, the drawer, You and the hub agree.
-- **The checks** (C12 rows): the six in the phone's order, never `screens`. Before the party the problems come first
-  and the Ready rows fold into "{n} ready". `toView` builds each row from the wire `Check` (H-04 §4), lean: the pill
-  is the status, so the line only says what's wrong (the server's Not ready or Needs you line, Lost connection,
-  "· Asked {admin} {time}", "Hidden here ·"); a Ready or skipped row has none, and offline adds nothing (the banner
-  says it). A not-ready row's reason (the TV's pairing step, the box's admin's switch, the maker's and the space's
-  detail) opens under the row head, which is the disclosure (R5-71). A box check's one fix is Ask {admin}; the TV
-  and sound rows link to Screens and Sound.
-- **Row actions** (H-04 §6): recheck, the test sound and "Yes, I heard it" wait for the server and show Checking
-  meanwhile. Skip for tonight is optimistic with Undo (never a hard check; a box check for the host or an admin).
-  Hide on my phone is the device's own list per night (`device.hideCheck` / `showCheck`), with Undo, and sends
-  nothing.
-- **Offline:** rows go dashed and the server actions wait with the reason; Hide and Show still work. So C-01 passes
-  `ownOffline` to the shell and keeps only the host card and the area list in an offline fieldset.
-- **Split view:** problems first in a two-column grid, the ready rows in a "N ready" fold, and no amber button (the
-  left list says it).
+- **Start the party** (`POST /api/room/start`, `check-actions.ts`): not optimistic, one request however fast the
+  taps; `409 stale` (it was already started) counts as started. Then the toast and Discover. Joined only (R4B-07);
+  offline it waits. A `410 room_ended` goes to S-07's `/ended`.
 - **The start hold** is on only with the preview flag (docs/SERVER.md › Party lifecycle).
-- **Fixtures** (`?state=first`, `first-soft`, `first-ready`; `src/lib/server/dev/fixtures.ts` `firstRun`): the party
-  not started, only your own songs waiting and only you here, and the checks the server's own `buildChecks` makes
-  from facts where Phones can join and Making new songs are ready or not. `flow/room-first-run-fixture.spec.ts` runs
-  reach, quality, Back focus, the reduced-motion arrival and the parity frames on them.
 
 ### C-02 Turns
 
@@ -1856,13 +1857,13 @@ room_ended` goes to S-07's `/ended`.
 that save on change through `PUT /api/room/settings { patch }`, one field each.
 
 - One card with no group headers (the lean pass, #3548): **Who can skip a song** (`whoCanSkip`: Anyone / Only the
-  singer), **Songs in queue** (`songsPerGuest`, ENC-NGSET-001: a stepper of 1-20 then No limit, 10 by default,
-  helper "per person"; it stops at the box's Processing at once, `processCap`, and offers No limit only when that is
-  uncapped, `lib/settings-limits.ts`) and **Skip a quiet phone after**
+  singer) and **Skip a quiet phone after**
   (`presenceGraceMinutes`: 2 / 5 / 10 min, helper "Their turn moves later"). A room still on
   another value (today's 90) shows it as a fourth option (`client/room/turns.ts`). Last, **Wait for an answer**
   (`callWaitSec`, a stepper of Off / 1-30 s, 5 s by default): how long the TV calls a singer with no Start before
-  the song plays (#5161).
+  the song plays (#5161). **Songs in queue** (`songsPerGuest`, ENC-NGSET-001's stepper: 1-20 then No limit, 10 by
+  default, "per person", stopping at the box's Processing at once, `processCap`, No limit only when that is uncapped, `lib/settings-limits.ts`) moved to
+  Room settings' Tonight (ENC-NGSET-003), so nothing is listed twice.
 - **Between songs** (#3542): **Up for grabs** (`upForGrabs`, a switch: the ready songs offered when nobody is in
   line). The Now singing card row is gone (#5260): T-03 waits on the singer's Start (D-37), not a room hold.
 - Each change shows Saving…, then ✓ Saved in the helper's place for 2 s, and rolls back with Couldn't save on a
@@ -1880,6 +1881,28 @@ that save on change through `PUT /api/room/settings { patch }`, one field each.
 - **Tests:** `probe/room-turns.spec.ts` (with AT-02's quality sweep and AT-09's refused fourth Add) and
   `flow/room-turns-fixture.spec.ts` (AT-06 through the `savefail=1` fixture override). AT-04's parity pairs skip until
   the parity harness opens (client) pages as a joined phone (#2810).
+
+### C-TV TV and sound
+
+ENC-NGSET-004 (settings.md §1 `settings-tv`, NG-073): `/room/tv`, pushed from Room settings' TV and sound row. One
+page for what were C-04, C-05, C-06, C-03 and the Cheers page.
+
+- **Order:** the sticky preview (`TvPreview`, with `behind` and C-06's pills from `TvPills`), then Lyric size
+  (Normal / Large / Huge over `tvLyrics.size`), Lines (1 / 2 / 3: the sung line and the `tvLyrics.lines` around it),
+  the backdrop swatches (`tvBehind`, `room.tvSound.looks`: Picture `beat`, Colour `one`, Visualizer `viz`), Up next,
+  Join code and Cheers, then the Sound group's Guide voice (`guideLevelDefault`).
+- **Backdrops (#6172):** the mock's four are Song video, Picture, Colour and Night sky. Picture is the song's colours
+  (drawn from its picture) and Colour the night's one colour, each with the mock's swatch (`.bg-pic`, `.bg-col`).
+  Song video waits for a video the TV can play (a processed song's instrumental has none), and Night sky for TV art:
+  the mock draws its glow and stars with radial gradients, which the TV may not paint (RoT §3.2.3). The Visualizer
+  stays as a third swatch (RoT §3.1.6). Room settings' TV and sound row names the look the same way.
+- **Switches:** `client/room/tv-sound.ts` maps them onto `tvOnScreen`: Up next is `next` (on is Near the end), Join
+  code is `qr` and `code` together (on is Between songs and the code), Cheers is `cheers`.
+- **Live:** each control saves one field on change (C-SET-01) and the preview shows it at once, held until the room's
+  value catches up (SaveHold); the TV's backdrop and every other phone follow within a second (AT-SET-14).
+- **Not here:** Key change and Volume (AT-SET-15): the key lives on the song and volume on Now (settings.md
+  §Principles 1; #6171). The old C-03..C-06 pages stay reachable by URL until ENC-NGSET-090 removes them.
+- **Tests:** `probe/enc-ngset-004.spec.ts`, `unit/lib/client/room-tv-sound.test.ts`.
 
 ### C-03 Sound and output
 
@@ -1985,31 +2008,34 @@ control, from the hub's "Night phases" row. The time rules are in `client/room/p
 with the `crates` control and Back to `/room/crates`. The page's server load reads the crate through its own API, as
 G-08's does, so an unknown crate is the page's 404 (S-03). It asks with `?all=1`, as C-12's list does, so a guest
 opens a hidden crate or one under 3 ready too, read-only while `crates` is locked (#4939). `client/room/crate.ts` holds the rows, the ready count and
-the name rule, unit-tested.
+the name rule, unit-tested. ENC-NGSET-006 (settings-crate) made it flat rows titled "Crate", with no sheet or alert
+(NG-069).
 
-- **Name:** a `maxlength 24` field that saves on change (blur or Enter) through `PATCH /api/room/crates/{id}`, trimmed;
-  empty, too long or unchanged goes back to the name and sends nothing. "Saved" under it for 2 s; the title follows.
-  A name the server refuses as `bad_request` goes back to the saved one with no toast (§5).
+- **Name and Featured** lead, one flat group. Name is the in-row edit (`SettingsFieldRow`: the name a pill; Save or
+  Enter saves `PATCH /api/room/crates/{id}`, trimmed; empty, too long or unchanged sends nothing; Esc puts it back).
+  A name the server refuses keeps the row open with what was typed and says "Couldn't save" in it (the #6220
+  review); any refusal but `bad_request` toasts why too, and Esc puts the saved name back (§5). Featured is the switch
+  (H-10's `featureCrate`: its toast, Undo and TV line; AT-SET-19, its shelf leads every phone's Room tab). It waits
+  on a hidden crate or one under 3 ready.
 - **Fewer than 3 ready** (`readyCount`, items whose song isn't `cant`): the warn plate ("Hidden from guests · 1 of
-  3 ready"), and Feature it waits with "Needs 3 ready songs".
-- **Lean** (#3548): no "Drag to reorder" beside Songs, an empty list is "No songs yet.", and Delete's confirm says
-  "Guests stop seeing it."
-- **Add songs:** the one primary; it opens C-14's sheet at `/room/crates/{id}/add`.
+  3 ready"), and Featured waits with "Needs 3 ready songs".
+- **Add songs:** the dashed ＋ row ending the songs, a link that pushes C-14's page at `/room/crates/{id}/add`;
+  locked, a tap opens C-24.
 - **Songs:** C6 rows (`context: 'crate'`), one per item with its song, numbered, with ≤ 1 tag (can't / prep / on hold).
   Wider than a phone they go two-up once the column fits two 0.9-phone rows, as the prototype's `.rows` (ENC-WIDE-004);
   two-up, a grip drag follows the pointer both ways and drops at the row nearest it. Move by grip, keyboard or ⋯, remove by swipe or ⋯: each shows at once (the playlist's `applyOp`), takes the server's
   order after, rolls back on a refusal, and toasts with Undo, which spends the op's token (D-42). Songs the library
   dropped have no row, and the page says how many on arrival. Wide with a mouse the grips stay shown, as the
   prototype's crate handles, where C-ROW-05 waits for hover. After a remove, focus goes to the next row's ⋯, else the
-  one before, else the Songs heading, as G-12's (§6, #5124).
-- **Show it:** Feature it (H-10's `featureCrate`: its toast, Undo and TV line; waits on a hidden crate or one under 3
-  ready), Hide from guests and Feature automatically at (C13 rows with no helpers, `PATCH { hidden }` / `{ phase }`).
-- **Delete crate:** a confirm (no history entry; `crates` turning locked under it, or a `locked` refusal, closes it
-  for C-24), then `DELETE`, and C-12 takes the page's place, so Back never
+  one before, else Add songs (§6, #5124).
+- **Show it:** Hide from guests and Feature automatically at (flat rows with no helpers, `PATCH { hidden }` /
+  `{ phase }`), kept from before the redesign (§3.1.6).
+- **Delete crate:** the in-row confirm (`SettingsConfirmRow`: "Delete this crate?", Keep first and focused; a
+  `locked` answer opens C-24), then `DELETE`, and C-12 takes the page's place, so Back never
   returns to it: `history.back()` when C-12 is the entry under it, else a replace (#4939). Its toast's Undo restores
   the crate (`POST …/restore`) and the TV line names who did it; a late Undo says "Too late to undo".
 - **Live:** another phone's edit refetches on `cratesRev`; an answer that lands while an op of ours is on its way is
-  dropped and read again once the last op is back, so the edit isn't missed; Feature it follows
+  dropped and read again once the last op is back, so the edit isn't missed; Featured follows
   `featuredCrateId`, and a `song.upsert` re-renders its row and the ready count (the store's copy, as on G-08).
 - **Locked / offline:** the C-24 plate and the shell's fieldset, and C6 drops its grips, ⋯ and swipe.
 
@@ -2034,13 +2060,18 @@ the name rule, unit-tested.
 
 ### C-09 Add a screen
 
-`AddScreenSheet` (`src/lib/client/room/`) is a C9 sheet with a C14 tile. It shows the code another TV or tablet
-scans to join the room's screens, then waits for one to do so. No line over the QR: it and its "Screen code" caption
-are the instruction (#4655). `PartyAddScreen`, in the (client) layout, opens it while the shallow entry says
-`sheet: 'add-screen'`. C-08's Add a screen opens it at the shallow `/room/screens/add`
-(`openAddScreen`); a cold load of that URL (`screens/add/+page.svelte`, which wins over `[screenId]`) renders Screens
-with it open on the load's own entry. Over Screens, closing it returns to Screens (`closeSheetTo`), so Back never
-reopens it. The pure rules are `add-screen.ts`, unit-tested.
+`AddScreenBody` (`src/lib/client/room/`) is a C14 tile showing the code another TV or tablet scans to join the
+room's screens, then waiting for one to do so. No line over the QR: it and its "Screen code" caption are the
+instruction (#4655). `AddScreenInvite` (`add-screen-invite.svelte.ts`) fetches the invite and spots the screen that
+joins, for both places it shows:
+
+- **On Screens (ENC-NGSET-005, AT-SET-17):** in Add a screen's own row, open in place (`openAddScreenRow`, on the
+  entry's state, no sheet, page or entry). A cold `/room/screens/add` (`screens/add/+page.svelte`, which wins over
+  `[screenId]`, until ENC-NGSET-090) is Screens with it open.
+- **From People:** People's Show the code still opens `AddScreenSheet`, the C9 sheet around the body, which
+  `PartyAddScreen` in the (client) layout mounts while the shallow entry says `sheet: 'add-screen'` (`openAddScreen`).
+
+The pure rules are `add-screen.ts`, unit-tested.
 
 - **The invite** comes from D-41's `POST /api/room/screens/invite` once online. It's fetched again as it expires, and the
   old code stays up until the new one lands; a failed fetch drops it for the error and Try again (#4938). The address under the code is the invite's URL without its scheme
@@ -2052,7 +2083,9 @@ reopens it. The pure rules are `add-screen.ts`, unit-tested.
 - **The box problem:** with D-13's `join` check not ready, the plate dims, and the check's sentence and Ask {admin}
   (D-14) show under it.
 - **Other states:** a failed invite shows Couldn't save with Try again, and offline adds the reconnecting line.
-- **Locked `screens`:** the sheet doesn't show; it hands over to C-24 (C-08's own button opens C-24 directly).
+- **Locked `screens`:** the invite doesn't show; it hands over to C-24 (C-08's row opens C-24 directly, and a lock
+  landing with it open closes it for C-24).
+- **Pairing by a code the TV shows** (the phone types it) needs a new endpoint and TV screen, #6185.
 - shortcut: the parity project's app side skips every `(client)` pair until its harness joins a phone, so C-09-AT-04
   is compared from the probe's frames.
 
@@ -2061,52 +2094,59 @@ reopens it. The pure rules are `add-screen.ts`, unit-tested.
 `src/lib/client/room/ScreensPage.svelte` at `/room/screens` (ENC-ROOM-408), in RoomShell with the `screens` control,
 from the hub's "Screens" row. It reads D-41's `room.screens`, live by `room.patch`; phones no longer poll.
 
-- **The cards:** one per screen, the main TV first, then in the order they joined: a C13 navigate row (the TV's icon
-  and Main tag, else the QR icon), what it shows (no "Shows:" lead), and the status `Tag` with its icon (`client/room/screens.ts`,
-  unit-tested). A screen not named yet is "Screen {n}" by its place. The server keeps `main` on the room's TV while
-  no screen holds the seat (`screensNow` in `ws/tv.ts`), so a dropped TV keeps its card.
+- **The cards:** one per screen, the main TV first, then in the order they joined: a disclosure row drawn as C13's
+  navigate row (the TV's icon and Main tag, else the QR icon), what it shows (no "Shows:" lead), the status `Tag` with
+  its icon (`client/room/screens.ts`, unit-tested) and a chevron that turns down while it is open. A screen not named
+  yet is "Screen {n}" by its place. The server keeps `main` on the room's TV while no screen holds the seat
+  (`screensNow` in `ws/tv.ts`), so a dropped TV keeps its card.
 - **Fix strips**, each one short line ("The TV lost its connection.", "{s} s behind the TV"): the TV dropped (its
   row, or `tv.status`): Reconnecting and **Reload the TV** (`POST …/reload`,
   "Reloading the TV…", then "The TV is back." once `tv.status` is ok). The `tv` check not ready: Not connected and
   **Pair the TV**, which runs the check's own fix as Ready for tonight does. Another screen behind: Out of sync and
   **Fix** (`POST …/resync`); Syncing… while it runs, and a second press can't happen (the strip is gone).
-- **One screen:** a card opens its sheet at the shallow `/room/screens/{id}` (`openScreenSheet`), and Back closes
-  it. A cold load of that URL (`[screenId]/+page.svelte`) opens it on its own entry; an id not in the list is "That
-  screen was removed". Name (24 characters; Enter or Save name saves, trims and closes; empty sends nothing), What it
-  shows (saves on change; the TV's row only says Everything, as D-41 refuses another layout for the seat), then the
-  TV's note ("The main TV can't be removed.") or **Remove this screen**. The name has no helper, and a gone screen is
-  its title alone. "Only the TV" is a heading with no line under it. The sheet has no subtitle (#4655).
-- **Remove and Let it back in:** Remove closes the sheet, moves the screen to "Taken out tonight" at once and toasts
-  with Undo (the screen restore, D-41) and the TV line; Let it back in waits for `…/restore`.
-- **Optimistic edits:** a name, a layout or a remove shows at once; after the answer it holds until the room's
+- **One screen (ENC-NGSET-005, AT-SET-16):** a row opens in place, one at a time, with no sheet, page or history
+  entry (settings.md §2). Which row is open rides on the entry's state (`openScreenRow`), so it stays open when the
+  shell swaps at a breakpoint. Name is the in-row edit (`SettingsFieldRow`, 24 characters; Enter or Save saves, trimmed;
+  Esc puts it back), Show is a segmented row that saves on change (Lyrics and line, Lyrics, Up next: the spec's two,
+  then the board, so no layout is lost; the TV's row only says Lyrics and line, as D-41 refuses another layout for
+  the seat), then the TV's note ("The main TV can't be forgotten.") or **Forget this screen**, the in-row confirm
+  (`SettingsConfirmRow`: "Forget {name}?", Keep first and focused, Forget in danger ink). A cold
+  `/room/screens/{id}` (`[screenId]/+page.svelte`, until ENC-NGSET-090) is Screens with that row open; an id not in
+  the list opens nothing. "Only the TV" is a heading with no line under it.
+- **Forget and Let it back in:** Forget closes the row, moves the screen to "Taken out tonight" at once, puts focus on
+  the row that takes its place and toasts with Undo (the screen restore, D-41) and the TV line; Let it back in waits
+  for `…/restore`.
+- **Optimistic edits:** a name, a layout or a forget shows at once; after the answer it holds until the room's
   screens next change, at most SaveHold's `HOLD_MS`. A failure rolls back with "Couldn't save · Try again"; `403` is the locked toast.
-- **Locked / offline:** the C-24 plate; RoomShell's `ownLocked` leaves the fieldset on, so a card or Add a screen
+- **Locked / offline:** the C-24 plate; RoomShell's `ownLocked` leaves the fieldset on, so a row or Add a screen
   opens C-24's shared sheet (`openLocked('screens')`, #5120) and Fix, Reload and Let it back in are off. A cold load
-  of `/room/screens/{id}`, or a lock arriving with the sheet up, closes the screen's sheet for C-24's. Offline, the fieldset and the sheet's controls are off, nothing is
-  queued.
-- **Add a screen** opens C-09's sheet (`openAddScreen`).
+  of `/room/screens/{id}` opens C-24, never the row, and a lock arriving with a row open closes it and opens C-24.
+  Offline, Show and the buttons are off, nothing is queued.
+- **Add a screen (AT-SET-17)** is the dashed ＋ row ending the list (no longer pinned over the Now bar). It opens in
+  place to C-09's invite (`AddScreenBody`), one open row at a time with the screens' rows; a screen that joins shows as
+  a row above it. Offline it can't open.
 
 ### C-12 Crates
 
 `src/routes/(client)/room/crates/+page.svelte` at `/room/crates` (ENC-ROOM-412), in RoomShell with the `crates`
-control, from the hub's "Crates" row. The caption, order and starter rules are in `client/room/crates.ts`,
-unit-tested.
+control, from the hub's "Crates" row. The row value, order and starter rules are in `client/room/crates.ts`,
+unit-tested. ENC-NGSET-006 (settings-crates, -crates-new) made it flat rows, with no sheet (NG-069).
 
-- **Tiles:** every crate as a C4 `BrowseTile` (`GET /api/room/crates?all=1`, D-42: hidden and under-3-ready too), the
-  featured one first with the star, then the server's order. The caption is "{n} songs" plus one of "· Featured",
-  "· Hidden" or "· Guests can't see it yet" (under 3 ready). The colour rotates cheer, primary, add, late. The room's
-  `featuredCrateId` re-sorts in place; a new `cratesRev` fetches the list again, never under our own create.
+- **Rows:** every crate as a navigate row (`GET /api/room/crates?all=1`, D-42: hidden and under-3-ready too), the
+  featured one first, then the server's order. The value is its song count, after "Featured · " or else "Hidden · "
+  ("Featured · 12", "30"); under 3 ready the crate's own page says why guests can't see it. The room's
+  `featuredCrateId` re-sorts in place; a new `cratesRev` fetches the list again, never under our own create. Back
+  from C-13 focuses that crate's row (§6).
+- **New crate (AT-SET-18)** is the dashed ＋ row ending the list (`SettingsFieldRow`'s `create`). It opens in place
+  to Name ("Power ballads" as its hint) and Make: `POST /api/room/crates { name }`, and the crate is listed in place,
+  with no push. A refusal toasts and keeps the row open with the name; Esc puts the row back. Make is busy while the
+  POST is out, so a double tap sends one.
 - **Empty:** "Start from a starter", "Guests see it at 3 ready songs.", and a chip per `GET /api/room/crates/suggestions` name (else Duets, Warm-up,
-  Belters, Last call). The fallback chips show until the suggestions answer, so the card never shows with none.
-- **New crate / a chip:** New crate is a quiet button, as the prototype's.
-  `POST /api/room/crates { name }` (the chip's name, or "New crate"), then the toast and a push
-  to C-13. Every create button is off while one is in flight, so a double tap sends one POST.
-- **Loading:** S-04's tile skeletons after 300 ms; a failed list is one line with Try again.
-- **Locked / offline:** the shell's C-24 plate and disabled fieldset: New crate and the chips are off, the tiles stay
+  Belters, Last call), kept (§3.1.6). The fallback chips show until the suggestions answer, so the card never shows
+  with none. A chip makes that crate, toasts and pushes C-13.
+- **Loading:** S-04's row skeletons after 300 ms; a failed list is one line with Try again.
+- **Locked / offline:** the shell's C-24 plate and disabled fieldset: New crate and the chips are off, the rows stay
   links.
-- Reduced motion: `BrowseTile` drops its press squeeze and transition, under the OS setting or G-35's.
-- shortcut: C-13 (`/room/crates/[id]`) is its own task, so a tile and a create open a page that lands with it, and
-  §6's focus on the tile coming back from it is untested until then.
 
 ### The line (G-20)
 
@@ -2263,8 +2303,12 @@ over it, on the load's own entry (AR-32).
   Undo removing that turn. An Add that starts your song (an empty room) has no toast: the You're up banner
   says so. Tapping a song that's already yours says "Already in your songs" and sends nothing.
   Offline, the Add waits on the phone and goes once on reconnect.
-- **Surprise me** sits in the heading row when the page's load says enough songs qualify (`/api/room/surprise`,
-  D-36's `song: null` hides it), so it never flashes, and opens G-11's sheet.
+- **The phone's Room tab (ENC-NGRM-001)** is hero B: `EncHero` with `TabHeader` (the greeting, then ⚙ Room through its
+  `actions` snippet, then the avatar), one muted line of the phase word and head count, and Surprise me as the hero's
+  own row with the gift. Search is a tab, so the phone has no search door; the canvas keeps its pin and heading. Every
+  shelf is `EncRail` (3.5 across, the corner ＋).
+- **Surprise me** shows when the page's load says enough songs qualify (`/api/room/surprise`, D-36's `song: null`
+  hides it), so it never flashes, and opens G-11's sheet.
 - **The status line's headcount** waits for the socket's snapshot rather than read "0 here" (#4918). "More crates" and
   "Your playlists" are `h2`s, as the shelves are, and a guest who just joined lands on the page's heading (§6).
 - **Refetch:** a `room.patch` that moves the phase or the featured crate re-runs the load (`depends`, `DISCOVER_LISTS`),
@@ -2309,6 +2353,11 @@ over it, on the load's own entry (AR-32).
   this page (C-NOW-03). Escape in an empty field goes back. Back goes to Discover when the page was opened cold.
 - **Offline**, the online group shows S-01's plate and the library rows stay. A new query shows the last answer kept
   for that query, if there is one. Back online, the query runs again.
+- **Load more (NEW-04, ENC-NGBE-002).** While the online part has a `next` cursor, Load more sits under its rows and
+  asks for that page (`SearchRun.loadMore`). Three skeleton rows show while it loads, the new rows append without
+  repeats, and the head's count grows. Once paged to the end, "That's all" takes the button's place; a first page
+  with no `next` says nothing more. A failed page puts Load more back. A newer query, going offline or leaving drops a
+  page on its way, and the next query starts again at page one.
 - The no-match card offers one chip per crate the guest can open. A failed library part shows the error line and
   Try again, which puts focus back in the field (#4999). A `rate_limited` part keeps the results it had, and the next
   key asks again (§7, #4997); with nothing to keep it is the error line. A `not_joined` part (the session went)
@@ -2320,7 +2369,14 @@ over it, on the load's own entry (AR-32).
   the store's live state, so a song that finishes moves up (#4778's batch). The banned-song popup's top row reads
   the same states, so it asks about the row drawn on top.
 - **At 320** the placeholder fits: an empty field's end padding is the small one, as it has no Clear. The
-  "Or try a crate" dots end the link before them, so a wrapped line never starts with "·".
+  "Or try a crate" line is gone: a phone's crates are the hero's scopes (ENC-NGSR-001), and the canvas's focused
+  field shows its chips alone (ENC-NGW-007).
+- **The canvas (ENC-NGW-007, r6 spot-search).** One chip row under the band: Songs and Artists lead it, then the
+  crates as scopes, fading at the column's edge. Artists lists the results' artists, or the library's with no query,
+  most songs first (`artistsOf`, at most 20); a tap searches that artist and turns Songs back on. Focus shows Recent,
+  Searched tonight and Keywords as a phone does. Results are the phone's flat rows under "Library · n" and
+  "Online · n", with Load more. A banned top row is the toast "Not tonight: banned here" with Pick another, not the
+  popup; the row leaves the results the same way.
 - shortcut: the crate chips link to G-08's route; the
   fixture-backed cases (`?at=`, `?state=`) come with the fixture probes; the wide layout is phase 5.
 
@@ -2403,17 +2459,8 @@ Couldn't save. Its toast ("Featured Belters" or "Stopped featuring.") has the TV
 line (`notice.crate`) and an Undo that puts the crate before back, a restore (`restore: true`) that skips the 3-ready
 check (#5020).
 
-- **The sheet** (`FeatureCrateSheet`, from C-01's Tonight's moments › Feature a crate, a shallow entry on `/room`,
-  loaded when it opens) reads `GET /api/room/crates?for=feature` on each open: tiles in the room's order, the featured
-  one pressed, one under 3 ready songs disabled. A tile's "N ready" is its songs ready now (`readyNow`), as Discover's
-  tile says (#5806); the 3-song gate counts the ones that can still be made (`readyCount`). A tile features its crate and the sheet stays; Stop featuring clears
-  it. With crates locked, the row reads Locked and opens C-24 instead. Offline the tiles and Stop featuring are disabled.
-  With no crates, its empty state's Make a crate goes to C-12's starters. Its pinned foot
-  is always **Edit crates** (to `/room/crates`), then Stop featuring while one is. Edit crates and Make a crate
-  replace the sheet's entry (`goToPlace`), so Back from C-12 is `/room` without the sheet (AT-09). A refusal under 3
-  ready songs toasts "Needs 3 ready songs"; a crate hidden since the sheet loaded, "That crate is gone.".
-  `?state=feature` opens it on load
-  in a fixture build (`HubAreas`), for the parity pairs.
+- **The sheet** over `/room` went with C-01 (ENC-NGSET-003, settings.md §9): a crate is featured from Discover's
+  menu below, and later from the crate's Featured switch and a shelf's options (ENC-NGSET-006, -012).
 - **Discover's ⋯** on the lead crate shelf (after See all; the menu under its heading and tag, through C3's `panel`)
   and on the More crates row: `ShelfMenu` (`src/lib/client/discover/ShelfMenu.svelte`) on C6's `RowMenu`, one item per
   crate shown. The featured one is "Stop featuring {name}"; with crates locked an item shows the lock and opens C-24;
@@ -2453,7 +2500,7 @@ its primary are `SongModel` (`model.svelte.ts`), which the phone's Song page sha
   artist; the art with its length and "sung N× here"; the tags; the cant plate and its alternatives (each pushes its
   own page); the Range row (`NowRange` at key 0, NEW-02, #5935); one primary with the place line under it (Add to the
   line, Sing with Jo with Add mine, Swap it in, See it in the line, Add anyway, Can't add tonight); then the rows Save
-  to a playlist (G-15), Sing it with someone (G-28), Go to the artist (shown when the detail names one, the confirmed
+  to a playlist and Sing it with someone (on a phone each pushes its ENC-NGSR-004 page, so Back returns here), Go to the artist (shown when the detail names one, the confirmed
   artist first) and Report a problem (G-10's report over the page; Done comes back to it). Adding stays on the page.
   On the canvas it is a centre page (ENC-NGW-008, r6 `spot-song`), the Line and the band still there, and its title
   stands alone (Go to the artist names them). The other ways in (Discover, See all, a crate, a playlist, Surprise me)
@@ -2512,6 +2559,13 @@ its primary are `SongModel` (`model.svelte.ts`), which the phone's Song page sha
 C9's `ResponsiveSheet`, the pick row `WhoRow.svelte`, the rules in `duet.ts` (unit-tested) and the asker's toasts in
 `duet-toasts.svelte.ts`.
 
+- **The phone's page (ENC-NGSR-004):** on a phone, Search's ⋯ › Sing it with someone pushes `DuetPage.svelte` at
+  `/search/song/[mediaId]/duet`; the canvas keeps the sheet. Under Who with, each person is a flat `SettingsRow`
+  (name over "here now", an `action` row with a chevron), then the open call. One tap asks; once the ack lands the page
+  says "Invite sent to {name}" with Ask someone else, and the toast keeps its Undo. A tap that beats the offline dim
+  queues the Add (AR-23; `send` answers `queued`) and the row stops waiting. The Song page's Sing it with someone row
+  pushes it too (AT-SR-09), and a cold load's Back goes to the Song page. The song, the people and the ask are
+  `duet-state.svelte.ts`'s `DuetState`, shared with the sheet.
 - **Opening:** the Song sheet's Sing together (none in swap mode or for a song the box can't make) takes its entry at
   `/duet/{id}` (`openDuetSheet`), so Back returns to the page beneath. The drawer's invite banner, on top of The line
   when an invite waits on you, takes the drawer's entry at `/duet/{id}?invite={turnId}` (`openInviteSheet`). A cold
@@ -2548,23 +2602,25 @@ C9's `ResponsiveSheet`, the pick row `WhoRow.svelte`, the rules in `duet.ts` (un
 
 ### C-10 People
 
-`src/routes/(client)/room/people/+page.svelte` at `/room/people` (ENC-ROOM-410), in RoomShell with the `people`
-control, from the hub's "People in the room" row. It reads D-20's people from the store, live by `person.upsert` /
-`person.remove` and keyed by id, so a person going away moves between groups and no other row re-renders.
+`src/routes/(client)/room/people/+page.svelte` at `/room/people` (ENC-ROOM-410; ENC-NGSET-007's `settings-people`), in
+RoomShell with the `people` control, from Room settings' Everyone row. It reads D-20's people from the store, live by
+`person.upsert` / `person.remove` and keyed by id, so a person going away moves down and no other row re-renders.
 
-- **Groups** (`client/room/people.ts`, unit-tested): Here (n), you first, then by `joinedAt`; Away (n), by
-  `awaySince` with no footnote, only when someone is away. Someone neither here nor away has gone and isn't listed.
-  The page's title is "People".
-- **Rows:** a C13 navigate row to `/room/people/{id}` (C-11) whose `leading` is the C7 chip: slot colour and name,
-  "Sam (you)" for you, Host on the host's. The row's own label is empty, so the chip is its name and the name is read
-  once. An away row's chip is plain too, as the prototype's: its group already says "Away". The helper is "Since 20:41", "You" / "You · the host" or "Phone quiet 12 min", then
-  "· 3 songs" (the groups say Here and Away, and the page is tonight's); the quiet minutes move on once a minute.
+- **One list** (`everyoneOf` in `client/room/people.ts`, unit-tested), with no group headings: the host first, then
+  you, then by `joinedAt`; anyone away last, by `awaySince`. Someone neither here nor away has gone and isn't listed.
+  The page's title is "Everyone", as the row that opens it. (The wide room view keeps `groupPeople`'s two groups.)
+- **Rows:** a C13 navigate row to `/room/people/{id}` (C-11) whose `leading` is the plain C7 chip: slot colour and
+  name, "Sam (you)" for you, with no HOST badge and no away look. The row's own label is empty, so the chip is its name
+  and the name is read once. The second line (`lineOf`) is "Host", "Away 12 min", or "2 in line" (`inLineOf`: their
+  turns in the line, as singer or partner); someone here with nothing in line has none. The minutes move on once a
+  minute.
 - **No intro.**
-- **Only you:** the empty card's heading with **Show the join code**, no line under it (the lean pass, #3548).
+- **Only you:** the empty card's heading with **Show the join code**, no line under it (the lean pass, #3548; kept,
+  RoT §3.1.6).
 - **Locked / offline:** nothing here writes, so under the C-24 plate or offline the rows stay links (C-11 is
   read-only then) and Show the join code (quiet, as the prototype's) still opens C-09: the shell's `ownOffline` and
   `ownLocked` leave its fieldset on.
-- **Back from C-11** focuses the row of the person opened, after the shell's h1; after a removal, the Here heading.
+- **Back from C-11** focuses the row of the person opened, after the shell's h1; after a removal the h1 keeps it.
 - **Forward** to the page of someone no longer in the room stays here (C-11 §6, QA-11).
 - **Show the join code** opens C-09's sheet over this page (`openAddScreen`); closing it is Back to People.
 
@@ -2575,53 +2631,59 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
 
 - **Guard:** the server load 404s (S-03) an id that is neither here nor away in the room, or not in a fixture room's
   people (`fixture-people.ts`).
-- **Head:** the C7 chip, large, pulled up under Back. It isn't drawn away:
-  About's Tonight says so.
-- **About:** Tonight ("Here since 21:10", "Away 12 min", or yours: "Hosting" / "Here"; `tonightOf` in
-  `client/room/people.ts`, unit-tested) and Songs tonight.
-- **Actions** (anyone else): the host's **Make host** (no helper) sends the D-02 invite, toasts as C-23's Hand over
-  does and goes to `/room/host`; disabled with "An invite is waiting for an answer" while one is out, or offline
-  with "Reconnecting…" (nothing is queued).
-  **Remove from the room** is a danger row with its label only (#3773: no helper, the confirm says it),
-  and no footnote; S-06's
-  confirm says "{Name}'s songs come out of the line." and the toast "Removed {Name} from the room" (the lean pass,
-  #3548). Then D-24's remove, optimistic (the person and their turns leave the store at
-  once, back on a refusal; only their turns go back, so a line change that landed meanwhile stays, #5457), then the toast with Undo and the TV's notice. It leaves for C-10 with `history.back()` when
-  C-10 is the page before, else by replacing this entry, so Back never finds the removed person. A `not_found` /
-  `stale` (already gone) toasts "That person has left the room." and goes to C-10 with nothing put back (#5121);
-  `locked` is the confirm's C-24.
-- **You:** the chip reads "Sam (you)". Your own page has no Actions; the You group holds C-01 §4's Host row, one row
-  as on the hub (`hostRowOf`): Take host with its one-line hint, Host controls, or "{Name} is the host". Host controls
-  opens `/room/host`; the other two open C-22 over the page.
+- **Title:** the person's name, the shell's h1 (ENC-NGSET-007's `settings-person`: no chip head and no About group;
+  Everyone's row says Host or Away).
+- **In the line:** their songs, as singer or partner, in the line's order: art, title, then artist and place ("Toto ·
+  1st", the place being where the turn stands in `lineOrder`). Nothing in line, no group. Read only.
+- **"Sam can"** (the host only, on anyone else's page; #6222): a group of two switches, **Skip** and **Key and
+  guide** (C-23's labels), that let this person through those locks (`putGrants`, the whole set each time). They
+  are optimistic, as C-23's: a refusal rolls the switch back and the row says Couldn't save. A grant does nothing
+  while its control is open. The host's state carries everyone's grants (`HostState.grants`); the server says which
+  ([Per-person grants](SERVER.md#per-person-grants)).
+- **Actions** (anyone else), flat rows, no sheet or alert (NG-069):
+  - The host's **Make host** sends the D-02 invite and stays on the page. While that person's invite is out, the row
+    is the in-row pending "Asked Sam to host" with **Undo**, which takes the invite back (`cancelInvite`). The server
+    keeps one invite, so asking someone else replaces it. Offline the shell's fieldset turns it off (nothing is
+    queued).
+  - **Remove from the room** asks in its row (`SettingsConfirmRow`): "Remove Sam from the room?" with Cancel, focused,
+    then Remove; Esc or Cancel puts the row back with focus on it. Then D-24's remove, optimistic (the person and
+    their turns leave the store at once, back on a refusal; only their turns go back, so a line change that landed
+    meanwhile stays, #5457), then the toast "Removed {Name} from the room" with Undo and the TV's notice. It leaves
+    for C-10 with `history.back()` when C-10 is the page before, else by replacing this entry, so Back never finds
+    the removed person. A `not_found` / `stale` (already gone) toasts "That person has left the room." and goes to
+    C-10 with nothing put back (#5121); `locked` opens C-24, anything else says Couldn't save.
+- **You:** your own page has no Actions; one flat group holds C-01 §4's Host row, as on the hub (`hostRowOf`): Take
+  host, Host controls, or "{Name} is the host" (kept, RoT §3.1.6). Host controls opens `/room/host`; the other two open
+  C-22 over the page.
 - **Live:** someone removed elsewhere while the page is open sends it to C-10 with the same toast.
-- **Locked / offline:** the shell's plate and fieldset disable Remove; offline, Confirm waits too.
+- **Locked / offline:** the shell's plate and fieldset turn Remove off.
 - shortcut: AT-04's parity and AT-10's `?at=` form need the fixture-backed probes; the probe runs AT-10 on the real
   room.
 
 ### C-14 Add songs to a crate
 
-`src/lib/client/room/crates/AddSongsSheet.svelte`, a tall `ResponsiveSheet` over C-13. Its lists and server calls are
-`add-songs.ts` (on `$lib/party/api`); the row is `PickRow.svelte`.
+`src/lib/client/room/crates/AddSongsPage.svelte`, its own page in `RoomShell` (ENC-NGSET-006 settings-crate-add,
+"Add songs to {crate}"; the sheet went, NG-069). Its lists and server calls are `add-songs.ts` (on
+`$lib/party/api`); the row is `PickRow.svelte`.
 
-- **Route:** C-13's Add songs opens it at the shallow `/room/crates/{id}/add` (a `lazySheet`, AR-08); a cold load of
-  that URL (`[crateId]/add/`, C-13's own load) opens it in place. Closing it, and an add, go Back to C-13's entry
-  (`closeSheetTo`), so Back from there is C-12, never the sheet. With `crates` locked the URL shows C-24 instead.
+- **Route:** C-13's Add songs row pushes `/room/crates/{id}/add` (`[crateId]/add/`, C-13's own load, so an unknown
+  crate is S-03); Back is the crate. With `crates` locked the shell's C-24 plate shows and the page's controls are
+  off.
 - **Lists:** empty, the room's history under "Loved and sung tonight": The room loves, then Sung tonight, deduped, without the crate's songs, at most 12
   (`GET /api/room/shelves`). Typing searches (`GET /api/songs/search`, the field's 150 ms): "Matches", the library's
   ready ones, then from 3 characters and online the online part's (they need prep), then the ones it can't make, at
   most 12, the matched letters in `<mark>`. An online part that fails says so under the rows. A row says " · needs
-  prep", " · can't make tonight" or " · on hold" after the artist; all are tickable. The field's name is "Search songs
-  to add", never shown; its placeholder is G-06's.
-- **Ticks** are by song id in the order made, so they survive a new query, at most one add-many's 50, so the toast
-  counts what was sent; at 50 the footer says "50 at a time. Add these, then tick more." The pinned footer reads "Add songs",
-  off with P3's tap reason "Tick songs first" (`reasonToast`; offline, P3's own), or "Add {n} songs"; Add sends one `PUT /api/room/crates/{id}/items { op: 'add-many' }` (D-42), closes
-  and toasts "Added {n} songs to {crate}" with an Undo that spends the call's token. A failed save toasts "Couldn't
-  save · Try again" and keeps the sheet and its ticks; `locked` or `not_found` closes it for the page to explain
-  (`onfail`). Closed (×, Esc or Back) while the add is on its way, its answer doesn't close it a second time, so the
-  phone stays on C-13 (#5125). Offline: the S-01 line, ticks still work, Add waits, and from 3 characters "Online
-  search needs a connection" stands in for the online part. Esc clears a typed query before it closes.
-- **Gallery:** section `C-14`, on a held API (`?c14=default|save-fails|locked|offline|first-night|search-fails`);
-  `tests/component/c14.spec.ts`; the route is `tests/playwright/specs/probe/room-add-songs.spec.ts`.
+  prep", " · can't make tonight" or " · on hold" after the artist. The field's name is "Search songs to add", never
+  shown; its placeholder is G-06's.
+- **＋** (the mock's round add, "Add {title}"): one `PUT /api/room/crates/{id}/items { op: 'add-many' }` (D-42) of
+  that song, toasting "Added 1 song to {crate}" with an Undo that spends the call's token. The row stays, its ＋ now a
+  ✓ ("{title} is in") that does nothing, so several go in one visit; Undo turns it back. One goes at a time: while
+  it is on its way its ＋ spins (`aria-busy`) and every other ＋ dims and takes no tap (the #6220 review). A failed save toasts
+  "Couldn't save · Try again"; `locked` opens C-24, and a crate gone goes to C-12 with the gone toast. Offline
+  (RoomShell's `ownOffline`): search still answers, a ＋ toasts the wait line and sends nothing, and from 3 characters
+  "Online search needs a connection" stands in for the online part. Esc clears a typed query.
+- **Tests:** `tests/playwright/specs/probe/room-add-songs.spec.ts` and `room-crate-editor.spec.ts`; the list rules
+  are unit-tested (`add-songs.test.ts`).
 - shortcut: the parity project skips every `(client)` pair until its harness joins a phone, so C-14-AT-04 is compared
   from the probe's frames.
 
@@ -2654,65 +2716,54 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
 
 ### C-23 Host controls
 
-`src/routes/(client)/room/host/+page.svelte` (ENC-HOST-423), a Room settings page in `RoomShell` (Back to `/room`,
-no HOST badge: the status plate says it, R5-59); the switch order and writes are
-`client/host/host-controls.ts`, beside C17's `StatusPlate` (ok, warn, hint) and `PersonPick`.
+`src/routes/(client)/room/host/+page.svelte` (ENC-HOST-423; Who can do what since ENC-NGSET-008), a Room settings
+page in `RoomShell` (Back to `/room`), titled Who can do what. The rows and writes are `client/host/host-controls.ts`
+(`WHO_ROWS`, `rowLock`).
 
-- **Three views from `room.host`:** you (the status plate, Hand over host, Stop being host, Lock everything, the ten
-  switches in C-23 §3's order with Key and guide third, and The line), someone else (`{host} is the host` and Ask), and nobody (the hint plate
-  and Take host, which opens C-22 over the page and closes back to it).
-- **The switches** are C13 toggle rows, so each shows Saving…, then Saved, and rolls back on a refusal. Each tap
-  sends the whole `{ locks, all }`, built on the last one sent, so quick taps on two rows both count. A polite live
-  region says "Locked {label}" or "Unlocked {label}", with the row's own label ("Editing the line"). Lock everything is the `all` flag: it keeps the single locks
-  underneath, disables the ten rows (on, with no helper), and its toast's Undo puts back what was there.
-- **Lean copy (ui-lean-2, #3548):** the rows carry no helper lines; the status plate is "You're the host · since
-  {time} · {n} of 10 locked"; a pending invite disables Hand over host and describes it by the pending plate. The
-  line's row is its count, "{n} waiting", with no value: a second "The line" under its heading would repeat it
-  (#4654).
-- **The locks group's (i)** (R5-60) is the disclosure kit's P1 popover (`SettingsGroup`'s `info`), not a footnote.
-- **Hand over host** is a sheet on a shallow entry with no URL (AR-32): pick someone here, the invite goes, and the
-  page shows the pending plate with Cancel, also after a reload (`HostState.invite`). When the invitee accepts, the
-  page turns to their view and toasts it. A decline or expiry reaches the host's phone on any page as `event
-host.invite-answer` (`client/host/invite-answer.ts`, wired in the shell); Ask someone else reopens the sheet here.
-  An invitee who left meanwhile (`not_found` / `stale`) toasts "{name} didn't answer. You're still the host." With
-  nobody else here, Hand over host is disabled: "Nobody else is here". Cancel sends one DELETE however often it's
-  tapped.
-- **Stop being host** confirms first; yes toasts with Undo, which posts the kept state back inside 5 s (D-40), and
-  `/room` takes the page's entry, so Back never reopens Host controls as the host.
-- **Offline**, every row and switch is disabled with the reconnecting line, and nothing is queued.
-- Dev fixtures: `?state=handover-pending` (an invite to Priya) and `?state=hand-over` (the sheet open on load); with
-  `host=me`, a state's locks and invite stay with this phone.
+- **Three views from `room.host`:** you (seven Anyone / Host rows, then Stop being host), someone else (`{host} is the
+  host` and Ask), and nobody (the hint plate and Take host, which opens C-22 over the page and closes back to it).
+- **Seven rows over ten controls (AT-SET-21):** Skip, Pause and restart, Key and guide, The line, Change settings,
+  Remove people and End the night, each a C13 segmented row. Change settings holds four (`settings`, `screens`,
+  `crates`, `phases`); the rest one each. A row reads Host when any of its controls is locked, and setting it locks
+  or unlocks all of them.
+- **Optimistic (C-SET-01):** each tap sends the whole `{ locks, all }`, built on the last one sent, so quick taps on
+  two rows both count; a refusal rolls the row back. A polite live region says "Locked {label}" or "Unlocked
+  {label}".
+- **Lock everything (AT-SET-22)** is Room settings' row (the `all` flag). Under it every row reads Host; a row set to
+  Anyone turns it off and keeps the other nine controls locked.
+- **Stop being host** asks in its row (`SettingsConfirmRow`, Cancel or Stop); Stop toasts with Undo, which posts the
+  kept state back inside 5 s (D-40), and `/room` takes the page's entry, so Back never reopens the page as the host.
+- **Hand over** is C-11's Make host on the person page (AT-SET-20). A decline or expiry reaches the host's phone on
+  any page as `event host.invite-answer` (`client/host/invite-answer.ts`, wired in the shell); Ask someone else opens
+  People. An accept toasts "{name} is the host now" on the old host's phone, on any page (`lock-toasts.ts`).
+- **Offline**, every row and Stop are disabled with the reconnecting line, and nothing is queued.
+- Dev fixtures: `?state=handover-pending` (an invite to Priya, which this page doesn't show) and `?state=lock-all`;
+  with `host=me`, a state's locks and invite stay with this phone. `?state=hand-over` opens nothing now (the
+  prototype's `#handto` sheet); its pair is marked as intended.
 - **AT-02's quality matrix** is `flow/host-controls-quality.spec.ts` on a fixture build: all five states at 320, 390,
   768 and 1280.
-- **Plates with an action (#5060).** C17's line is sized from its longest word, so Cancel wraps under "Waiting for
-  Maximiliana to accept." rather than squeezing the name until it is clipped.
-- **Ordinary names (#5073)** keep Cancel beside the line, and only a word too wide to sit beside it puts Cancel
-  under the line, at the plate's end.
-- shortcut: AT-04's parity pairs skip until the parity harness's app side joins a phone and previews (every `(client)`
-  pair does today).
 
 ### C-24 Locked by the host
 
 A locked room control keeps its place with a lock (`party.me.capabilities`, never `locks[]`, AR-12), and tapping it
-opens one sheet: `openLocked(control)` (`client/host/locked.svelte.ts`), which `PartyLocked` in the `(client)` layout
-shows as `LockedSheet`.
+toasts "{host} locked this" and opens nothing (AT-SET-23): `openLocked(control)` (`client/host/locked.svelte.ts`).
+ENC-NGSET-008 removed C-24's sheet (`LockedSheet`, `PartyLocked`).
 
-- **Where it opens from:** the playback row's Restart, Pause and Skip, the line's "{host}'s line" heading, the Room
-  sheet's End the night, and a crate's Edit crate. C-01 and the Room settings pages show the page plate instead
-  (`RoomShell`).
-- **The sheet:** "{Control} is locked", who locked it and, for a quiet host, the minutes until the locks lift (a 15 s
-  clock, `lockClock`, shared with RoomShell's page plate so the two never differ; `lockViewOf` in
-  `client/host/lock.ts`). Ask {host} sends D-40's ask for that control, and OK closes it. If
-  the lock lifts while it shows, it reads "{Control} is open" with OK only.
-- **History:** an event sheet with no entry (AR-34). Back or Esc closes it, and focus goes back to the control.
-- **A refused op** (`reject locked`, a race) rolls back, then opens the sheet for its control (`controlOfOp`, the
-  ops sink's `locked`). It reads locked even before the `me.patch` with the lock arrives, then follows the live
-  capability (`lockedSheet.told`, #4942).
+- **Where it toasts from:** the playback row's Restart, Pause and Skip, the line's "{host}'s line" heading, the Room
+  sheet's End the night, a crate's Edit crate, Screens' rows and Add a screen. C-01 and the Room settings pages show
+  the page plate instead (`RoomShell`, whose quiet-host minutes run on the 15 s `lockClock`; `lockViewOf` in
+  `client/host/lock.ts`).
+- **Ask {host}** is the toast's action: it sends D-40's ask for that control, so the control's name ("Skip: locked by
+  Alex. Ask Alex") still says what a tap offers. With no host, the toast has no action.
+- **History and focus:** a toast, so no entry, and focus stays on the control.
+- **A refused op** (`reject locked`, a race) rolls back, then toasts for its control (`controlOfOp`, the ops sink's
+  `locked`).
 - **On the host's phone**, an ask toasts "{name} asked about {what}." When the server lifts a quiet host's locks
   (`notice.open`), guests get "{host}'s phone went quiet: room controls are open"
   (`client/host/lock-toasts.ts`).
 - **Offline beats locked:** the control is disabled with the offline line, and the lock glyph goes.
-- **Lean copy (#3548):** no body line on the sheet (R5-68); who locked it is the dialog's description.
+- Dev fixtures: `?state=locked-skip` and `host-quiet` set Alex's preset locks (and quiet phone); the prototype's sheet
+  over them has no app side, and their pairs are marked as intended.
 - **One settings lock (#3653):** `settings` locks Turns, TV look and sound together, so the prototype's `#locked/turns`
   (TV look locked, Turns open) has no app state. C-24 §2 marks that row prototype only, and its pair has no app URL
   (`NO_APP_STATE`).
@@ -2749,6 +2800,28 @@ and the countdown and answers are `become-host.ts`.
   and the invite's end in one delta).
 - shortcut: the dot's drawer row that reopens the sheet is G-20's, and the toast's Host controls is C-23's
   `/room/host` (#2066).
+
+### This box (C-01)
+
+`src/routes/(client)/room/box/+page.svelte` (ENC-NGSET-010); the reads and the doors are
+`src/lib/client/room/this-box.ts`. The handoff pins no screen ID of its own for This box, so it carries its parent's,
+C-01 Room settings.
+
+- **The Server admin's only.** Room settings ends with a quiet group holding one row, This box, when
+  `MeView.isAdmin` is true (the phone's own admin session, #5274). A host or a guest has no row, and
+  `+page.server.ts` answers 404 when `locals.caller.isAdmin` is false. The admin routes it reads check the session
+  again. On the wide canvas the row opens This box on the right, lit like any other row (AT-SET-33).
+- **Two rows save in place**, through A-16's `PUT /api/admin/rules`:
+  - Processing at once is the `boxSteps` stepper. It stops at the room's Songs in queue, and the minus says why
+    (AT-SET-03, NG-071 (5)).
+  - Remake songs at higher quality is a switch.
+- **Every other row is a door into its admin page.** The models, Lyric timing and Quality ceiling open A-09. Audio
+  source opens A-15, Workers A-07, Join address A-14, Library A-11, Accounts A-17 and Processing stats A-23. Song
+  logs opens A-23's failed songs, each of which opens its A-24 log.
+- **Values only once their read is in:** Quality ceiling from the rules, Workers ("2 connected") and Join address
+  from the admin snapshot.
+- Storage, ports and worker devices reads "Set on the box", which is read only. Sign out everywhere is confirmed in
+  its row, then goes back to Room settings.
 
 ### My playlists (G-12)
 
@@ -2859,6 +2932,15 @@ layout when `page.state.sheet` is `save`. The song sheet's Save to playlist (or 
 D-36's `savedIn`) pushes it with `openSaveSheet`, so Back returns to the song sheet. A cold load of `/save/[mediaId]`
 renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes home.
 
+- **The phone's Save page (ENC-NGSR-004):** on a phone, Search's ⋯ › Save to a playlist pushes
+  `SavePage.svelte` at `/search/song/[mediaId]/save` (`EncPushPage`, headed by the song, `SongPushHead`); the canvas
+  keeps the sheet. Each list is a flat `SettingsRow` (name over count, a switch, `draft` so the row shows no Saving…).
+  New playlist opens the name field and Create and save in place, which makes the list with the song in it
+  (`SaveState.create`). If the list is made but the song's PUT fails, it toasts "Couldn't save" and closes the field;
+  the new list stays, empty. The Song page's Save to a playlist row pushes it too (AT-SR-09), and a cold load's Back
+  goes to the Song page. The lists, ticks, Undo and offline queue are `save-state.svelte.ts`'s `SaveState`, shared
+  with the sheet.
+
 - **The sheet:** "Save to playlist" and "{title} · {artist}", then one `PlaylistTickRow` per list in `GET
 /api/me/playlists?songId=` order. Each row is a pressed button named "{name}, {count}", in a group "Your playlists",
   and `containsItemId` says whether it is ticked. With no lists: "No playlists yet". Then New playlist (G-14 in song
@@ -2920,19 +3002,17 @@ dialog is named "Add all to the line" (`aria-label`), not by its title, so the n
   groups, with no helper lines (the lean copy, R5-40). **The room:** one Room settings row with no heading, whose line
   is who holds the room ("Alex is the host · 1 locked", the count left out at 0; none with no host) and whose tag
   counts the setup checks to fix, on the host's or admin's phone only (#5195: a guest isn't who sets the room up). **About you:** Name and colour, Account (Tonight,
-  Kept or Login set, from `MeView.kept` and `hasLogin`), Your nights and Your playlists with their counts. **This
-  phone:** Phone settings, Help and about. **Leave:**
-  G-37's three confirms as danger rows: Leave the room, then, on a kept phone only (D-35's routes need it), Log out on
-  this phone and Delete your history (disabled with "Nothing to delete yet" at 0 nights).
+  Kept or Login set, from `MeView.kept` and `hasLogin`), Your nights and Your playlists with their counts. (This
+  phone's switches, Help and Leave moved to Profile, and Log out and Delete your history to Account, each asked in its
+  row: ENC-NGSET-011, G-37.)
 - **Reads:** all from the party store, except the nights count (`GET /api/me/nights`, D-35) and the playlists count
   from the playlists module. The nights count shows the tab's last count at once and keeps it when a read fails
   (`nights.ts`, #4017); "–" only before any count (a spec deviation, #5139).
-- **Offline:** the links still work; the three Leave rows dim with their helpers kept
-  (SettingsRow's `offline`, lean P3, #3706), a tap saying "Reconnecting… try again in a moment" and opening nothing;
-  a confirm already open waits (S-06).
-- **Wide:** the column at the content column's left edge, 1.8 phones; the chip is unlit (R2-31).
-- shortcut: Account, Your nights, Phone settings and Help link to G-31, G-33, G-35 and G-36, which their own PRs
-  build; the three confirms are G-37's (below).
+- **Stats line** (NEW-06, ENC-NGBE-006): "23 songs · 6 nights · 214 cheers" under the chip, from `GET /api/me/stats`.
+  It is absent until the read answers, when it fails, and with no history (all three 0).
+- **Offline:** the links still work.
+- **Wide:** the column at the content column's left edge, 1.8 phones; the chip is unlit (R2-31). No stats line: the
+  canvas's Yours row carries the counts.
 
 ### Name and colour (G-30)
 
@@ -2957,7 +3037,8 @@ dialog is named "Add all to the line" (`aria-label`), not by its title, so the n
 
 - **The page:** Back and "Account" (focused on arrival), the state plate (tonight only as the dashed hint; kept, or
   kept with a login, as the ok plate; one sentence, `role="status"`), then the Keep group: Keep me on this phone, the
-  password row (Log in on other phones, or Change password, with no value, since the plate says "Password set") and, with a login, Sign out other phones. The
+  password row (Log in on other phones, or Change password, with no value, since the plate says "Password set") and, with a login, Sign out other phones;
+  then, on a kept phone, a flat group of Log out on this phone and Delete your history, each asked in its row (G-37). The
   plate reads "Tonight only · playlists go when you leave", "Kept on this phone" or "Password set" (R5-41). Not kept,
   the password row is dimmed with no footnote (R5-42): it stays focusable, reads "Turn on Keep me on this phone first"
   as its description, and a tap toasts that and opens nothing (lean P3, SettingsRow's `tapReason`).
@@ -3000,22 +3081,28 @@ dialog is named "Add all to the line" (`aria-label`), not by its title, so the n
 - shortcut: tablet and wide are phase 5's; AT-04's parity pairs (and `?state=kept` / `login`) wait for the parity
   harness to join a phone, so the probe reaches those states through the real routes.
 
-### Phone settings (G-35)
+### Profile (ENC-NGSET-011)
 
-`src/lib/client/you/PhoneSettings.svelte` at `/you/phone` (ENC-YOU-135), with `LyricPreview.svelte`.
+`src/lib/client/you/ProfilePage.svelte` at `/profile` (settings.md `profile`, AT-SET-26), with `LyricPreview.svelte`
+and `exits.ts`; its screen id is `profile`. It replaces Phone settings (G-35, `/you/phone`), whose URL now answers
+308 to `/profile` (`you/phone/+server.ts`, keeping the query); `pairs.spec.ts` lists G-35 in `REMOVED`, so its
+generated pair no longer runs.
 
-- **The page:** Back and "Phone settings" (focused on arrival), then two C13 groups of toggle rows with no helper lines.
-  First, with no heading (R5-47): Buzz when I'm next. **Seeing:** Reduce motion and Bigger lyrics, then the lyric
-  preview, one line in the sign face, × 1.35 with Bigger
-  lyrics on (decorative, `aria-hidden`).
-- **This phone's own:** every row writes the device store (`device.svelte.ts`, `enc-device`) and nothing reaches the
-  box (AR-43), so the rows work offline and add no history entry. Reduce motion sets `html[data-motion]` at once, and
+- **The page:** a pushed page titled Profile with Back to Home. The hero (an outline ring in your colour on the raised
+  surface, with its glow, and your name) is one link to Name and colour, "Edit name and colour". Then flat groups, a
+  hairline over each row and none under the last: Buzz when I'm next, Bigger lyrics (its preview line opens in the
+  row, cyan, in the sign face × 1.35, `aria-hidden`), Reduce motion; Account ("Kept on this phone" or "Tonight"),
+  Help and about (the version), and on the canvas Home shelves; then Leave the room as an in-row confirm (Stay and
+  Leave, no sheet), disabled offline.
+- **This phone's own:** the switches write the device store (`device.svelte.ts`, `enc-device`) and nothing reaches
+  the box (AR-43), so they work offline and add no history entry. Reduce motion sets `html[data-motion]` at once, and
   `app.html`'s pre-paint script has it from a reload's first paint (AR-44).
 - **A phone that can't buzz** (no `navigator.vibrate`): Buzz is disabled and off, its helper "Can't buzz here: the
   screen lights up". A fixture build's `?state=no-buzz` (D-32) draws it on any phone.
-- **Back** (AR-42): the entry before when it is the app's own, else `/you` in its place.
-- shortcut: AT-04's parity pair runs once G-29's switch PR serves `/you` unpreviewed; tablet and wide follow You's
-  column for now, and their polish is phase 5.
+- **Back** from Account, Name and colour and Help returns to Profile when it opened them; Help's fallback is
+  `/profile`.
+- shortcut: Account keeps its state plate, its titled Keep group and its Password, Username, Keep-off and Sign out
+  sheets until settings.md's `account-username` and `password` pages land; no identity stats line yet (AT-W-28, #6249).
 
 ### Help and about (G-36)
 
@@ -3038,14 +3125,33 @@ summary reads as a C13 row).
   door's pair loads `/you/help?state=admin-door` (D-32), which opens it on load, and compares the sheet alone: the
   prototype draws it over Room settings.
 
+### Sung before (NG-044)
+
+`src/lib/client/you/SungBefore.svelte` at `/you/sung` (ENC-NGYOU-003), from G-29's About you row and, on wide, the
+canvas's Yours row (`wide/YoursDoors.svelte`, whose Sung before and Your nights counts are one `GET /api/me/stats`).
+
+- **The page:** a pushed page (Back, "Sung before"), then each song sung in a kept night, the latest first
+  (`GET /api/me/songs`, NEW-05), as SongRows: "{artist} · key {n} · guide {Off|Low|Full}", the guide part left out
+  while the song follows the room's guide. A row swipes or taps + to add (the server adds it at that key and guide),
+  pushes the song's own page (below; a song the room can't play opens the song sheet, for its plate and
+  alternatives), and its ⋯ has Add, Save, Sing with someone and Report a problem. A failed read shows Try again; none
+  sung is one line. On wide it is a centre page.
+- **A song you sang** (you-song, ENC-NGBE-004 #5929): `you/SungSong.svelte` at `/you/sung/[mediaId]`. The title and
+  artist head it, then the art beside "3:51 · you sang it 3×, last on Fri" (`timesSung`; the weekday within the
+  week, else the date, `lastOn`). Your setting is Key (−4 to +4) and Guide (Off / Low / Full, ⋯ for the exact level),
+  the ones its next add uses. Each change shows at once and is saved with `PUT /api/me/songs/{mediaId}/prefs`; only
+  the latest answer moves the rows, and a failed save puts back the server's value with "Couldn't save". Then Add to
+  the line, which waits saying "In the line" while it is already yours there, and is absent for a song the room
+  can't play. Back re-reads Sung before, so the row reads the new key (AT-BE-05). A song you never sang says so.
+
 ### Your nights (G-33)
 
 `src/lib/client/you/YourNights.svelte` at `/you/nights` (ENC-RECAP-133), with `NightRow.svelte`.
 
 - **The page:** Back and "Your nights" (focused on arrival), the History group's Keep my nights switch, then the
   nights this person kept, newest first: each row the best song's art, the date (the server's, in the phone's zone),
-  and "{place} · {n} songs · {cheers} cheers" ("a party" when the room is gone). No nights, or Keep off, is the empty
-  block, which says which. Tablet puts the rows two-up.
+  and "{place} · {n} songs · {cheers} cheers" ("a party" when the room is gone). The rows are flat, edge to edge with
+  hairlines between, as Sung before's (ENC-NGYOU-003). No nights, or Keep off, is the empty block, which says which.
 - **One fetch:** `loadNights` (`GET /api/me/nights`, D-35), which also refreshes You's count; a failure shows "Some of
   this didn't load" and Try again, which puts focus back on the title once the list is in. With a list this phone
   already read, any failed load (offline or not) shows that list instead, with no sign of the failure: it is seconds
@@ -3061,8 +3167,8 @@ summary reads as a C13 row).
 `src/lib/client/you/YourNight.svelte` at `/you/nights/[id]` (ENC-RECAP-134), with `RecapCard.svelte`; the card rules
 are `night.ts` (unit-tested).
 
-- **The page:** Back and "Your night", or "Tonight" (focused on arrival; a past night's date is its first card's,
-  R5-43), the rail of recap cards (each its
+- **The page:** Back and the night's date, or "Tonight" (focused on arrival; "Your night" until a past night loads,
+  ENC-NGYOU-003), the rail of recap cards (each its
   label, the big line in the sign face with its colour's glow, the sub line and the position dots) and Save picture
   pinned above the Now bar, with no "Swipe for more cards." line (less text). The rail snaps a card to the centre, and only it scrolls
   sideways; Tab reaches it, and ← / → move one card (a jump under reduced motion).
@@ -3086,24 +3192,26 @@ are `night.ts` (unit-tested).
 
 ### Leave, log out, delete history (G-37)
 
-Three S-06 confirms over `/you` (ENC-YOU-137), opened by G-29's Leave rows, with no history entry; Back closes one.
+Three in-row confirms (ENC-YOU-137, ENC-NGSET-011, NG-069), each `SettingsConfirmRow` with no sheet and no history
+entry: Leave on Profile ("Leave {room}?", Stay / Leave), and on a kept phone's Account, Log out on this phone ("Log out
+on this phone?", Cancel / Log out, its row in body ink) and Delete your history ("Delete your history?", Cancel /
+Delete). The safe answer takes focus; it or Esc puts the row back, focused. The You tab (G-29) has no exits. The
+actions are `exits.ts`'s.
 
-- **Leave the room:** `POST /api/room/leave`, then `/join` in place of `/you` (AR-30) and "You left the room" at the
+- **Leave:** `POST /api/room/leave`, then `/join` in place of the page (AR-30) and "You left the room" at the
   top, under the code boxes (#5194). A session already over (`not_joined`) counts as left. The browser's Back from
   `/join` meets AR-31's guard, so it never shows a room page again (`/` is a room route); G-02's own Back goes to the
   room just left, its G-01 (`page.state.left`, #5195).
-- **Log out on this phone** (`user` icon): `DELETE /api/me/session`, which also unlinks tonight's session from the
-  person (songs already sung keep it), so the room's view agrees after a reload. The phone forgets you (its playlist
-  copies, `me.patch` kept and hasLogin off): the row goes and Account reads Tonight. "Logged out on this phone."
-- **Delete your history:** `DELETE /api/me/history`; Your nights reads 0 and the row waits. "Your history is deleted."
-  Log out's and this one's toasts show once the confirm has closed, so they sit at the dock, not at the top (#5364).
-  The row that opened the confirm gets focus back; when it's gone (Log out) or off (Delete), "You" takes it (§6, #4980).
-  Either one refused with `not_joined` goes to `/join` as Leave does (#5369, nit 11).
-- **Refused:** the confirm stays open with Couldn't save · Try again on its plate (C9's); never queued offline, where
-  the three rows wait with "Changes wait until you're back." (AR-23).
-- `?state=confirm-leave|confirm-logout|confirm-delhist` opens one on load, once its row can be pressed; `kept` (and
-  the two kept confirms) keep the fixture phone.
-- shortcut: AT-04's parity pairs run once G-29's switch PR serves `/you` unpreviewed.
+- **Log out on this phone:** `DELETE /api/me/session`, which also unlinks tonight's session from the person (songs
+  already sung keep it), so the room's view agrees after a reload. The phone forgets you (its playlist copies,
+  `me.patch` kept and hasLogin off): both rows go, Account reads Tonight and its heading takes focus (§6, #4980).
+  "Logged out on this phone."
+- **Delete your history:** `DELETE /api/me/history`; You's Your nights reads 0. "Your history is deleted." Either one
+  refused with `not_joined` goes to `/join` as Leave does (#5369, nit 11).
+- **Refused:** the row closes and a toast says Couldn't save, or Too many tries; never queued offline, where the rows
+  are disabled (AR-23).
+- Account's `?state=confirm-logout|confirm-delhist` (D-32) opens that ask on load once its row can be pressed.
+  `pairs.spec.ts` lists S-06's three `/you` pairs in `REMOVED`: no confirm sheet opens there now.
 
 ### C8 buttons
 
@@ -3233,7 +3341,8 @@ is the live join since switch group 1 (ENC-JOIN-090, #2000; see The join screen)
 - shortcut: the preview chip truncates a long name (#4598) where §11 says it wraps, until the spec says which.
 - **I'm in** posts `/api/join` with one `opId` per page, closes this page's socket, tells the phone's other tabs
   (#996), and replaces the entry with home (AR-30), or with a checked `?next=` (#2947), as That's me does. No toast.
-  The name it sends is cut to 16 units on a code-point boundary (`cutName`), so an emoji is never split.
+  The name it sends is cut to 16 units on a code-point boundary (`cutName`), so an emoji is never split. Home is the
+  Room tab (ENC-NGSH-005, AT-J-01); the next-gen join keeps today's pages and copy (parity F-01..06 "Kept").
 - **S-11, the party is full** (ENC-PROB-211), in place with no history entry: from the preview's `full` flag (it
   answers 200 with the cap and the name), or from a join refused `409 room_full` after the form was sent. "It's full
   at {n} phones. Try again in a minute." with the server's cap; Try again re-reads the preview, or re-sends a sent

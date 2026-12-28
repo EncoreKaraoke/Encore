@@ -196,7 +196,7 @@
 			{#if asking === 'leave'}
 				<ConfirmPair
 					question={y.leaveAsk}
-					confirmLabel={t.you.home.groupLeave}
+					confirmLabel={y.leaveYes}
 					danger={false}
 					offline={!online}
 					onconfirm={leave}

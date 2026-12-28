@@ -9,9 +9,10 @@
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
 	import Host from '$lib/components/enc/icons/Host.svelte';
 	import { closeOverlay } from '$lib/client/shell/history.svelte';
+	import { hereAll } from '$lib/client/wide/here';
 
 	let { open }: { open: boolean } = $props();
-	const h = t.you.help;
+	const h = $derived(hereAll(t.you.help));
 	const name = $derived(party.room?.boxAdmin?.firstName);
 </script>
 

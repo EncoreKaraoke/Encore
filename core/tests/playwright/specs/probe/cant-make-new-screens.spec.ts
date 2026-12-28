@@ -34,7 +34,7 @@ async function frames(p: Page, name: string, info: TestInfo, at?: Locator): Prom
 async function singBelievin(ana: Page): Promise<void> {
 	await openBrowseFromHome(ana);
 	await ana.locator(SEL.search).fill('believin');
-	await ana.locator(SEL.songRow, { hasText: 'believin' }).locator(SEL.singAction).first().click();
+	await ana.locator(SEL.songRow, { hasText: 'believin' }).locator(SEL.singAction).first().press('Enter');
 }
 
 test("a turn whose song can't be made says so on the line, the Now bar and /turn, and the TV skips it", async ({

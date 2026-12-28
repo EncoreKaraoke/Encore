@@ -31,21 +31,21 @@ export async function screenRows(page: Page, { all = false } = {}): Promise<Prob
 		.filter((s) => all || s.status === 'ok');
 }
 
-/** C-08's sheet for the screen named `name`, opened from its card on /room/screens (the host's control since #2821). */
-export async function openScreenSheet(page: Page, name: string): Promise<Locator> {
+/** C-08's open row for the screen named `name`, opened in place on /room/screens (the host's control since #2821;
+ *  ENC-NGSET-005). */
+export async function openScreenRow(page: Page, name: string): Promise<Locator> {
 	await page.goto('/room/screens');
 	await page
 		.locator('[data-region="screen-list"]')
-		.getByRole('link', { name: new RegExp(`^${name}`) })
+		.getByRole('button', { name: new RegExp(`^${name}`), expanded: false })
 		.click();
-	const sheet = page.locator('[data-region="screen-sheet"]');
-	await sheet.waitFor();
-	return sheet;
+	const open = page.locator('[data-region="screen-open"]');
+	await open.waitFor();
+	return open;
 }
 
-/** C-08's What it shows on that sheet, in the order C-08 draws them: Everything, Up next, Words only. */
-export const showsPicker = (sheet: Locator): Locator =>
-	sheet.getByRole('group', { name: 'What it shows' }).getByRole('radio');
+/** C-08's Show in that row, in the order C-08 draws them: Lyrics and line, Lyrics, Up next. */
+export const showsPicker = (open: Locator): Locator => open.getByRole('group', { name: 'Show' }).getByRole('radio');
 
 export type ScreenAction = 'rename' | 'show' | 'remove' | 'restore' | 'resync' | 'make-tv' | 'reload';
 

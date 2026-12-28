@@ -85,7 +85,7 @@ test('G-06-AT-15: a search with no banned row reads the same with another song b
 	const results = sam.locator('[data-region="search-results"]');
 	const read = async () => {
 		await sam.goto('/search?q=prayer');
-		await expect(results.locator('[data-song-card="row"]').first()).toBeVisible({ timeout: 15_000 });
+		await expect(results.locator('[data-song-row]').first()).toBeVisible({ timeout: 15_000 });
 		// Past the 600 ms settle, so a popup would have opened.
 		await sam.waitForTimeout(900);
 		await expect(sam.getByRole('alertdialog')).toHaveCount(0);

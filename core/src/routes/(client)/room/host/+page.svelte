@@ -1,43 +1,32 @@
-<!-- C-23 Host controls (/room/host): your host status, Hand over host, Stop being host, Lock everything and the nine
-  room-control switches, and a row into the line. Anyone else who reaches it sees who the host is (Ask), or that
-  nobody is (Take host). Renders from the party store; switches are optimistic (C-SET-01), hand over and stop are not,
-  and nothing is sent offline. A Room settings page: the body sits in RoomShell (head, offline fieldset).
+<!-- ENC-NGSET-008 Who can do what (/room/host; settings.md §1 host, NG-073), pushed from Room settings' Who can do
+  what row, the host's only. Seven Anyone / Host rows over the ten room controls (WHO_ROWS; Change settings holds four),
+  then Stop being host asked in its row. Lock everything lives on Room settings: under it every row reads Host, and a
+  row set to Anyone turns it off (AT-SET-22). The rows are optimistic (C-SET-01); Stop is not, and nothing is sent
+  offline. Anyone else who reaches it by URL sees who the host is (Ask), or that nobody is (Take host). A Room settings
+  page: the body sits in RoomShell (head, offline fieldset). No sheet or alert opens here but C-22's Take host.
   See docs/FRONTEND.md#c-23-host-controls. -->
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
 	import RoomShell from '$lib/client/room/RoomShell.svelte';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import type { RoomControl } from '$lib/party/phone-view';
-	import { closeOverlay, openDrawer, openSheet } from '$lib/client/shell/history.svelte';
+	import type { HostState } from '$lib/party/phone-view';
+	import { openSheet } from '$lib/client/shell/history.svelte';
 	import { pressOnLoad } from '$lib/client/shell/press-on-load.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { Button } from '$lib/components/ui/button';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
-	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
-	import Clock from '$lib/components/enc/icons/Clock.svelte';
-	import Close from '$lib/components/enc/icons/Close.svelte';
+	import SettingsConfirmRow from '$lib/components/enc/settings/SettingsConfirmRow.svelte';
 	import Host from '$lib/components/enc/icons/Host.svelte';
-	import People from '$lib/components/enc/icons/People.svelte';
-	import Queue from '$lib/components/enc/icons/Queue.svelte';
 	import LockPlate from '$lib/client/host/LockPlate.svelte';
-	import PersonPick from '$lib/client/host/PersonPick.svelte';
 	import StatusPlate from '$lib/client/host/StatusPlate.svelte';
-	import { HAND_OVER_SHEET } from '$lib/client/host/invite-answer';
-	import { askHost, lockCount, sinceTime, takeHostView } from '$lib/client/host/take-host';
-	import {
-		LOCK_ORDER,
-		cancelInvite,
-		handOver,
-		putLocks,
-		restoreHost,
-		stopHost,
-		withLock
-	} from '$lib/client/host/host-controls';
+	import { askHost, takeHostView } from '$lib/client/host/take-host';
+	import { WHO_ROWS, putLocks, restoreHost, rowLock, stopHost } from '$lib/client/host/host-controls';
+
+	type Row = (typeof WHO_ROWS)[number];
 
 	const k = t.host.ctl;
 	const host = $derived(party.room?.host ?? null);
@@ -47,37 +36,36 @@
 	const nameOf = (id: string) => party.people.get(id)?.firstName ?? t.state.someone;
 	const me = $derived(nameOf(meId ?? ''));
 	const hostName = $derived(nameOf(host?.by.singerId ?? ''));
-	const invite = $derived(view === 'you' ? (host?.invite ?? null) : null);
 	// Nothing here is queued, so the short line (#5127).
 	const offlineReason = $derived(offline ? t.state.conn.chip : undefined);
 	const fail = () => toast.fail(t.state.couldntSave);
 
-	// The switches: each tap sends the whole state built on the last one sent, so quick taps on two rows both count
-	// before the room.patch comes back (C-23 §11).
-	// A save's answer stands in for the room until its room.patch lands, so a tap in between (Lock everything) builds
-	// on it rather than on locks that are still stale (#2676).
-	let sent = $state<RoomControl[] | null>(null);
+	// Each tap sends the whole state built on the last one sent, so quick taps on two rows both count before the
+	// room.patch comes back (C-23 §11); a save's answer stands in for the room until its room.patch lands (#2676).
+	let sent = $state<Pick<HostState, 'locks' | 'all'> | null>(null);
 	let seq = 0;
 	let inFlight = 0;
 	let announce = $state('');
 	$effect(() => {
 		void host?.locks;
+		void host?.all;
 		untrack(() => {
 			if (inFlight === 0) sent = null;
 		});
 	});
-	async function setLock(c: RoomControl, on: boolean): Promise<void> {
-		if (!host) return;
+	const now = $derived(sent ?? host);
+	const label = (r: Row) => k.whoLabel(r.id) ?? t.host.control[r.id].label;
+	const isHost = (r: Row) => !!now && (now.all || r.controls.some((c) => now.locks.includes(c)));
+	async function setRow(r: Row, on: boolean): Promise<void> {
+		if (!now) return;
 		const mine = ++seq;
-		const next = withLock(sent ?? host.locks, c, on);
+		const next = rowLock(now, r.controls, on);
 		sent = next;
 		inFlight++;
 		try {
-			const saved = await putLocks(next, host.all);
-			if (mine === seq) sent = saved.locks;
-			// The row's own name ("Editing the line"), not the control's ("The line"), so it reads as the row did.
-			const label = k.lockLabel(c) ?? t.host.control[c].label;
-			announce = on ? k.announceLocked(label) : k.announceUnlocked(label);
+			const saved = await putLocks(next.locks, next.all);
+			if (mine === seq) sent = { locks: saved.locks, all: saved.all };
+			announce = on ? k.announceLocked(label(r)) : k.announceUnlocked(label(r));
 		} catch (e) {
 			if (mine === seq) sent = null;
 			throw e;
@@ -85,73 +73,13 @@
 			inFlight--;
 		}
 	}
-	async function setAll(on: boolean): Promise<void> {
-		if (!host) return;
-		const wasAll = host.all;
-		// Undo flips only Lock everything back, over the single locks as they are when it runs (D-40), so one toggled
-		// inside the window stays; `sent` covers a save whose room.patch hasn't landed yet (#2676).
-		const saved = await putLocks(sent ?? host.locks, on);
-		toast.undo(on ? t.toast.host.allOn : t.toast.host.allOff, {
-			kind: 'local',
-			run: () => void putLocks(sent ?? host?.locks ?? saved.locks, wasAll).catch(fail)
-		});
-	}
-	const locked = (c: RoomControl) => !!host && (host.all || (sent ?? host.locks).includes(c));
 
-	// Hand over host: a shallow entry with no URL of its own (AR-32); Back closes it.
-	const handOpen = $derived(page.state.sheet === HAND_OVER_SHEET);
-	// C-23: those here, minus you (app.js:1226); a phone that's away isn't here, so it can't answer the invite.
-	const candidates = $derived(
-		party.here
-			.filter((p) => p.singerId !== meId)
-			.flatMap((p) => party.personView(p.singerId) ?? [])
-			.filter((v) => !v.away)
-	);
-	let picking = $state(false);
-	async function pick(id: string): Promise<void> {
-		if (picking || offline) return;
-		picking = true;
-		const sentTo = await handOver(id);
-		picking = false;
-		if (sentTo === 'gone') {
-			toast.info(t.toast.host.expired(nameOf(id)));
-			return closeOverlay();
-		}
-		if (!sentTo) return fail();
-		toast.info(t.toast.host.inviteSent(nameOf(id)));
-		closeOverlay();
-	}
-	// One DELETE per invite: a second tap's 410 would say Couldn't save after the cancelled toast.
-	let cancelling = false;
-	async function cancel(): Promise<void> {
-		if (!invite || cancelling) return;
-		const name = nameOf(invite.to.singerId);
-		cancelling = true;
-		const ok = await cancelInvite(invite.id);
-		cancelling = false;
-		if (ok) toast.info(t.toast.host.inviteCancelled(name));
-		else fail();
-	}
-
-	// An invite this phone sent, until the room's host changes: then whether the invitee took it (C-23 §7).
-	let waitingFor = $state<string | null>(null);
-	$effect(() => {
-		const h = host;
-		untrack(() => {
-			if (h && h.by.singerId === meId) waitingFor = h.invite?.to.singerId ?? null;
-			else if (waitingFor && h?.by.singerId === waitingFor) {
-				toast.info(t.toast.host.accepted(nameOf(waitingFor)));
-				waitingFor = null;
-			} else waitingFor = null;
-		});
-	});
-
-	// Stop being host: the confirm's yes, then /room in this entry's place, so Back never reopens Host controls as the
-	// host (C-23 §6). Its Undo puts back the same locks within 5 s (D-40).
+	// Stop being host: asked in its row, then /room in this entry's place, so Back never reopens the page as the host
+	// (C-23 §6). Its Undo puts back the same locks within 5 s (D-40).
 	async function stop(): Promise<void> {
-		if (!host) return;
+		if (!host || offline) return;
 		const restore = await stopHost(host);
-		if (!restore) throw new Error('stop');
+		if (!restore) return fail();
 		toast.undo(t.toast.host.stopped, {
 			kind: 'local',
 			run: () => void restoreHost(restore).then((ok) => ok || fail())
@@ -166,91 +94,26 @@
 		toast.info(t.toast.host.asked(hostName, me, t.host.take.beingHost));
 	}
 
-	// The parity pairs' `?state=hand-over` and `confirm-stophost` press Hand over host and Stop being host on load, once
-	// this phone is host: opened from onMount, before the room was in, the sheet never showed.
-	pressOnLoad('hand-over', '[data-region="host-actions"] a[href]', () => view === 'you');
-	pressOnLoad('confirm-stophost', '[data-region="host-actions"] button[data-ask]', () => view === 'you');
+	// The parity pairs' `?state=confirm-stophost` asks Stop being host on load, once this phone is host.
+	pressOnLoad('confirm-stophost', '[data-region="host-actions"] [data-confirm-row]', () => view === 'you');
 </script>
 
-<!-- R5-59: no HOST badge in the title; the status plate says it. -->
-<RoomShell title={k.title} back="/room" control={null} screen="C-23">
+<RoomShell title={t.room.hub.who} back="/room" control={null} screen="C-23">
 	{#if view === 'you' && host}
-		<section class="col" data-region="host-status">
-			<StatusPlate
-				tone="ok"
-				icon={Host}
-				lead={k.youAre(sinceTime(host.since)).lead}
-				text={k.youAre(sinceTime(host.since)).text +
-					(lockCount(host) ? k.nLocked(lockCount(host), LOCK_ORDER.length) : k.nothingLocked)}
-			/>
-			{#if invite}
-				<StatusPlate
-					tone="warn"
-					icon={Clock}
-					lead={k.pending(nameOf(invite.to.singerId)).lead}
-					text={k.pending(nameOf(invite.to.singerId)).text}
-					id="host-pending"
-					data-region="host-pending"
-				>
-					{#snippet action()}
-						<Button variant="quiet" size="mini" disabled={offline} onclick={cancel} data-cancel-invite>
-							{t.state.cancel}
-						</Button>
-					{/snippet}
-				</StatusPlate>
-			{/if}
-		</section>
-
-		<section data-region="host-actions">
-			<SettingsGroup title={t.singer.host}>
-				<SettingsRow
-					label={t.host.hand.title}
-					icon={People}
-					control={{
-						kind: 'navigate',
-						href: resolve('/room/host'),
-						onnavigate: (e) => {
-							e.preventDefault();
-							openSheet('', HAND_OVER_SHEET);
-						}
-					}}
-					disabled={!!invite || !candidates.length}
-					describedBy={invite ? 'host-pending' : undefined}
-					disabledReason={offlineReason ?? (candidates.length ? undefined : k.handNobody)}
-				/>
-				<SettingsRow
-					label={t.confirm.stopHost.yes}
-					icon={Close}
-					control={{
-						kind: 'destructive',
-						confirm: {
-							title: t.confirm.stopHost.title,
-							body: t.confirm.stopHost.body,
-							confirmLabel: t.confirm.stopHost.yes,
-							icon: Close,
-							danger: true,
-							offline,
-							onconfirm: stop
-						}
-					}}
-					disabledReason={offlineReason}
-				/>
-			</SettingsGroup>
-		</section>
-
 		<section data-region="host-locks">
-			<SettingsGroup title={k.groupLocks} info={k.locksNote(me)}>
-				<SettingsRow
-					label={k.allLabel}
-					control={{ kind: 'toggle', checked: host.all, onchange: setAll }}
-					disabledReason={offlineReason}
-				/>
-				<!-- Lean: under Lock everything a row is on and disabled, with no helper. -->
-				{#each LOCK_ORDER as c (c)}
+			<SettingsGroup flat>
+				{#each WHO_ROWS as r (r.id)}
 					<SettingsRow
-						label={k.lockLabel(c) ?? t.host.control[c].label}
-						control={{ kind: 'toggle', checked: locked(c), onchange: (v) => setLock(c, v) }}
-						disabled={host.all}
+						label={label(r)}
+						control={{
+							kind: 'segmented',
+							value: isHost(r) ? 'host' : 'anyone',
+							options: [
+								{ value: 'anyone', label: t.room.areas.skipAnyone },
+								{ value: 'host', label: t.singer.host }
+							],
+							onchange: (v) => setRow(r, v === 'host')
+						}}
 						disabledReason={offlineReason}
 					/>
 				{/each}
@@ -258,20 +121,14 @@
 			<p class="vh" role="status">{announce}</p>
 		</section>
 
-		<section data-region="host-line">
-			<SettingsGroup title={t.host.control.line.label}>
-				<!-- #4654: under "The line", the row is its count, not a second "The line". -->
-				<SettingsRow
-					label={k.waiting(party.lineOrder.length)}
-					icon={Queue}
-					control={{
-						kind: 'navigate',
-						href: '/line',
-						onnavigate: (e) => {
-							e.preventDefault();
-							openDrawer('line');
-						}
-					}}
+		<section data-region="host-actions">
+			<SettingsGroup flat>
+				<SettingsConfirmRow
+					label={t.confirm.stopHost.yes}
+					question={t.confirm.stopHost.title}
+					keep={t.state.cancel}
+					act={t.confirm.inRow.stopAct}
+					onconfirm={stop}
 				/>
 			</SettingsGroup>
 		</section>
@@ -302,27 +159,9 @@
 	{/if}
 </RoomShell>
 
-{#if view === 'you'}
-	<ResponsiveSheet open={handOpen} title={t.host.hand.title} size="tall" onclose={closeOverlay} data-region="hand-over">
-		<ul class="picks" role="list">
-			{#each candidates as p (p.id)}
-				<li><PersonPick person={p} here={p.here} disabled={picking || offline} onpick={pick} /></li>
-			{/each}
-		</ul>
-	</ResponsiveSheet>
-{/if}
-
 <style>
 	.col {
 		display: grid;
 		gap: var(--enc-space-lg);
-	}
-	/* The prototype's `.whoq`. */
-	.picks {
-		display: grid;
-		gap: var(--enc-space-2xs);
-		margin: 0;
-		padding: 0;
-		list-style: none;
 	}
 </style>

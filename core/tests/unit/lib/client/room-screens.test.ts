@@ -1,7 +1,7 @@
 // C-08 §5: each screen card's tag and fix strip, and a screen's name before it has one.
 import { describe, expect, test } from 'bun:test';
 import type { Screen } from '$lib/contract';
-import { cardOf, nameOf, showsLabel } from '$lib/client/room/screens';
+import { SHOWS, cardOf, nameOf, showsLabel } from '$lib/client/room/screens';
 
 const at = '2026-12-05T20:00:00Z';
 const tv: Screen = {
@@ -64,9 +64,12 @@ describe('nameOf / showsLabel', () => {
 	});
 	test('the three layouts', () => {
 		expect(['all', 'board', 'words'].map((s) => showsLabel(s as Screen['shows']))).toEqual([
-			'Everything',
+			'Lyrics and line',
 			'Up next board',
-			'Words only'
+			'Lyrics'
 		]);
+	});
+	test("ENC-NGSET-005: Show's segments, the spec's two first, the board short", () => {
+		expect(SHOWS.map((s) => showsLabel(s, true))).toEqual(['Lyrics and line', 'Lyrics', 'Up next']);
 	});
 });

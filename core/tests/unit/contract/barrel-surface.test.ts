@@ -141,6 +141,9 @@ const EXPECTED = [
 	'REMOVE_UNDO_MS',
 	'RING_SIZE',
 	'ROOM_CONTROLS',
+	// #6222: the controls a host may grant one person through a lock.
+	'GRANTABLE_CONTROLS',
+	'isGrantable',
 	// What each room control covers, for the server's gates and the phone's locks alike (contract/controls.ts, #5852).
 	'SONG_CONTROLS',
 	'controlNeeded',

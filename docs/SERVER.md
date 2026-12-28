@@ -1635,7 +1635,7 @@ room (API-07).
 - **The ten room controls** (`ROOM_CONTROLS`, `src/lib/contract/roles.ts`): `playback`, `skip`, `sound`, `line`,
   `people`, `screens`, `settings`, `crates`, `phases`, `night`. `canRoom(actor, room, control, now)` is the one rule, shared
   by the server and the snapshot: no host, yes; the host, yes; otherwise `locked` when `all` or the control is in
-  `locks`. The server asks it through `roomGate(app, singerId, control)` (`src/lib/server/rooms/room-gate.ts`), which
+  `locks`, unless the host granted this person that control ([Per-person grants](#per-person-grants)). The server asks it through `roomGate(app, singerId, control)` (`src/lib/server/rooms/room-gate.ts`), which
   first needs a singer joined to the active room (`locals.caller.singer`); its HTTP refusals are `401 not_joined` and
   `403 locked` with `detail.host`, the host's singer id. On `/ws` a locked line op or `play.*` op is answered
   `reject` with code `locked`.
@@ -1709,6 +1709,35 @@ room (API-07).
 - **The TV seat follows it.** A tap on any `/tv` takes the seat, as the room's TV, only while both `screens` and
   `skip` are open and "Who can skip" is Everyone (`tapNamesTv`, DL-BLD-65); otherwise it moves nothing and the tab
   stays a copy, so a guest cannot seat their own tab to get around a skip lock.
+
+#### Per-person grants
+
+#6222 (C-11 "Sam can"). The host may let one person use **Skip**, or **Key and guide**, while it is locked. Only
+`skip` and `sound` are grantable (`GRANTABLE_CONTROLS`, `src/lib/contract/roles.ts`).
+
+- **On disk.** A `room_grants` row per (room, singer, control). `RoomRepository.host(id)` adds them to `HostState` as
+  `grants: { [singerId]: controls }`, absent when nobody holds one.
+- **The rule.** `canRoom()` answers yes for a locked control (a single lock or Lock everything) when it is grantable
+  and `host.grants[actor]` holds it. A grant opens nothing else, and a hand-written row naming another control opens
+  nothing. A grant changes nothing while its control is open.
+- **`PUT /api/room/people/{singerId}/grants { controls }`** → `ApiOk<{ controls }>`, through `hostWrite`, so it reads
+  the singer from the session and shares the host write cap. The whole set each time, so a repeat is the same state,
+  and `[]` clears it. Refusals:
+  - `401 not_joined`: a phone that hasn't joined, or an admin session alone (API-07).
+  - `403 forbidden`: anyone but the host, an admin session riding with a guest's session included.
+  - `400 bad_request`: `controls` missing or not an array, naming anything but `skip` and `sound`, or the host
+    granting themselves.
+  - `404 not_found`: someone not in the room now, here or away (one who left or was removed, or another room's).
+- **A copied cookie.** A guest's copied session cookie is that guest: it can use what the host granted them, and
+  writes no grant, lock or host (`403`). A host's copied cookie is the host, as for every other host write; grants
+  add no new reach (at most `skip` and `sound`, and they end with this host).
+- **What phones see.** The host's sockets carry everyone's grants; anyone else's carry only their own, and a TV's
+  none (`hostFor`, `realtime/room-snapshot.ts`), so nobody learns whom the host trusts. Each change sends the deltas
+  (`roomChanged()`, no notice), so the person's `capabilities` move with it.
+- **They end with the host.** Stop being host, its Undo (the locks come back, the grants don't), a hand-over's
+  accept, a take-over after a release, the admin's release, and the host's delete all leave none.
+- **They end with the person.** Leave, a removal (`doLeave`), and their delete take that person's; a removal's Undo
+  doesn't bring them back.
 
 ### Night phases
 
@@ -2247,8 +2276,8 @@ are PR 3 ([FRONTEND.md](FRONTEND.md#your-night)); the TV's come later. `src/lib/
   the server went with ENC-YOU-090.
 - **Sung before and your stats** (NEW-05, NEW-06; ENC-NGBE-003/-005). Both read the rows `GET /api/me/nights`
   lists (`keptHistory`: ended nights, sung, none with Keep off), so the three can never disagree.
-  `GET /api/me/songs` is each song you sang once, latest first, with `lastSungAt` and the `keyShift` and
-  `guideLevel` your next add of it would use. `GET /api/me/stats` is `{ songs, nights, cheers }`: sung turns,
+  `GET /api/me/songs` is each song you sang once, latest first, with `lastSungAt`, `timesSung` and the `keyShift`
+  and `guideLevel` your next add of it would use. `GET /api/me/stats` is `{ songs, nights, cheers }`: sung turns,
   distinct nights, and the cheers in people on them, the You hero's "23 songs · 6 nights · 214 cheers".
 - **Remembered key and guide** (D-37, NEW-05). `line.add` with no key or guide of its own, and Sung before, both
   take them from `rememberedFor` (`songs/remembered.ts`): the `song_prefs` row you saved for the song, else the
@@ -2343,7 +2372,7 @@ Proposal 29, PR 4. "Show the night" shows the room's recap on the TV (T-11; [The
   failed turn doesn't block it, and the phone's row disables on the same rule. It answers `404 not_found` with
   `detail.reason: empty` when nothing counts as sung tonight ([The recap](#the-recap)). Otherwise it answers
   `ApiOk<{ recap }>` and holds the TV's T-11 "So far" (D-21, `soFarMs`), which the room broadcast carries. Nothing
-  plays it on its own: the phone's Room hub calls it from Tonight's moments (`HubAreas`).
+  plays it on its own: the phone's Room settings calls it from Tonight (`RoomSettings`).
 - **What the room saw.** Tonight is the room's performance turns (`recapNow`, `nights.recapTurns`, looking back
   48 hours), cut to the latest run with no 6-hour gap that ends within 6 hours of now (`tonightPlays`), as
   [Tonight's turns](#the-recap) says. The singer-free `plays` log is read only for Up for grabs (`upForGrabsFor`).

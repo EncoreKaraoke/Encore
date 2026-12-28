@@ -36,7 +36,7 @@ async function sing(maya: Page, world: World, query: string): Promise<void> {
 	await openBrowseFromHome(maya);
 	await maya.locator(SEL.search).fill(query);
 	const row = maya.locator(SEL.songRow).filter({ hasText: new RegExp(query, 'i') });
-	await row.locator(SEL.singAction).first().click();
+	await row.locator(SEL.singAction).first().press('Enter');
 	// Leaving before the Add has taken would drop it. Wait as `queueReady` does.
 	await expect(row.locator(SEL.added).first()).toBeVisible({ timeout: 15_000 });
 }

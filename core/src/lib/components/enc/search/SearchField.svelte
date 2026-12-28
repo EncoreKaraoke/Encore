@@ -121,7 +121,9 @@
 	/* #4778: "Song or artist" fits at 320. An empty field has no Clear, so its end padding is the small one
 	   (`.clears` below gives Clear its room back). Past that it ends in "…" while the field hasn't focus; Chromium
 	   clips a focused input's text, and G-06 focuses the field on arrival, hence the room. */
+	/* A search input's native look paints its fill square past the pill's corners (seen on Search's hero). */
 	.field :global(input.encore-field) {
+		appearance: none;
 		padding-left: calc(var(--enc-space-base) + var(--enc-size-icon-sm) + var(--enc-space-sm));
 		padding-right: var(--enc-space-xs);
 		text-overflow: ellipsis;

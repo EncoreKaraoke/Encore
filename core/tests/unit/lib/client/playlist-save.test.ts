@@ -56,8 +56,11 @@ test('G-15 §7: the song’s item in the list the server answered with', () => {
 test('#5288: a remove offers Undo only with the server’s token; one already gone elsewhere offers none', () => {
 	expect(removeUndo('tok')).toEqual({ op: 'undo', undo: 'tok' });
 	expect(removeUndo(undefined)).toBeNull();
-	// The sheet shows the Removed from toast only when there is an Undo to give it.
-	const sheet = readFileSync(join(import.meta.dir, '../../../../src/lib/client/playlists/SaveSheet.svelte'), 'utf8');
+	// The sheet and the Save page show the Removed from toast only when there is an Undo to give it (SaveState).
+	const sheet = readFileSync(
+		join(import.meta.dir, '../../../../src/lib/client/playlists/save-state.svelte.ts'),
+		'utf8'
+	);
 	expect(sheet).toMatch(/else if \(back\)\s*toast\.undo\(\s*t\.playlist\.toast\.removedFrom/);
 });
 
@@ -68,11 +71,14 @@ test('#5297, #5299: a refused tick or Undo says why: too many tries, too late fo
 	expect(refusalOf('undo_expired')).toEqual({ text: t.state.couldntSave });
 	expect(undoRefusalOf('undo_expired')).toEqual({ text: t.toast.tooLate(t.toast.why.ranOut), info: true });
 	expect(undoRefusalOf('rate_limited')).toEqual({ text: t.errors.rate_limited });
-	// The failed Undo's toast is said in the sheet itself.
-	const sheet = readFileSync(join(import.meta.dir, '../../../../src/lib/client/playlists/SaveSheet.svelte'), 'utf8');
+	// The failed Undo's toast is said by the lists' own state (SaveState), for the sheet and the Save page.
+	const sheet = readFileSync(
+		join(import.meta.dir, '../../../../src/lib/client/playlists/save-state.svelte.ts'),
+		'utf8'
+	);
 	expect(sheet).toMatch(/if \(answer !== 'duplicate'\) \{\s*const say = undoRefusalOf\(answer\)/);
 	// An untick of a row still holding the placeholder reads the lists, never sends `remove 'pending'`.
-	expect(sheet).toMatch(/if \(was === PENDING_ITEM\) return void \(online && load\(\)\);/);
+	expect(sheet).toMatch(/if \(was === PENDING_ITEM\) return void \(this\.online && this\.load\(\)\);/);
 });
 
 test('#4964 (DL-BLD-191): ticks still waiting on this phone show over the server’s lists', () => {
