@@ -58,17 +58,18 @@ test.describe('previewed', () => {
 		const empty = sam.locator(`${PAGE} [data-region="people-empty"]`);
 		await expect(empty).toContainText('Only you so far');
 		await expect(empty.locator('p')).toHaveCount(0);
-		// C-09's sheet over this page; Done is Back to it.
+		// ENC-NGSET-090: Screens pushed with Add a screen open in its row; Back is People. A tap before hydration opens
+		// nothing, so it taps again only while People is still up.
 		const code = empty.getByRole('button', { name: 'Show the join code' });
-		const sheet = sam.locator('[data-screen="C-09"]');
+		const add = sam.locator('[data-region="screen-add"]');
 		await expect(async () => {
-			await code.click();
-			await expect(sheet).toBeVisible({ timeout: 1_000 });
+			if (/\/room\/people$/.test(sam.url())) await code.click();
+			await expect(add).toBeVisible({ timeout: 1_000 });
 		}).toPass({ timeout: 15_000 });
-		await expect(sam).toHaveURL(/\/room\/screens\/add$/);
-		await sheet.getByRole('button', { name: 'Done' }).click();
+		await expect(sam).toHaveURL(/\/room\/screens$/);
+		await sam.goBack();
 		await expect(sam).toHaveURL(/\/room\/people$/);
-		await expect(sheet).toBeHidden();
+		await expect(empty).toBeVisible();
 	});
 
 	test('C-10-AT-07: as host your row says Host; locked, the plate and the rows stay links', async ({ world }) => {

@@ -1,4 +1,4 @@
-// C-09's invite while Add a screen is open, for its sheet (PartyAddScreen) and Screens' in-row add (ENC-NGSET-005):
+// C-09's invite while Add a screen is open in Screens' row (ENC-NGSET-005):
 // it fetches the invite (D-41) once online and again as it expires, and a screen that wasn't there when it opened is
 // the one that joined (§11). Made during a component's init, so its effects live and end with that component.
 import { untrack } from 'svelte';
