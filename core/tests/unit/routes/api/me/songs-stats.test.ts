@@ -152,8 +152,8 @@ test('AT-BE-03: Sung before shows each song once, latest first, at the key and g
 	app.clock += NIGHT_GAP_MS;
 	const { songs } = await data(listSongs(event('/api/me/songs', 'GET', p)));
 	expect(songs.map((s: { song: { id: string } }) => s.song.id)).toEqual(['m1', 'm2']);
-	expect(songs[0]).toMatchObject({ song: { title: 'Song m1' }, keyShift: -1, guideLevel: 0.2 });
-	expect(songs[1]).toMatchObject({ keyShift: 0, guideLevel: null });
+	expect(songs[0]).toMatchObject({ song: { title: 'Song m1' }, keyShift: -1, guideLevel: 0.2, timesSung: 2 });
+	expect(songs[1]).toMatchObject({ keyShift: 0, guideLevel: null, timesSung: 1 });
 	expect(songs[0].lastSungAt).toBeGreaterThan(songs[1].lastSungAt);
 });
 

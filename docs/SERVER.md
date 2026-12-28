@@ -2269,8 +2269,8 @@ are PR 3 ([FRONTEND.md](FRONTEND.md#your-night)); the TV's come later. `src/lib/
   the server went with ENC-YOU-090.
 - **Sung before and your stats** (NEW-05, NEW-06; ENC-NGBE-003/-005). Both read the rows `GET /api/me/nights`
   lists (`keptHistory`: ended nights, sung, none with Keep off), so the three can never disagree.
-  `GET /api/me/songs` is each song you sang once, latest first, with `lastSungAt` and the `keyShift` and
-  `guideLevel` your next add of it would use. `GET /api/me/stats` is `{ songs, nights, cheers }`: sung turns,
+  `GET /api/me/songs` is each song you sang once, latest first, with `lastSungAt`, `timesSung` and the `keyShift`
+  and `guideLevel` your next add of it would use. `GET /api/me/stats` is `{ songs, nights, cheers }`: sung turns,
   distinct nights, and the cheers in people on them, the You hero's "23 songs · 6 nights · 214 cheers".
 - **Remembered key and guide** (D-37, NEW-05). `line.add` with no key or guide of its own, and Sung before, both
   take them from `rememberedFor` (`songs/remembered.ts`): the `song_prefs` row you saved for the song, else the

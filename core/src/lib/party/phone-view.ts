@@ -57,6 +57,6 @@ export {
 export { MAX_ADD_MANY } from '$lib/contract/crates';
 export { songOf } from '$lib/contract/song-of';
 export type { EndedView } from '$lib/contract/night';
-export type { MeNights, MeSongs, MeStats, NightSummary } from '$lib/contract/nights';
+export type { MeNights, MeSongs, MeStats, NightSummary, SongPrefs } from '$lib/contract/nights';
 export { SCREEN_NAME_MAX, type ScreenInvite, type ScreenShows } from '$lib/contract/screens';
 export { GRANTABLE_CONTROLS, type GrantableControl } from '$lib/contract/roles';
