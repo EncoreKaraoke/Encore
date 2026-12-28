@@ -107,7 +107,7 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
-	test('H-05-AT-09: Skip locked by the host reads its lock, opens "Skip is locked"; Pause still works', async ({
+	test('H-05-AT-09, AT-SET-23: Skip locked by the host reads its lock, toasts "Hana locked this"; Pause still works', async ({
 		world
 	}) => {
 		test.setTimeout(120_000);
@@ -125,7 +125,8 @@ test.describe('previewed', () => {
 		const skip = pb(fay, 'Skip: locked by Hana. Ask Hana');
 		await expect(skip).toBeVisible();
 		await skip.click();
-		await expect(fay.getByRole('dialog', { name: 'Skip is locked' })).toBeVisible();
+		await expect(fay.locator(TOAST)).toContainText('Hana locked this');
+		await expect(fay.getByRole('dialog', { name: 'Skip is locked' })).toHaveCount(0);
 		await worker.stop();
 	});
 
@@ -296,10 +297,9 @@ test.describe('previewed', () => {
 		await expect(pb(fay, 'Resume')).toBeVisible();
 		await fay.waitForTimeout(400);
 		await pb(fay, /^Skip: locked/).click();
-		await expect(fay.getByRole('dialog', { name: 'Skip is locked' })).toBeVisible();
+		await expect(fay.locator(TOAST)).toContainText('locked this');
 		await fay.waitForTimeout(700);
 		await fay.screenshot({ path: `${dir}/locked-390.png` });
-		await fay.keyboard.press('Escape');
 		await fay.waitForTimeout(500);
 		await fay.locator('[data-region="room-row"]').getByRole('button').click();
 		await expect(fay.getByRole('dialog', { name: 'Room', exact: true })).toBeVisible();

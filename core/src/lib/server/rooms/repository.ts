@@ -4,11 +4,18 @@ import { randomInt } from 'node:crypto';
 import { and, asc, eq, isNull, ne } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { readOnce } from '../db/row-cache';
-import { nights, queueEntries, roomLocks, rooms } from '../db/schema';
+import { nights, queueEntries, roomGrants, roomLocks, rooms } from '../db/schema';
 import { closeEnding, openNight, type OpenNight } from '../nights/open-night-repository';
 import { InviteRepository } from './invite-repository';
 import { ulid, CODE_ALPHABET, CODE_LENGTH } from '../../contract';
-import { ROOM_CONTROLS, type HostState, type PersonRef, type RoomControl } from '../../contract/roles';
+import {
+	GRANTABLE_CONTROLS,
+	ROOM_CONTROLS,
+	type GrantableControl,
+	type HostState,
+	type PersonRef,
+	type RoomControl
+} from '../../contract/roles';
 import type { Phase, PhasePending } from '../../contract/state';
 
 // The join-code vocabulary lives in $lib/contract/room-code, so the phone's six-segment entry rejects exactly the characters this server rejects, with no second copy to drift.
@@ -70,6 +77,47 @@ export class RoomRepository {
 				.insert(roomLocks)
 				.values([...new Set(locks)].map((control) => ({ roomId: id, control })))
 				.run();
+	}
+
+	/** #6222: who the host lets through a lock, by singer, in GRANTABLE_CONTROLS order; a hand-written unknown control
+	 *  is dropped. Undefined when nobody holds one, so a host with none reads as before. Kept like {@link #locks}. */
+	#grants(id: string): Record<string, GrantableControl[]> | undefined {
+		const rows = readOnce(this.#db, `room_grants:${id}`, () =>
+			this.#db
+				.select({ singerId: roomGrants.singerId, control: roomGrants.control })
+				.from(roomGrants)
+				.where(eq(roomGrants.roomId, id))
+				.all()
+		);
+		const out: Record<string, GrantableControl[]> = {};
+		for (const singer of new Set(rows.map((r) => r.singerId))) {
+			const held = GRANTABLE_CONTROLS.filter((c) => rows.some((r) => r.singerId === singer && r.control === c));
+			if (held.length) out[singer] = held;
+		}
+		return Object.keys(out).length ? out : undefined;
+	}
+
+	/** #6222: what this person may use through a lock is exactly `controls` (none clears them). */
+	setGrants(id: string, singerId: string, controls: readonly GrantableControl[]): void {
+		this.#db.transaction(() => {
+			this.#db
+				.delete(roomGrants)
+				.where(and(eq(roomGrants.roomId, id), eq(roomGrants.singerId, singerId)))
+				.run();
+			if (controls.length)
+				this.#db
+					.insert(roomGrants)
+					.values([...new Set(controls)].map((control) => ({ roomId: id, singerId, control })))
+					.run();
+		});
+	}
+
+	/** #6222: every grant in the room goes (the host changed), or one person's (they left or were removed). */
+	clearGrants(id: string, singerId?: string): void {
+		const where = singerId
+			? and(eq(roomGrants.roomId, id), eq(roomGrants.singerId, singerId))
+			: eq(roomGrants.roomId, id);
+		this.#db.delete(roomGrants).where(where).run();
 	}
 
 	/** Whether a room other than `roomId` has turn `turnId` in its line on disk: phones mint turn ids (#5706). */
@@ -201,11 +249,13 @@ export class RoomRepository {
 	host(id: string): HostState | null {
 		const row = this.#row(id);
 		if (!row?.hostSingerId) return null;
+		const grants = this.#grants(id);
 		return {
 			by: { singerId: row.hostSingerId },
 			since: new Date(row.hostSince ?? 0).toISOString(),
 			locks: this.#locks(id),
-			all: row.hostLockAll
+			all: row.hostLockAll,
+			...(grants && { grants })
 		};
 	}
 
@@ -223,7 +273,11 @@ export class RoomRepository {
 				.where(and(eq(rooms.id, id), isNull(rooms.hostSingerId)))
 				.returning({ id: rooms.id })
 				.all();
-			if (rows.length) this.#setLocks(id, r.locks);
+			// The locks come back; the grants don't (#6222): Undo restores no one's reach through them.
+			if (rows.length) {
+				this.#setLocks(id, r.locks);
+				this.clearGrants(id);
+			}
 			return rows.length > 0;
 		});
 	}
@@ -238,7 +292,10 @@ export class RoomRepository {
 				.where(and(eq(rooms.id, id), isNull(rooms.hostSingerId)))
 				.returning({ id: rooms.id })
 				.all();
-			if (taken.length) this.#setLocks(id, []);
+			if (taken.length) {
+				this.#setLocks(id, []);
+				this.clearGrants(id);
+			}
 		});
 		const host = this.host(id)!;
 		return { host, taken: host.by.singerId !== singerId };
@@ -252,7 +309,7 @@ export class RoomRepository {
 		});
 	}
 
-	/** No host, and its locks go with it. */
+	/** No host, and its locks and grants go with it. */
 	releaseHost(id: string): void {
 		this.#db.transaction(() => {
 			this.#db
@@ -261,6 +318,7 @@ export class RoomRepository {
 				.where(eq(rooms.id, id))
 				.run();
 			this.#setLocks(id, []);
+			this.clearGrants(id);
 		});
 		// Every pending hand-over goes with the host (D-02).
 		this.invites.endInvites(id, 'cancelled');
@@ -312,9 +370,13 @@ export class RoomRepository {
 		);
 	}
 
-	/** Hand host to `singerId` (an accepted invite): `since` restarts, and the room's locks stay as they were. */
+	/** Hand host to `singerId` (an accepted invite): `since` restarts, the room's locks stay as they were, and the old
+	 *  host's grants end (#6222): the new host starts with none. */
 	handHost(id: string, singerId: string, now: number): HostState {
-		this.#db.update(rooms).set({ hostSingerId: singerId, hostSince: now }).where(eq(rooms.id, id)).run();
+		this.#db.transaction(() => {
+			this.#db.update(rooms).set({ hostSingerId: singerId, hostSince: now }).where(eq(rooms.id, id)).run();
+			this.clearGrants(id);
+		});
 		return this.host(id)!;
 	}
 

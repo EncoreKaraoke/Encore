@@ -1,12 +1,10 @@
 // C-23 §7, D-40: the inviter's phone hears a declined or expired hand-over as `event host.invite-answer`, on any page;
 // the invitee's, one voided by its inviter leaving or stopping hosting as `host.invite-cancelled { reason: 'stale' }`.
-// Declined offers Ask someone else, which opens Hand over host on /room/host. An accept needs no event: the room's
-// host changes, and /room/host says so (C-23 §7).
+// Declined offers Ask someone else, which opens People (each person's Make host, ENC-NGSET-008). An accept needs no
+// event: the room's host changes, and Room settings says so (C-23 §7).
 import type { ServerFrame } from '$lib/contract/socket';
 import { t } from '$lib/copy';
 import { toast } from '$lib/components/enc/toast/toast';
-
-export const HAND_OVER_SHEET = 'hand-over';
 
 export function inviteAnswerToast(f: ServerFrame, nameOf: (singerId: string) => string, askElse: () => void): boolean {
 	if (f.t !== 'event') return false;

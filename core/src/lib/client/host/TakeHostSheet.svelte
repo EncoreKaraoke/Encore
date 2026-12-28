@@ -14,6 +14,7 @@
 	import Host from '$lib/components/enc/icons/Host.svelte';
 	import People from '$lib/components/enc/icons/People.svelte';
 	import LockPlate from './LockPlate.svelte';
+	import { here } from '$lib/client/wide/here';
 	import { askHost, lockCount, sinceTime, takeHost, takeHostView, undoTakeHost, type TakeOutcome } from './take-host';
 
 	interface Props {
@@ -117,7 +118,7 @@
 <ResponsiveSheet bind:open={open} title={title} size="auto" onclose={close} data-region="take-host" data-view={view}>
 	<div class="body" data-region="take-host-body">
 		{#if view === 'none'}
-			<p class="small">{k.quietLift(graceMinutes)}</p>
+			<p class="small">{here(k.quietLift(graceMinutes))}</p>
 		{:else if view === 'other'}
 			<LockPlate lock={null} title={locks ? k.locked(hostName, locks) : k.nothingLocked} body="" />
 		{:else}

@@ -26,7 +26,7 @@ test.describe('previewed', () => {
 		).toHaveAttribute('href', /\/you\/account$/);
 	});
 
-	test('G-12-AT-10, AT-07: each line is named by name and count, art hidden; Tab goes the lines, New playlist, Keep', async ({
+	test('G-12-AT-10, AT-07: each line is named by name and count, art hidden; Tab goes New playlist, the lines, Keep', async ({
 		world
 	}) => {
 		const page = await world.openPhone('Bo');
@@ -40,18 +40,19 @@ test.describe('previewed', () => {
 		await expect(lines.nth(1)).toHaveAccessibleName('Road trip, 0 songs');
 		await expect(lines.nth(0)).toHaveAttribute('href', /\/playlists\/.+/);
 		await expect(lines.nth(0).locator('.stack')).toHaveAttribute('aria-hidden', 'true');
-		await page.getByRole('heading', { level: 1, name: 'Your playlists' }).focus();
+		await page.getByRole('heading', { level: 1, name: 'Playlists' }).focus();
+		// ENC-NGYOU-002: "+ New playlist ›" heads the list.
+		await page.keyboard.press('Tab');
+		await expect(page.getByRole('button', { name: 'New playlist' })).toBeFocused();
 		await page.keyboard.press('Tab');
 		await expect(lines.nth(0)).toBeFocused();
 		await page.keyboard.press('Tab');
 		await expect(lines.nth(1)).toBeFocused();
 		await page.keyboard.press('Tab');
-		await expect(page.getByRole('button', { name: 'New playlist' })).toBeFocused();
-		await page.keyboard.press('Tab');
 		await expect(page.getByRole('link', { name: 'Keep for next time' })).toBeFocused();
 	});
 
-	test('#4238: opening a playlist focuses its heading, and Back focuses "Your playlists"', async ({ world }) => {
+	test('#4238: opening a playlist focuses its heading, and Back focuses "Playlists"', async ({ world }) => {
 		const page = await world.openPhone('Bo');
 		await make(page, 'Road trip');
 		await page.goto('/playlists');
@@ -59,7 +60,7 @@ test.describe('previewed', () => {
 		await expect(page).toHaveURL(/\/playlists\/.+/);
 		await expect(page.getByRole('heading', { level: 1, name: 'Road trip' })).toBeFocused();
 		await page.goBack();
-		await expect(page.getByRole('heading', { level: 1, name: 'Your playlists' })).toBeFocused();
+		await expect(page.getByRole('heading', { level: 1, name: 'Playlists' })).toBeFocused();
 	});
 
 	test('G-12-AT-09, AT-08: offline, the lists saved on this phone still show and New playlist waits; nothing animates', async ({

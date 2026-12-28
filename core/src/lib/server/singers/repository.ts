@@ -2,7 +2,7 @@
 
 import { and, eq, gte, inArray, isNull, lte, notInArray, or, sql } from 'drizzle-orm';
 import type { DB } from '../db/index';
-import { participants, roomLocks, rooms } from '../db/schema';
+import { participants, roomGrants, roomLocks, rooms } from '../db/schema';
 import { capText, ulid, type Singer, type Slot } from '../../contract';
 import { hashToken, mintSessionToken } from './session-token';
 import { publicSinger } from './public-singer';
@@ -12,10 +12,11 @@ export { SESSION_COOKIE, hashToken, mintSessionToken, readSessionToken } from '.
 export { publicSinger } from './public-singer';
 
 /** A host's delete blanks `rooms.host_singer_id` (`SET NULL`); the locks they set go with them (#5429), as on a
- *  release, so a room with no host holds none, nor its Lock everything. */
+ *  release, so a room with no host holds none, nor its Lock everything, nor a grant (#6222). */
 function dropHostlessLocks(db: Pick<DB, 'delete' | 'select' | 'update'>): void {
 	const hostless = db.select({ id: rooms.id }).from(rooms).where(isNull(rooms.hostSingerId));
 	db.delete(roomLocks).where(inArray(roomLocks.roomId, hostless)).run();
+	db.delete(roomGrants).where(inArray(roomGrants.roomId, hostless)).run();
 	db.update(rooms)
 		.set({ hostLockAll: false })
 		.where(and(isNull(rooms.hostSingerId), eq(rooms.hostLockAll, true)))

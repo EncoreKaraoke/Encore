@@ -275,7 +275,8 @@ async function coldLoad(browser: Browser, world: World, host: Page, cpu: number)
 				}
 		}).observe({ type: 'layout-shift', buffered: true });
 		new MutationObserver((_, mo) => {
-			if (document.querySelector('[data-region="screen-list"] a')) {
+			// ENC-NGSET-005: a row is a button that opens in place.
+			if (document.querySelector('[data-region="screen-list"] [data-screen-id] > button')) {
 				w.__firstRow = performance.now();
 				mo.disconnect();
 			}
@@ -284,7 +285,7 @@ async function coldLoad(browser: Browser, world: World, host: Page, cpu: number)
 	if (cpu > 1) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: cpu });
 	// C-08 (#2821): the host's Screens page is /room/screens.
 	await page.goto('/room/screens');
-	await expect(page.locator('[data-region="screen-list"] a').first()).toBeVisible();
+	await expect(page.locator('[data-region="screen-list"] [data-screen-id] > button').first()).toBeVisible();
 	await page.waitForTimeout(2_500);
 	const m = await page.evaluate(() => {
 		const w = window as unknown as { __cls: number; __firstRow: number | null; __shifts: string[] };

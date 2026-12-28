@@ -18,6 +18,7 @@ import { TEST_HOST_KEY } from '../../world/core';
 import { goOffline, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { en } from '$lib/copy/en';
+import { deviceWords } from '$lib/components/enc/device-words';
 import { t as adminEn } from '$lib/copy/en-admin';
 
 const SIZES = [
@@ -69,7 +70,22 @@ const NIGHTS: MeNights = {
 };
 const json = (data: unknown) => ({ contentType: 'application/json', body: JSON.stringify({ ok: true, data }) });
 
-const door = (page: Page, name: string) => page.locator(YOU).getByRole('link', { name: new RegExp(`^${name}`) });
+/** AT-W-29: a string about this device, as the page's shell says it ("this device" on the canvas, from 600 px). */
+const said = (page: Page, s: string) => (page.viewportSize()!.width >= 600 ? deviceWords(s) : s);
+const door = (page: Page, name: string) =>
+	page.locator(`:is(${YOU}, [data-screen="profile"])`).getByRole('link', { name: new RegExp(`^${said(page, name)}`) });
+/** ENC-NGSET-011: an exit asked in its row (NG-069): the row, its question, and Cancel puts the row back. */
+async function askThenCancel(page: Page, screen: string, row: string, ask: string) {
+	await page
+		.locator(`[data-screen="${screen}"]`)
+		.getByRole('button', { name: new RegExp(`^${said(page, row)}`) })
+		.click({ timeout: 10_000 });
+	const open = page.locator('[data-confirm-row="open"]');
+	await expect(open).toContainText(said(page, ask));
+	await expect(page.locator(':is([role="dialog"], [role="alertdialog"])')).toHaveCount(0);
+	await open.getByRole('button', { name: /^(Cancel|Stay)$/ }).click();
+	await expect(open).toHaveCount(0);
+}
 const SKIP = 'Who can skip a song';
 
 for (const size of SIZES)
@@ -79,24 +95,8 @@ for (const size of SIZES)
 			await page.setViewportSize(size);
 			return page;
 		}
-		// A destructive row's confirm: a sheet on the phone, asked in the row on the canvas (ENC-NGW-002); Cancel closes it.
-		async function confirmThenCancel(page: Page, c: { title: string; yes: string }) {
-			if (size.width > 600) {
-				const pair = page.locator('[data-region="confirm-pair"]');
-				await expect(pair).toContainText(c.title);
-				await expect(pair.locator('[data-confirm]')).toHaveText(c.yes);
-				await pair.locator('[data-cancel]').click();
-				await expect(pair).toHaveCount(0);
-				return;
-			}
-			const sheet = page.locator('[data-region="confirm"]');
-			await expect(sheet.getByRole('heading', { name: c.title })).toBeVisible();
-			await expect(sheet.getByRole('button', { name: c.yes })).toBeVisible();
-			await sheet.getByRole('button', { name: en.state.cancel }).click();
-			await expect(sheet).toHaveCount(0);
-		}
 
-		test('flow 15: the map → You and its doors: Name and colour, Account, Your nights, Phone settings, Help and about, Room settings', async ({
+		test('flow 15: the map → You and its doors: Name and colour, Account, Your nights, and Profile’s Help and about', async ({
 			world
 		}) => {
 			test.setTimeout(120_000);
@@ -109,16 +109,15 @@ for (const size of SIZES)
 					: page.locator('[data-region="nowbar"]').getByRole('link', { name: en.nav.you, exact: true }).first();
 			await you.click();
 			await expectScreen(page, 'G-29');
-			for (const [name, path, id] of [
-				['Name and colour', '/you/name', 'G-30'],
-				['Account', '/you/account', 'G-31'],
-				['Your nights', '/you/nights', 'G-33'],
-				['Phone settings', '/you/phone', 'G-35'],
-				['Help and about', '/you/help', 'G-36'],
-				['Room settings', '/room', 'C-01']
+			// ENC-NGSET-011: Phone settings' switches are Profile's own rows now, and Help and about is Profile's door.
+			for (const [from, name, path, id] of [
+				['/you', 'Name and colour', '/you/name', 'G-30'],
+				['/you', 'Account', '/you/account', 'G-31'],
+				['/you', 'Your nights', '/you/nights', 'G-33'],
+				['/profile', 'Help and about', '/you/help', 'G-36']
 			] as const)
-				await test.step(`You → ${name}`, async () => {
-					await page.goto('/you');
+				await test.step(`${from} → ${name}`, async () => {
+					await page.goto(from);
 					await door(page, name).click();
 					await expect(page).toHaveURL(new RegExp(`${path}$`));
 					await expectScreen(page, id);
@@ -130,20 +129,14 @@ for (const size of SIZES)
 				await expect(adminDoor).toBeVisible();
 				await expect(adminDoor).toContainText("The box's admin");
 			});
-			await test.step('Leave, Log out: each with a confirm', async () => {
+			await test.step("Profile's Leave and Account's Log out: each asked in its row", async () => {
 				// Log out is a kept account's row.
 				expect((await page.request.post('/api/me/keep')).ok()).toBe(true);
-				for (const [row, c] of [
-					['Leave the room', en.confirm.leave],
-					['Log out on this phone', en.confirm.logout]
-				] as const) {
-					await page.goto('/you');
-					await page
-						.locator(YOU)
-						.getByRole('button', { name: new RegExp(`^${row}`) })
-						.click({ timeout: 10_000 });
-					await confirmThenCancel(page, c);
-				}
+				await page.goto('/profile');
+				// "Leave <the room's name>?"
+				await askThenCancel(page, 'profile', 'Leave ', 'Leave ');
+				await page.goto('/you/account');
+				await askThenCancel(page, 'G-31', en.you.home.logout, en.confirm.logout.title);
 			});
 		});
 
@@ -179,7 +172,7 @@ for (const size of SIZES)
 				await expectScreen(page, 'G-31');
 				await page
 					.locator('[data-screen="G-31"]')
-					.getByRole('link', { name: new RegExp(`^${en.you.account.loginElsewhere}`) })
+					.getByRole('link', { name: new RegExp(`^${said(page, en.you.account.loginElsewhere)}`) })
 					.click();
 				await expect(page).toHaveURL(/\/you\/account\/password$/);
 				await expectScreen(page, 'G-32');
@@ -193,13 +186,9 @@ for (const size of SIZES)
 				await expectScreen(page, 'G-34');
 			});
 
-			await test.step('Delete history: its confirm', async () => {
-				await page.goto('/you');
-				const row = page
-					.locator(`${YOU} [data-row="delhist"]`)
-					.getByRole('button', { name: new RegExp(`^${en.you.home.delhist}`) });
-				await row.click({ timeout: 10_000 });
-				await confirmThenCancel(page, en.confirm.delhist);
+			await test.step('Delete history: asked in its row on Account', async () => {
+				await page.goto('/you/account');
+				await askThenCancel(page, 'G-31', en.you.home.delhist, en.confirm.delhist.title);
 			});
 		});
 
@@ -209,30 +198,27 @@ for (const size of SIZES)
 			test.setTimeout(120_000);
 			await world.openPhone('Priya');
 			const page = await phone(world, 'Sam');
-			// The hub's own list, at every width (#6090: the split view's is gone).
+			// ENC-NGSET-003: the room group, at every width. Phases, Lyrics, On screen and Sound fold into Turns and TV
+			// and sound with ENC-NGSET-004 and -009; Who can do what is the host's.
 			const area = (label: string) =>
 				page
-					.locator('[data-region="room-hub-areas"]')
+					.locator('[data-region="room-group"]')
 					.getByRole('link', { name: new RegExp(`^${label}`) })
 					.filter({ visible: true })
 					.first();
 
-			await test.step('Ready for tonight: the checks', async () => {
+			await test.step('Room settings: no Ready for tonight card', async () => {
 				await page.goto('/room');
 				await expectScreen(page, 'C-01');
-				await expect(page.locator('[data-screen="C-01"] [data-region="checks"]')).toBeVisible();
+				await expect(page.locator('[data-region="room-settings"]')).toBeVisible();
+				await expect(page.getByText(en.room.checks.heading)).toHaveCount(0);
 			});
-			const ar = en.room.areas;
 			for (const [label, path, id] of [
-				[en.room.turns.title, '/room/turns', 'C-02'],
-				[en.host.control.phases.label, '/room/phases', 'C-07'],
-				[en.host.control.people.label, '/room/people', 'C-10'],
+				[en.room.hub.tvSound, '/room/tv', 'C-TV'],
+				[en.host.control.screens.label, '/room/screens', 'C-08'],
 				[en.host.control.crates.label, '/room/crates', 'C-12'],
-				[ar.lyrics, '/room/tv/lyrics', 'C-04'],
-				[en.room.behind.title, '/room/tv/behind', 'C-05'],
-				[ar.onScreen, '/room/tv/screen', 'C-06'],
-				[ar.sound, '/room/sound', 'C-03'],
-				[en.host.control.screens.label, '/room/screens', 'C-08']
+				[en.line.everyone, '/room/people', 'C-10'],
+				[en.room.turns.title, '/room/turns', 'C-02']
 			] as const)
 				await test.step(`Room settings → ${label}`, async () => {
 					await page.goto('/room');
@@ -242,11 +228,13 @@ for (const size of SIZES)
 				});
 
 			await test.step('Screens → Add a screen', async () => {
+				await page.goto('/room/screens');
 				await page
 					.locator('[data-screen="C-08"] [data-region="room-actions"]')
 					.getByRole('button', { name: en.room.addScreen.title })
 					.click();
-				await expectScreen(page, 'C-09');
+				// ENC-NGSET-005: Add a screen opens in its row, not the C-09 sheet.
+				await expect(page.locator('[data-screen="C-08"] [data-region="screen-add"]')).toBeVisible();
 			});
 
 			await test.step('People → a person: Remove from the room', async () => {
@@ -262,23 +250,23 @@ for (const size of SIZES)
 
 			await test.step('nobody is host → Take host: its sheet', async () => {
 				await page.goto('/room');
-				// The hub's one Take host is the host card's button (lean).
-				// The text, not /^…/: the card button's raw text starts with the space after its icon.
+				// With no host, the page's first row is Take host.
 				await page
-					.locator('[data-region="host-card"] button')
-					.filter({ hasText: en.host.take.yes, visible: true })
+					.locator('[data-region="room-settings"]')
+					.getByRole('button', { name: en.host.take.yes })
+					.filter({ visible: true })
 					.first()
 					.click();
 				await expect(page.locator('[data-region="take-host"]')).toBeVisible();
 			});
 
-			await test.step('the host → Host controls: a lock per control, Lock everything', async () => {
+			await test.step('the host → Who can do what: seven Anyone / Host rows (Lock everything is Room settings’)', async () => {
 				expect((await page.request.post('/api/room/host')).status()).toBe(200);
 				await page.goto('/room/host');
 				await expectScreen(page, 'C-23');
 				const locks = page.locator('[data-screen="C-23"] [data-region="host-locks"]');
-				await expect(locks.getByText(en.host.ctl.allLabel, { exact: true })).toBeVisible();
-				await expect(locks.getByRole('switch').nth(1)).toBeVisible();
+				await expect(locks.getByRole('group')).toHaveCount(7);
+				await expect(locks.getByText(en.host.ctl.allLabel, { exact: true })).toHaveCount(0);
 			});
 
 			await test.step('the host → a person: Make host', async () => {
@@ -318,11 +306,11 @@ for (const size of SIZES)
 			const page = await phone(world, 'Sam');
 			await page.goto('/you/account');
 			await expectScreen(page, 'G-31');
-			const keep = page.locator('[data-screen="G-31"]').getByRole('switch', { name: en.you.account.keep });
+			const keep = page.locator('[data-screen="G-31"]').getByRole('switch', { name: said(page, en.you.account.keep) });
 			await keep.click();
 			await expect(keep).toHaveAttribute('aria-checked', 'true');
 			await expect(page.locator('[data-screen="G-31"] [data-region="account-state"]')).toHaveText(
-				en.you.account.stateKept
+				said(page, en.you.account.stateKept)
 			);
 		});
 
@@ -338,7 +326,7 @@ for (const size of SIZES)
 			});
 			await page.goto('/you/account');
 			await expectScreen(page, 'G-31');
-			const keep = page.locator('[data-screen="G-31"]').getByRole('switch', { name: en.you.account.keep });
+			const keep = page.locator('[data-screen="G-31"]').getByRole('switch', { name: said(page, en.you.account.keep) });
 			// Hydrated (G-31 focuses its heading on mount): a click before that sends nothing (#4092).
 			await expect(page.locator('[data-screen="G-31"] h1')).toBeFocused({ timeout: 15_000 });
 			await keep.click();

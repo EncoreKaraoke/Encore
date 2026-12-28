@@ -1,8 +1,8 @@
 // ENC-QA-013 (#2041): flow 13, my playlists (flows/13-playlists.md), step by step on phone viewports, in a real room so
 // every change runs on the server. Create and save: a song's sheet (G-10) → Save to playlist (G-15) → New playlist
 // (G-14) → saved, with the tonight-or-kept line on My playlists (G-12). Use a playlist: My playlists empty, then a
-// playlist (G-13) → Add one song, Add all (G-16), move, remove with Undo, Rename (G-14) and Delete (G-17).
-// Where the flow and the screens differ, the screens win: a song is added from its row's ⋯ (Add to your songs).
+// playlist (G-13) → Add one song, Edit order, remove with Undo, Rename (G-14) and Delete (G-17). Add all is cut
+// (NG-059). Where the flow and the screens differ, the screens win: a song is added from its row's ⋯ (NG-060).
 import type { Page } from '@playwright/test';
 import { test, expect, expectScreen } from '../../world/flow-room';
 import type { World } from '../../world/fixtures';
@@ -13,7 +13,8 @@ import { ops, recordCmds } from './line-edit-room';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const PHONE = { width: 390, height: 844 };
 const TOAST = '[data-sonner-toast][data-removed="false"]';
-const ROWS = '[data-region="songs"] [data-line-row]';
+const ROWS = '[data-region="songs"] > li';
+const MORE = '[data-region="page-header"] [data-more]';
 const G15_ROWS = '[data-screen="G-15"] [data-region="lists"] button';
 
 /** A new playlist `name` holding the demo songs `qs`, made through the API; its id and the song ids, in order. */
@@ -33,7 +34,13 @@ async function playlist(world: World, page: Page, name: string, qs: string[]) {
 	return { id, songIds };
 }
 
-const order = (page: Page) => page.locator(`${ROWS} .open b`).allTextContents();
+const order = (page: Page) => page.locator(`${ROWS} .tx > span:first-child`).allTextContents();
+const rowMenu = (page: Page, at: number) =>
+	page.locator(ROWS).nth(at).getByRole('button', { name: 'Song menu' }).click();
+const headMenu = async (page: Page, item: string) => {
+	await page.locator(MORE).click();
+	await page.getByRole('menu').getByRole('menuitem', { name: item }).click();
+};
 
 test('flow 13: a song worth keeping → Song sheet → Save to playlist → no lists yet → New playlist → Give it a name → Saved to Warm-ups → lasts for tonight', async ({
 	world
@@ -118,7 +125,7 @@ test('flow 13: Playlists with no lists → No playlists yet, New playlist', asyn
 	await expect(page.getByRole('button', { name: 'New playlist' })).toBeVisible();
 });
 
-test('flow 13: a playlist → Add one song, Add all, move, remove with Undo, Rename, Delete with Undo', async ({
+test('flow 13: a playlist → Add one song, Edit order, remove with Undo, Rename, Delete with Undo', async ({
 	world
 }) => {
 	test.setTimeout(180_000);
@@ -143,8 +150,8 @@ test('flow 13: a playlist → Add one song, Add all, move, remove with Undo, Ren
 	const titles = await order(page);
 
 	await test.step('Add on one song → it goes in my picks', async () => {
-		await page.getByRole('button', { name: `More for ${titles[0]}` }).click();
-		await page.getByRole('menu').getByRole('menuitem', { name: 'Add to your songs' }).click();
+		await rowMenu(page, 0);
+		await page.getByRole('menu').getByRole('menuitem', { name: 'Add to the line' }).click();
 		await expect(page.locator(TOAST)).toContainText('Added', { timeout: 10_000 });
 		// The playlist keeps the order the songs went in, so the top row is the first song. The add names the playlist
 		// it came from, which then sorts first (NEW-07).
@@ -158,26 +165,20 @@ test('flow 13: a playlist → Add one song, Add all, move, remove with Undo, Ren
 		});
 	});
 
-	await test.step('Add all → Add all sheet → Add the songs → they play on my turns', async () => {
-		await page.getByRole('button', { name: 'Add all' }).click();
-		await expectScreen(page, 'G-16');
-		await expect(page.getByRole('heading', { level: 2, name: 'Add all of Road trip?' })).toBeFocused();
-		await page
-			.locator('[data-screen="G-16"]')
-			.getByRole('button', { name: /^Add \d+ songs?$/ })
-			.click();
-		await expect(page.locator(TOAST)).toContainText(/added from Road trip/, { timeout: 10_000 });
-	});
-
-	await test.step('move a song → new order saved', async () => {
-		await page.getByRole('button', { name: `More for ${titles[0]}` }).click();
-		await page.getByRole('menu').getByRole('menuitem', { name: 'Move down' }).click();
+	await test.step('⋯ Edit order → move a song with its grip → Done: new order saved', async () => {
+		await headMenu(page, 'Edit order');
+		await page.locator(ROWS).first().locator('.grip').focus();
+		await page.keyboard.press('Space');
+		await page.keyboard.press('ArrowDown');
+		await page.keyboard.press('Space');
 		await expect.poll(() => order(page)).toEqual([titles[1], titles[0], titles[2], titles[3]]);
+		await page.getByRole('button', { name: 'Done' }).click();
+		await expect(page.locator(`${ROWS} .grip`)).toHaveCount(0);
 	});
 
-	await test.step('⋯ Remove → removed from the list, with Undo', async () => {
-		await page.getByRole('button', { name: `More for ${titles[3]}` }).click();
-		await page.getByRole('menu').getByRole('menuitem', { name: 'Remove from Road trip' }).click();
+	await test.step('⋯ Remove from playlist → removed from the list, with Undo', async () => {
+		await rowMenu(page, 3);
+		await page.getByRole('menu').getByRole('menuitem', { name: 'Remove from playlist' }).click();
 		await expect(page.locator(ROWS)).toHaveCount(3);
 		const toast = page.locator(TOAST).filter({ hasText: 'Removed' });
 		await expect(toast).toContainText(`Removed ${titles[3]} from Road trip`);
@@ -186,7 +187,7 @@ test('flow 13: a playlist → Add one song, Add all, move, remove with Undo, Ren
 	});
 
 	await test.step('Rename → Rename sheet → back on the playlist', async () => {
-		await page.getByRole('button', { name: 'Rename' }).click();
+		await headMenu(page, 'Rename');
 		await expectScreen(page, 'G-14');
 		await page.getByRole('textbox', { name: 'Name' }).fill('Warm-ups');
 		await page.getByRole('button', { name: 'Save name' }).click();
@@ -196,9 +197,9 @@ test('flow 13: a playlist → Add one song, Add all, move, remove with Undo, Ren
 	await test.step('Delete → Delete Warm-ups? → My playlists, with Undo', async () => {
 		// Playlist writes are a bucket of 10, one back every 6 s; the setup and the steps above spent it.
 		await page.waitForTimeout(13_000);
-		await page.getByRole('button', { name: 'Delete playlist' }).click();
+		await headMenu(page, 'Delete playlist');
 		await expectScreen(page, 'G-17');
-		await page.getByRole('button', { name: 'Delete it' }).click();
+		await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click();
 		await expect(page).toHaveURL(/\/playlists$/);
 		await expectScreen(page, 'G-12');
 		const toast = page.locator(TOAST).filter({ hasText: 'Deleted' });

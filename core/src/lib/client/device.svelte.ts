@@ -4,6 +4,8 @@ import { browser } from '$app/environment';
 import { SvelteSet } from 'svelte/reactivity';
 import { readDevice, savePrefs, prefsFrom, writeDevice } from '$lib/design/prefs';
 import type { CheckId } from '$lib/contract/checks';
+import type { ShelfId } from '$lib/contract/shelves';
+import { isShelfId } from '$lib/client/discover/discover';
 
 export type HintKey = 'pill-hint' | 'pill-hint-again' | 'drawer-opened' | 'swipe-peek' | 'wait-coach' | 'round-hint';
 
@@ -20,6 +22,8 @@ class Device {
 	hiddenChecks = $state<Record<string, CheckId[]>>({});
 	/** ENC-NGW-001: the wide canvas's Line pane folded, or unset until it is first folded or opened here. */
 	lineFolded = $state<boolean | null>(null);
+	/** AT-W-30: the home shelves this phone turned off in Home shelves ("Just on this device"). */
+	hiddenShelves = new SvelteSet<ShelfId>();
 
 	constructor() {
 		const s = store();
@@ -31,6 +35,9 @@ class Device {
 		if (Array.isArray(rec.seenHints)) for (const k of rec.seenHints) if (typeof k === 'string') this.seenHints.add(k);
 		if (typeof rec.hintSongsAt === 'number') this.hintSongsAt = rec.hintSongsAt;
 		if (typeof rec.lineFolded === 'boolean') this.lineFolded = rec.lineFolded;
+		if (Array.isArray(rec.hiddenShelves)) {
+			for (const id of rec.hiddenShelves) if (isShelfId(id)) this.hiddenShelves.add(id);
+		}
 		if (rec.hiddenChecks && typeof rec.hiddenChecks === 'object') {
 			this.hiddenChecks = rec.hiddenChecks as Record<string, CheckId[]>;
 		}
@@ -51,6 +58,12 @@ class Device {
 	setLineFolded(v: boolean) {
 		this.lineFolded = v;
 		this.#save({ lineFolded: v });
+	}
+	/** AT-W-30's Show on home: this phone only. */
+	setShelfShown(id: ShelfId, shown: boolean) {
+		if (shown) this.hiddenShelves.delete(id);
+		else this.hiddenShelves.add(id);
+		this.#save({ hiddenShelves: [...this.hiddenShelves] });
 	}
 	seeHint(key: HintKey, songCount?: number) {
 		this.seenHints.add(key);

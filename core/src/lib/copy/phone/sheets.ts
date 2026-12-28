@@ -99,11 +99,7 @@ export const toast = {
 		toldNoOpen: (name: string) => `Told ${name}: no thanks.`,
 		inviteExpired: (name: string) => `${name}'s host invite expired.`,
 		// C-23
-		allOn: 'Everything is locked',
-		allOff: 'Lock everything is off',
 		inviteSent: (name: string) => `Invite sent to ${name}`,
-		inviteCancelled: (name: string) => `Invite to ${name} cancelled.`,
-		accepted: (name: string) => `${name} accepted and is the host now`,
 		declined: (name: string) => `${name} said no thanks`,
 		stopped: "You're not the host any more"
 	},
@@ -169,10 +165,15 @@ export const confirm = {
 		yes: 'Stop being host'
 	},
 	// ENC-NGSET-002's in-row confirms and waits (settings.md §5), asked in the row with no sheet (NG-069). Words
-	// that already have a key (End the night, Cancel, Undo, No limit, Name, Save, Add a screen, Add) reuse it.
+	// that already have a key (End the night, Cancel, Undo, Songs in queue, per person, No limit, Name, Save, Add a
+	// screen, Add) reuse it.
 	inRow: {
 		endAct: 'End',
+		stopAct: 'Stop',
 		leave: (room: string) => ({ row: `Leave ${room}`, ask: `Leave ${room}?`, keep: 'Stay', act: 'Leave' }),
+		// Account's Delete your history (settings.md `account-delete`): its row is you.home's, its question
+		// confirm.delhist.title's, Cancel state's. Log out's ask is confirm.logout's title and yes.
+		delhistAct: 'Delete',
 		remove: (name: string) => ({ ask: `Remove ${name} from the room?`, act: 'Remove' }),
 		asked: (host: string) => `Asked ${host}`,
 		takeIn: (left: string) => `You can take it in ${left}`,

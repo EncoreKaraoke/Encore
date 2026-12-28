@@ -36,7 +36,7 @@ import {
 	type Run
 } from './harness';
 import { settledWords, UI_WORDS, WORDS_ANNOTATION, WORDS_TAG } from './words';
-import { PAIRS } from './pairs';
+import { PAIRS as GENERATED } from './pairs';
 import { isOverrideKey } from '../../src/lib/server/dev/fixture-registry';
 import { seedPrototypeLibrary, seedPrototypeReports } from './admin-library';
 import { attachSemantic, attachShots, labelPair } from './report/attach';
@@ -54,6 +54,22 @@ import {
 } from './tv-semantic';
 import { readScreen, settledScreen, TV_SCREEN_MAPS } from './tv-semantic-screens';
 import { soundOn } from '../playwright/world/tv-room';
+
+/** Screens, or single pairs (`${screen} ${name}`), the app removed on purpose (intended diff), whose generated pairs
+ *  no longer run. */
+const SHEET_GONE =
+	"ENC-NGSET-011: You's Leave, Log out and Delete history ask in their rows on Profile and Account (NG-069), so /you opens no confirm sheet";
+const REMOVED = new Map([
+	[
+		'G-35',
+		"ENC-NGSET-011: Phone settings (/you/phone) redirects to Profile; its switches are Profile's rows (AT-SET-26)"
+	],
+	['S-06 Leave (plain)', SHEET_GONE],
+	['S-06 No Undo', SHEET_GONE],
+	['S-06 Wide (centred dialog)', SHEET_GONE]
+]);
+const removed = (p: { screen: string; name: string }) => REMOVED.has(p.screen) || REMOVED.has(`${p.screen} ${p.name}`);
+const PAIRS = GENERATED.filter((p) => !removed(p));
 
 const PROTO = `http://127.0.0.1:${process.env.ENCORE_PARITY_PORT}`;
 
@@ -247,8 +263,6 @@ const BAR_BAND = new Set([
 	'G-18',
 	'G-19',
 	'G-29',
-	// Phone settings reaches under the bar at 320 with the lean copy.
-	'G-35',
 	'G-36',
 	'C-01',
 	'C-03',
@@ -458,6 +472,12 @@ const G22_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar and Waiting's actions pinned above it (AT-01) sit apart from the prototype's, whose actions scroll with the list";
 const MINI_037 =
 	"#5899 (intended diff): the mini-player's NG-037 rule, line 1 the song and line 2 its singer then your status, 62 px tall; the prototype's bar is the older one-line pill (singer · title), 49 px";
+const TABS_NGSH =
+	"#5898 (intended diff): ENC-NGSH-001's tabs Room · Search · You; the prototype's bar is Discover · Playlists · You";
+const FLAT_NGSET_007 =
+	'ENC-NGSET-007 (intended diff): C-11 is flat settings rows, no name-chip head, and Remove from the room asks in its row; the prototype heads the page with the name chip and asks in a sheet';
+const WHO_NGSET_008 =
+	'ENC-NGSET-008 (intended diff): Who can do what is seven Anyone / Host rows with Stop being host asked in its row, Hand over host is the person page’s Make host, and a locked control toasts "Alex locked this"; the prototype has ten lock switches, a Hand over sheet, a Stop alert and the C-24 locked sheet';
 const G34_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar and Save picture pinned above it sit 18 px higher than the prototype's";
 const G34_SING =
@@ -494,12 +514,13 @@ const ROW_ONE_LINE =
 const C05_TILES = "EncoreUI-Assets#34: at 320 each style tile's empty description `<small>` makes it 2.4 px taller";
 const C03_ROWS =
 	"EncoreUI-Assets#34: each (i) row's closed-pop `<small>` makes it 2.4 px taller, so the rows below move";
-// Add a screen pins above the Now bar as the prototype's `.go.stick`, so it rides with the bar's handle inset.
-const C08_PINNED = "#3295's Now bar inset (the 44 px handle) sets Add a screen, pinned above it, ~9 px higher";
-// docs/FRONTEND.md#c-08-screens: the TV's What it shows only says Everything, as D-41 refuses another layout for the seat.
-const C08_MAIN = "D-41: the main TV's What it shows is Everything alone, where the prototype offers all three";
-// Wide, the prototype's cold sheet has no rail or Now bar behind it, and the app's shorter sheet, centred, sits lower.
-const C08_MAIN_WIDE = `${C08_MAIN}; the prototype draws the sheet over an empty page, and the app's shorter sheet sits ~15 px lower`;
+// ENC-NGSET-005 (intended diff): a screen's row opens in place on Screens (AT-SET-16), where the pinned prototype draws
+// C-08's one-screen sheet; a cold `/room/screens/{id}` is Screens with that row open, and an id not there opens nothing.
+const C08_IN_ROW = "ENC-NGSET-005: a screen's row opens in place on Screens; the prototype draws the one-screen sheet";
+// ENC-NGSET-005 (AT-SET-17): Add a screen is the dashed row ending the list and opens there with the invite, where the
+// prototype pins a primary button above the Now bar and opens C-09's sheet over the page.
+const C08_ADD_ROW =
+	'ENC-NGSET-005: Add a screen is a row ending the list, opening in place; the prototype pins a button and a sheet';
 const S04_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1, 18 px over the prototype's md), so Save picture, pinned above it, sits that much higher";
 const G30_BAR =
@@ -611,6 +632,9 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'A-17 with a host:': { p390: A17_ORDER, t768: A17_ORDER, w1024: A17_ORDER, w1280: A17_ORDER },
 	'A-12 With 1 report': { p390: `${ROW_VALUE} (Move all the words)` },
 	'A-12 No report': { p390: `${ROW_VALUE} (Move all the words)` },
+	// ENC-NGSET-011 (settings.md `account`, AT-SET-27): a kept phone's Account ends in Log out on this phone and Delete
+	// your history, asked in their rows; the prototype keeps them on You.
+	'G-31 kept': { p390: "Account's Log out and Delete your history rows (ENC-NGSET-011)" },
 	// The rows that fit at 320 and no wider phone: "Away 12 min" and "Here since 21:10" beside Tonight, and Account's
 	// "Tonight". Each passes at 390, where the prototype keeps them beside too.
 	'C-11 Someone else, no host': { p320: ROW_VALUE },
@@ -915,12 +939,15 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// The tablet's sheet shows Sam's 8th row whole without scrolling; the phones' are short of it and scroll as before.
 	'G-20 Packed, scrolled to 8th': { t768: YOUR_ROW_NEAR },
 	'C-10 Packed': { p390: C10_PACKED, p320: C10_PACKED, t768: C10_PACKED, w1024: C10_PACKED, w1440: C10_PACKED },
-	'C-08 One screen 2': { p390: C08_MAIN, p320: C08_MAIN, t768: C08_MAIN, w1280: C08_MAIN_WIDE },
-	'C-08 Default (TV in sync, Kitchen tablet 0.8 s behind)': {
-		p390: C08_PINNED,
-		p320: C08_PINNED,
-		t768: C08_PINNED
-	},
+	...Object.fromEntries(
+		[
+			['C-08 One screen', C08_IN_ROW],
+			['C-08 One screen 2', C08_IN_ROW],
+			['C-08 Screen gone', C08_IN_ROW],
+			['C-08 Default (TV in sync, Kitchen tablet 0.8 s behind)', C08_ADD_ROW],
+			['C-09 Waiting', C08_ADD_ROW]
+		].map(([k, why]) => [k, { p390: why, p320: why, t768: why, w1024: why, w1280: why }])
+	),
 	// Lean PR 9 (#3548): the Host group's sheets and pages match; these wait for the copy their other half owns.
 	// The hub under the sheet is C-01's no-host card, as C-01's own 320 marks.
 	'C-22 No host: Take host?': { p320: 'Take host wraps under the no-host text at 320 (C-01 §3)' },
@@ -931,7 +958,11 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 // The wide matrix (#2141): at 1024 and 1440 these C pairs' diffs show the same causes as at 1280, so each takes its
 // 1280 reason. C-01 marks its own split widths (splitKnown).
 for (const [k, vps] of [
-	['C-08 One screen 2', ['w1024', 'w1440']],
+	['C-08 One screen', ['w1440']],
+	['C-08 One screen 2', ['w1440']],
+	['C-08 Screen gone', ['w1440']],
+	['C-08 Default (TV in sync, Kitchen tablet 0.8 s behind)', ['w1440']],
+	['C-09 Waiting', ['w1440']],
 	['C-03 Sound works (default)', ['w1024']],
 	['C-03 Split', ['w1024', 'w1440']],
 	['C-13 Default, 7 songs', ['w1024', 'w1440']],
@@ -952,11 +983,82 @@ for (const [k, vps] of [
 	["G-06 Can't make tonight group", ['w1440']]
 ] as const)
 	for (const vp of vps) PHONE_KNOWN[k]![vp] = PHONE_KNOWN[k]!.w1280;
-// #5848 (intended diff): one text size (owner ruling Dec 18). Phone settings (G-35) has no Bigger text row and the
-// prototype still draws it, so the rows below it sit higher. At 1280 it still matches (CI on #5850), and You (G-29)
-// matches wherever it did before (its 320 mark, G29_ROWS, is older).
-const ONE_SIZE = '#5848 one text size (owner ruling Dec 18): Bigger text row removed; the prototype still draws it';
-PHONE_KNOWN['G-35 Default (can buzz)'] = { p390: ONE_SIZE, p320: ONE_SIZE, t768: ONE_SIZE, w1024: ONE_SIZE };
+// ENC-NGSET-003 (intended diff): Room settings is one flat page, Tonight on top, where the prototypes draw C-01's hub
+// (host card, checklist, area list) and the H-03/H-04 checklist, H-09's row and H-10's sheet over it. You (G-29) has no
+// Room settings row, and Discover's pin (G-05) carries the gear to it. The prototypes are pinned, so the pairs differ.
+const ONE_PAGE = 'ENC-NGSET-003: Room settings is one flat page, Tonight on top; the prototype draws the old hub';
+const NO_YOU_ROW = 'ENC-NGSET-003: You has no Room settings row (the gear is its door); the prototype draws it';
+const PIN_GEAR = "ENC-NGSET-003: Discover's pin carries the Room settings gear; the prototype's has none";
+const NO_HUB_SHEET = "ENC-NGSET-003: the old hub's take-host sheet and end-night confirm don't open over /room on load";
+for (const [k, vps, why] of [
+	['C-22 No host: Take host?', ['p390'], NO_HUB_SHEET],
+	['C-22 Someone else is host', ['p390', 'p320'], NO_HUB_SHEET],
+	['C-22 Someone else is host 2', ['p390', 'p320'], NO_HUB_SHEET],
+	['S-06 With the alt action', ['p390'], NO_HUB_SHEET],
+	['C-01 Party on, every check ready, no host', ['p390'], ONE_PAGE],
+	['C-01 No host, 1 box problem', ['p390'], ONE_PAGE],
+	["C-01 You're the host", ['p390', 'p320'], ONE_PAGE],
+	['C-01 Alex is host, Skip locked (shared night)', ['p390', 'p320'], ONE_PAGE],
+	['C-01 Alex locked everything', ['p390', 'p320'], ONE_PAGE],
+	['C-01 Offline', ['p390'], ONE_PAGE],
+	['H-04 All ready, party on', ['p390'], ONE_PAGE],
+	['H-04 Song maker off (box)', ['p390'], ONE_PAGE],
+	['H-04 Lock everything', ['p390', 'p320'], ONE_PAGE],
+	['H-09 Confirm, 1 song waiting', ['p390', 'p320'], ONE_PAGE],
+	['H-09 Confirm, 4 waiting', ['p390', 'p320'], ONE_PAGE],
+	['H-09 Wide', ['p390', 'p320'], ONE_PAGE],
+	['H-10 Sheet, none featured', ['p390', 'p320'], ONE_PAGE],
+	['H-10 Wide', ['p390', 'p320'], ONE_PAGE],
+	['G-29 default, no host, tonight only', ['p390'], NO_YOU_ROW],
+	['G-29 someone-else-host (Alex, 1 locked)', ['p390'], NO_YOU_ROW],
+	['G-29 late phase', ['p390'], NO_YOU_ROW],
+	['G-29 packed (long names)', ['p390'], NO_YOU_ROW],
+	['G-05 Last call', ['p390', 'p320'], PIN_GEAR]
+] as const)
+	for (const vp of vps) (PHONE_KNOWN[k] ??= {})[vp] = why;
+// ENC-NGRM-001: the phone's Room tab is hero B (no pin or search door, Surprise me its own row) and its shelves are
+// EncRail, so every pair drawn on it or over it differs from the old prototype's Discover.
+const ROOM_HERO =
+	'ENC-NGRM-001 (intended diff): the Room tab is hero B with its shelves on the 3.5 rail; the prototype draws the pin';
+for (const k of [
+	'C-25 Expired',
+	'C-25 No invite',
+	'G-05 Swapping a pick',
+	'G-20 Everyone, Sam 3rd',
+	'G-20 Mine (3 songs + failed Zombie)',
+	'G-20 Packed, scrolled to 8th',
+	'G-21 Menu on your first song (Move up disabled, Let others go first present)',
+	'G-27 Compact Clap',
+	'G-28 Who with, nothing picked',
+	'H-05 Compact card',
+	'H-06 Alex host, line open (only Skip locked)',
+	'H-06 No host: every row editable',
+	'H-07 Menu, own row, line locked',
+	"H-07 Menu, someone else's row, no host",
+	'S-01 Discover, browsing',
+	'S-01 Wide'
+])
+	for (const vp of ['p390', 'p320'] as const) (PHONE_KNOWN[k] ??= {})[vp] ??= ROOM_HERO;
+for (const k of ['G-28 No invites', 'G-21 Swap flow at 200 %', 'G-23 On deck, after Priya & Mina at 200 %'])
+	(PHONE_KNOWN[k] ??= {}).p320 ??= ROOM_HERO;
+// ENC-NGYOU-002: the next-gen Playlists and playlist page (you.md, NG-058 to NG-060); the prototypes are pinned.
+const NEW_ROW = '#6208 (intended diff): "+ New playlist ›" heads Playlists; the prototype draws it under the lists';
+const NG_LIST =
+	'#6208 (intended diff): the next-gen playlist page (mosaic, rows with ⋯, header ⋯); the prototype is G-13';
+const NG_ALERT = '#6208 (intended diff): the delete alert says how many songs and Delete; the prototype says Delete it';
+for (const [k, vps, why] of [
+	['G-12 default (3 lists: Road trip 6, Shower songs 4, Maybe one day 3; data.js:30-33)', ['p390'], NEW_ROW],
+	['G-12 late (late-night phase colours)', ['p390'], NEW_ROW],
+	['G-13 late, packed', ['p390'], NG_LIST],
+	['G-17 default', ['p390', 'p320', 'w1440'], NG_ALERT],
+	// ENC-NGYOU-003: Your nights' rows are next-gen flat rows with hairlines (`.rows.flat`); the prototype's are cards.
+	[
+		'G-33 Default (3 nights, switch on)',
+		['p390'],
+		'#6225 (intended diff): flat night rows with hairlines between; the prototype draws a card per night'
+	]
+] as const)
+	for (const vp of vps) (PHONE_KNOWN[k] ??= {})[vp] = why;
 
 /** #5852 PR 13: a part that draws differently from the prototype's wherever it shows, marked once. Each mark names
  *  the part, why, and the pairs (with their sizes) that render it where it moves the page enough to fail; a pair's
@@ -1078,6 +1180,70 @@ const PART_MARKS: { part: string; why: string; runs: [string, (keyof typeof VIEW
 			['G-33 No nights (deleted)', ['p320']],
 			['G-37 After log out / delete', ['p390']],
 			['H-06 From Host controls', ['p320']]
+		]
+	},
+	{
+		// #5898's tab bar, at the phone sizes where its labels fail the tabs region or the page (#6165 CI). Its other
+		// runs pass.
+		part: 'the tab bar (ENC-NGSH-001)',
+		why: TABS_NGSH,
+		runs: [
+			['C-04 Default', ['p390']],
+			['C-05 Default (Song colours)', ['p390']],
+			['C-05 Late phase (no beat pulse)', ['p390']],
+			['C-10 Default (7 here incl. you, Ruth away 12 min)', ['p390']],
+			['C-11 You', ['p320']],
+			['C-23 Hand-over pending', ['p390', 'p320']],
+			['C-23 Host, nothing locked', ['p390', 'p320']],
+			['C-23 Host, nothing locked 2', ['p390', 'p320']],
+			['C-23 Laptop split view', ['p390', 'p320']],
+			['C-23 Someone else is host', ['p390', 'p320']],
+			['G-06 Before typing', ['p390']],
+			['G-06 No match', ['p390']],
+			['G-06 Online loading ("Looking…")', ['p390']],
+			['G-07 Sung tonight', ['p390', 'p320']],
+			['G-07 You sang last time', ['p390', 'p320']],
+			['G-08 Last call (late)', ['p390', 'p320']],
+			['G-09 Default (peak: Belters first)', ['p390', 'p320']],
+			['G-09 Late (Last call first)', ['p390', 'p320']],
+			['G-12 late (late-night phase colours)', ['p320']],
+			['G-13 an "In your songs" row', ['p390']],
+			['G-13 default', ['p390']],
+			['G-13 empty (new list)', ['p390']],
+			['G-13 gone', ['p390']],
+			['G-13 late, packed', ['p320']],
+			['G-31 has login', ['p390']],
+			['G-33 No nights (deleted)', ['p390']],
+			['G-36 Default (all closed)', ['p390', 'p320']],
+			['H-05 Who can skip: Only the singer', ['p320']],
+			['H-06 From Host controls', ['p390']],
+			['S-04 Playlist rows (3)', ['p390', 'p320']],
+			['S-04 Tiles grid (crates)', ['p390', 'p320']],
+			['S-04 Shelves of tiles (Discover)', ['p390', 'p320']]
+		]
+	},
+	{
+		// #6226's flat C-11, at the phone sizes where it fails the page (#6226 CI). Its other runs pass; You @p320
+		// keeps its own mark above.
+		part: 'the flat person page (ENC-NGSET-007)',
+		why: FLAT_NGSET_007,
+		runs: [
+			['C-11 You', ['p390']],
+			['C-11 Confirm', ['p390', 'p320', 'w1440']]
+		]
+	},
+	{
+		// #6123's Who can do what, Make host and locked toast, at the phone sizes where they fail the page. The wide
+		// runs open the panel and pass.
+		part: 'Who can do what and the locked toast (ENC-NGSET-008)',
+		why: WHO_NGSET_008,
+		runs: [
+			['C-23 Hand over sheet', ['p390', 'p320']],
+			['C-23 Stop being host', ['p390', 'p320']],
+			['C-24 Locked control → sheet', ['p390', 'p320']],
+			['C-24 Host away (quiet)', ['p390', 'p320']],
+			['H-05 C-24 sheet', ['p390', 'p320']],
+			['H-05 C-24 sheet 2', ['p390', 'p320']]
 		]
 	}
 ];
@@ -1344,7 +1510,6 @@ const AT_PAIRS: Record<string, { at: string; sizes?: Vp[] }> = {
 	),
 	'S-04 Shelves of tiles (Discover)': { at: 'S-04-AT-04' },
 	'S-08 Removed by Alex': { at: 'S-08-AT-05' },
-	'S-06 Leave (plain)': { at: 'S-06-AT-04' },
 	'S-09 Default': { at: 'S-09-AT-04' },
 	'S-10 base route': { at: 'S-10-AT-04' },
 	'S-11 Default': { at: 'S-11-AT-04' }
@@ -1376,9 +1541,6 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	...Object.fromEntries(
 		MATRIX_AXES.flatMap(([k, panel, why = PREP_CLOCK]) => panel.map((vp) => [`${k} panel @${vp}`, { why }]))
 	),
-	// #5848 (intended diff): beside the open panel G-35's page at 1024 is narrower than at 1280 (PHONE_KNOWN's ONE_SIZE);
-	// at 1280 and 1440 the panel runs pass (#5881).
-	'G-35 Default (can buzz) panel @w1024': { why: ONE_SIZE },
 	'G-29 late phase panel': IDLE_PANEL,
 	'G-30 packed (long names) panel': { why: G30_FIRST },
 	'G-34 Tonight, last call panel': IDLE_PANEL,
@@ -1417,6 +1579,10 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	'G-10 Last call, might not make it panel @w1280': { why: IDLE_PLAY },
 	'G-15 last call panel @w1024': { why: IDLE_PLAY },
 	'G-15 last call panel @w1280': { why: IDLE_PLAY },
+	// #6208: the delete alert's words, as at 390 and 320 (PHONE_KNOWN), with the panel open.
+	'G-17 default panel @w1024': { why: NG_ALERT },
+	'G-17 default panel @w1280': { why: NG_ALERT },
+	'G-17 default panel @w1440': { why: NG_ALERT },
 	...Object.fromEntries(
 		(['w1024', 'w1280', 'w1440'] as const).map((vp) => [`G-10 Can't make tonight panel @${vp}`, { why: G10_ALT_ROW }])
 	),
@@ -1526,6 +1692,23 @@ async function sheetIn(page: Page, proto: Page): Promise<void> {
 	await page.getByRole('dialog').or(page.getByRole('alertdialog')).first().waitFor({ timeout: SETTLE_MS });
 	await still(page);
 }
+
+/** Confirms the app asks in their row (ENC-NGSET-007, -008), where the prototype opens a sheet: the open row is waited
+ *  for, not a dialog. */
+const IN_ROW_CONFIRM = new Set(['C-11 Confirm', 'C-23 Stop being host']);
+async function rowAsks(page: Page): Promise<void> {
+	await page.locator('[data-confirm-row="open"]').first().waitFor({ timeout: SETTLE_MS });
+	await still(page);
+}
+/** Sheets the prototype opens that the app no longer has (ENC-NGSET-008): Hand over host is the person page's Make
+ *  host, and a locked control toasts. The page under them is compared, still, with no sheet waited for. */
+const NO_APP_SHEET = new Set([
+	'C-23 Hand over sheet',
+	'C-24 Locked control → sheet',
+	'C-24 Host away (quiet)',
+	'H-05 C-24 sheet',
+	'H-05 C-24 sheet 2'
+]);
 
 /** `page`'s fonts, settled at the front with a bound, for a held load: its document never finishes loading (S-04-AT-04
  *  @p320 hung main's CI, #5838). This page is behind the prototype's, so it may draw no frame to settle `fonts.ready`
@@ -1680,7 +1863,12 @@ const panelSkip = (pair: Pair): string | undefined =>
 
 const PASSED = 'passes unmarked in the Dec 15 nightly (49482285399)';
 const MINI_WIDE = "unmarked: the mini-player's mark is the phone's; at 1024 and 1280 the pair passes on #6091's CI";
+const TABS_WIDE = "unmarked: the tab bar's mark is the phone's; at 1024 and 1280 the pair passes on #6165's CI";
 const NO_STRIP = "skipped in the Dec 15 nightly: the prototype's moment has no Now bar strip";
+const ONE_PAGE_WIDE = "unmarked: ENC-NGSET-003's mark is the phone's; at 1024 and 1280 the pair passes on #6189's CI";
+const ROOM_WIDE = "unmarked: ENC-NGRM-001's hero is the phone's; from 37.5em the Room tab keeps the canvas's pin";
+const WHO_WIDE =
+	"unmarked: ENC-NGSET-008's mark is the phone's; from 37.5em a client pair is the canvas, which runs at phone sizes only (ENC-NGW-001)";
 const W1440 = ['@w1440'];
 const W1440_ALL = ['@w1440', '@w1440 panel'];
 const WIDE_ALL = ['@w1024 panel', '@w1280 panel', ...W1440_ALL];
@@ -1688,15 +1876,38 @@ const PANEL_ALL = ['@w1024 panel', '@w1280 panel', '@w1440 panel'];
 /** #5753: runs only the nightly's matrix makes of a pair marked at 100 % that need no mark: the pair (as its title
  *  starts, without `app `), why, and each run it covers (`@w1440 panel`), so a new matrix run still needs a look. */
 const MATRIX_UNMARKED: [string, string, string[]][] = [
+	['G-05 Swapping a pick', ROOM_WIDE, WIDE_ALL],
+	['G-20 Everyone, Sam 3rd', ROOM_WIDE, W1440_ALL],
+	['G-20 Mine (3 songs + failed Zombie)', ROOM_WIDE, W1440_ALL],
+	['G-21 Menu on your first song (Move up disabled, Let others go first present)', ROOM_WIDE, W1440_ALL],
+	['G-27 Compact Clap', ROOM_WIDE, W1440_ALL],
+	['H-05 Compact card', ROOM_WIDE, W1440_ALL],
+	['H-06 Alex host, line open (only Skip locked)', ROOM_WIDE, W1440_ALL],
+	['H-06 No host: every row editable', ROOM_WIDE, W1440_ALL],
+	['H-07 Menu, own row, line locked', ROOM_WIDE, W1440_ALL],
+	["H-07 Menu, someone else's row, no host", ROOM_WIDE, W1440_ALL],
+	['S-01 Discover, browsing', ROOM_WIDE, PANEL_ALL],
+	['S-01 Wide', ROOM_WIDE, PANEL_ALL],
 	['C-03 Sound works (default)', PASSED, W1440],
 	['C-05 Default (Song colours)', PASSED, W1440],
 	['C-05 Late phase (no beat pulse)', PASSED, W1440],
 	['C-06 Default', PASSED, W1440],
 	['C-06 Late phase', PASSED, W1440],
-	['C-08 Default (TV in sync, Kitchen tablet 0.8 s behind)', PASSED, W1440],
 	['C-11 Someone else, no host', PASSED, W1440],
 	['C-11 Away person', PASSED, W1440],
 	['C-22 No host: Take host?', PASSED, W1440],
+	['C-22 Someone else is host', ONE_PAGE_WIDE, W1440],
+	['C-22 Someone else is host 2', ONE_PAGE_WIDE, W1440],
+	['C-23 Stop being host', WHO_WIDE, W1440],
+	['C-24 Locked control → sheet', WHO_WIDE, W1440],
+	['C-24 Host away (quiet)', WHO_WIDE, W1440],
+	['H-05 C-24 sheet', WHO_WIDE, W1440_ALL],
+	['H-05 C-24 sheet 2', WHO_WIDE, W1440_ALL],
+	['H-09 Confirm, 1 song waiting', ONE_PAGE_WIDE, W1440],
+	['H-09 Confirm, 4 waiting', ONE_PAGE_WIDE, W1440],
+	['H-09 Wide', ONE_PAGE_WIDE, W1440],
+	['H-10 Sheet, none featured', ONE_PAGE_WIDE, W1440],
+	['H-10 Wide', ONE_PAGE_WIDE, W1440],
 	['C-24 Locked control in place (drawer)', PASSED, W1440],
 	['C-24 Locked ⋯ items / Room sheet', 'passes in the Dec 19 nightly: the Room sheet covers the line (#5881)', W1440],
 	['G-05 Default (Sam not in line)', PASSED, PANEL_ALL],
@@ -1735,11 +1946,6 @@ const MATRIX_UNMARKED: [string, string, string[]][] = [
 	['G-29 someone-else-host (Alex, 1 locked)', PASSED, WIDE_ALL],
 	['G-29 late phase', PASSED, ['@w1440']],
 	['G-29 packed (long names)', PASSED, WIDE_ALL],
-	[
-		'G-35 Default (can buzz)',
-		'passes at 1280 without its Bigger text row (#5850 CI); 1440 is wider, and so are both beside the panel (#5881)',
-		['@w1440', '@w1280 panel', '@w1440 panel']
-	],
 	['G-30 default', PASSED, WIDE_ALL],
 	['G-31 not kept', PASSED, WIDE_ALL],
 	['G-34 Past night (with a duet)', PASSED, WIDE_ALL],
@@ -1790,8 +1996,33 @@ const MATRIX_UNMARKED: [string, string, string[]][] = [
 	['G-31 kept', MINI_WIDE, WIDE_ALL],
 	['G-33 Default (3 nights, switch on)', MINI_WIDE, WIDE_ALL],
 	['G-33 No nights (deleted)', MINI_WIDE, WIDE_ALL],
-	['H-06 From Host controls', MINI_WIDE, W1440_ALL]
+	['H-06 From Host controls', MINI_WIDE, W1440_ALL],
+	// #5898 part-marks these at phone sizes only (the tab bar); its PR's wide runs pass (#6165 CI).
+	['C-11 You', TABS_WIDE, W1440],
+	['C-23 Hand-over pending', TABS_WIDE, W1440],
+	['C-23 Host, nothing locked', TABS_WIDE, W1440],
+	['C-23 Host, nothing locked 2', TABS_WIDE, W1440],
+	['C-23 Laptop split view', TABS_WIDE, W1440],
+	['C-23 Someone else is host', TABS_WIDE, W1440],
+	['G-05 Last call', TABS_WIDE, W1440],
+	['G-07 Sung tonight', TABS_WIDE, WIDE_ALL],
+	['G-07 You sang last time', TABS_WIDE, WIDE_ALL],
+	['G-08 Last call (late)', TABS_WIDE, W1440],
+	['G-09 Default (peak: Belters first)', TABS_WIDE, WIDE_ALL],
+	['G-09 Late (Last call first)', TABS_WIDE, W1440],
+	['G-12 late (late-night phase colours)', TABS_WIDE, W1440],
+	['G-13 late, packed', TABS_WIDE, W1440],
+	['G-36 Default (all closed)', TABS_WIDE, WIDE_ALL],
+	['H-05 Who can skip: Only the singer', TABS_WIDE, W1440_ALL],
+	['S-04 Playlist rows (3)', TABS_WIDE, PANEL_ALL],
+	['S-04 Tiles grid (crates)', TABS_WIDE, PANEL_ALL]
 ];
+
+test('each removed screen or pair still has generated pairs, so its REMOVED row is not stale', () => {
+	expect(
+		[...REMOVED.keys()].filter((k) => !GENERATED.some((p) => p.screen === k || `${p.screen} ${p.name}` === k))
+	).toEqual([]);
+});
 
 // #5753: a screen PR that marks a pair at 100 % meets the runs only the nightly's matrix makes of it here, on the PR.
 test('every run only the matrix makes of a pair marked at 100 % has a mark or a MATRIX_UNMARKED reason', () => {
@@ -2022,7 +2253,9 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 			}
 			test.skip(panel && !!panelSkip(pair), panelSkip(pair));
 			if (panel) await openPanel(page, proto);
-			if (!tv) await sheetIn(page, proto);
+			if (IN_ROW_CONFIRM.has(`${pair.screen} ${pair.name}`)) await rowAsks(page);
+			else if (NO_APP_SHEET.has(`${pair.screen} ${pair.name}`)) await still(page);
+			else if (!tv) await sheetIn(page, proto);
 			if (pair.mode === 'visual') {
 				// The prototype's screenshot, taken in this run, is the expected file (QA-04).
 				const base = `${pair.screen}-${pair.name.replace(/\W+/g, '-')}-${vp}${axis.replace(/ /g, '-')}`;

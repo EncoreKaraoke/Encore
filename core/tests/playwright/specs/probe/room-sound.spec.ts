@@ -49,12 +49,9 @@ test.describe('previewed', () => {
 	}) => {
 		await world.openTv();
 		const sam = await world.openPhone('Sam');
+		// ENC-NGSET-003: Room settings has no Sound row until ENC-NGSET-009, so the page is entered by URL.
 		await sam.goto('/room');
-		await sam
-			.getByRole('link', { name: /^Sound and output/ })
-			.first()
-			.click();
-		await expect(sam).toHaveURL(/\/room\/sound$/);
+		await sam.goto('/room/sound');
 		const sent = sam.waitForRequest((r) => r.url().endsWith('/api/room/checks/sound/test') && r.method() === 'POST');
 		await sam.getByRole('button', { name: s.test.play }).click();
 		await sent;
@@ -103,9 +100,8 @@ test.describe('previewed', () => {
 		expect((await settingsOf(sam)).audioOutput).toBe('soundbar');
 	});
 
-	test('C-03-AT-09: locked, the plate shows and Play waits with its reason; the same test on /room still works', async ({
-		world
-	}) => {
+	// ENC-NGSET-003: the "same test on /room" half went with C-01's checklist.
+	test('C-03-AT-09: locked, the plate shows and Play waits with its reason', async ({ world }) => {
 		await world.openTv();
 		const alex = await world.openPhone('Alex');
 		expect((await alex.request.post('/api/room/host')).status()).toBe(200);
@@ -118,10 +114,6 @@ test.describe('previewed', () => {
 		await expect(play).toHaveAccessibleDescription(s.lockedReason);
 		await expect(option(sam, s.out.label, en.room.areas.soundValue.soundbar)).toBeDisabled();
 		await shot(sam, 'c03-locked-390');
-		await sam.goto('/room');
-		const fromRoom = sam.waitForRequest((r) => r.url().endsWith('/api/room/checks/sound/test'));
-		await sam.locator('[data-check="sound"]').getByRole('button', { name: en.room.check.sound.first }).click();
-		expect((await fromRoom).method()).toBe('POST');
 	});
 
 	test('C-03-AT-10: offline, Play waits with the reason and every option is off', async ({ world }) => {

@@ -49,7 +49,8 @@ test.describe('previewed', () => {
 		await page.keyboard.press('Tab');
 		await expect(page.getByRole('button', { name: 'Back to Discover' })).toBeFocused();
 		await page.keyboard.press('Tab');
-		await expect(page.getByRole('link', { name: 'Search' })).toBeFocused();
+		// The header's Search, not the tab bar's Search tab (ENC-NGSH-001).
+		await expect(page.getByRole('link', { name: 'Search' }).and(page.locator('[data-slot="button"]'))).toBeFocused();
 		await page.keyboard.press('Tab');
 		await expect(page.getByRole('link', { name: 'Edit crate' })).toBeFocused();
 		await page.keyboard.press('Tab');
@@ -96,10 +97,8 @@ test.describe('previewed', () => {
 		await expect(locked.locator('svg')).toHaveCount(1);
 		await expect(by(page).getByRole('link', { name: 'Edit crate' })).toHaveCount(0);
 		await locked.click();
-		await expect(page.getByRole('dialog', { name: 'Crates is locked' })).toHaveAttribute(
-			'aria-description',
-			'Locked by Alex'
-		);
+		await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Alex locked this' })).toBeVisible();
+		await expect(page.getByRole('dialog', { name: 'Crates is locked' })).toHaveCount(0);
 		await worker.stop();
 	});
 

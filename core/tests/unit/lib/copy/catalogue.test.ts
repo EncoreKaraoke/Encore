@@ -93,6 +93,9 @@ const LOOK_ALIKES: Record<string, string[]> = {
 	Main: ['nav.label', 'room.screens.main'],
 	// The You tab, and the chip that marks you.
 	You: ['nav.you', 'singer.you'],
+	// ENC-NGSH-001: the Room and Search tabs, and the drawer's Room sheet and Search's own name.
+	Room: ['nav.room', 'room.sheet.title'],
+	Search: ['nav.search', 'browse.search'],
 	// One sentence per surface (AR-39), the same today.
 	'The box is nearly full. Ready songs still play.': ['box.storage.tv', 'box.storage.phone'],
 	// A hidden sentence break, and the end of a help line in parts.
@@ -105,10 +108,12 @@ const LOOK_ALIKES: Record<string, string[]> = {
 	'Key and guide': ['host.control.sound.label', 'turn.sound.title'],
 	// A starter crate's name, and the warm-up phase a crate is featured at.
 	'Warm-up': ['room.crates.starter.warmup', 'room.crateEdit.warmup'],
-	// The button, and the name a new crate gets.
-	'New crate': ['room.crates.newCrate', 'room.crates.defaultName'],
 	// A check that passed, and a song that is made.
 	Ready: ['room.check.pill.ready', 'chips.tag.ready'],
+	// ENC-NGYOU-002: adding screens finished, and leaving a playlist's Edit order.
+	Done: ['room.addScreen.done', 'playlist.page.done'],
+	// Taking a singer out of the line, and a gone song out of a playlist.
+	Remove: ['line.menuRemove', 'playlist.row.removeGone'],
 	// Steps of the key list, read by place.
 	lower: ['turn.key.name.1', 'turn.key.name.2'],
 	higher: ['turn.key.name.6', 'turn.key.name.7'],
@@ -117,7 +122,17 @@ const LOOK_ALIKES: Record<string, string[]> = {
 	// A phase that can't start yet, and the wide band's On deck answer (wait a turn).
 	'Not yet': ['toast.phase.notYet', 'wide.turn.notYet'],
 	// Can't make songs' mark on a song of yours, and the Your song page's title (ENC-NGNOW-005).
-	'Your song': ['state.cantMake.yours', 'turn.yours.title']
+	'Your song': ['state.cantMake.yours', 'turn.yours.title'],
+	// ENC-NGSET-006: a crate's settings page title, and the canvas's by line for a crate with no maker (ENC-NGW-006).
+	Crate: ['room.crateEdit.title', 'crate.kind'],
+	// ENC-NGSET-004: the TV's Next pill switch on TV and sound, and what a screen shows (the board).
+	'Up next': ['room.tvSound.upNext', 'room.screen.board'],
+	// ENC-NGSET-005: Forget's safe answer, and Account's group heading.
+	Keep: ['room.screen.keep', 'you.account.groupKeep'],
+	// ENC-NGSET-005: what a screen shows, and the song filter's name.
+	Show: ['room.screen.shows', 'chips.filter.label'],
+	// ENC-NGSET-011: Delete your history's in-row act, and a playlist's delete.
+	Delete: ['confirm.inRow.delhistAct', 'playlist.delete.yes']
 };
 
 test('#5573: a phone string repeats under two keys only where the keys say different things', () => {

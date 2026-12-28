@@ -31,35 +31,42 @@ test('AT-W-04: a phone link to a pushed page opens it in the centre column, with
 	test.setTimeout(120_000);
 	const page = await world.openPhone('Sam');
 	await page.setViewportSize(WIDE);
-	const you = page.locator('[data-screen="G-29"]');
-	for (const [name, path] of [
-		[en.you.name.title, '/you/name'],
-		[en.you.account.title, '/you/account'],
-		[en.you.nights.title, '/you/nights'],
-		[en.you.phone.title, '/you/phone'],
-		[en.you.help.title, '/you/help']
+	// ENC-NGSET-011: Help and about is Profile's door; Profile is a centre page itself.
+	for (const [from, name, path] of [
+		['/you', en.you.name.title, '/you/name'],
+		['/you', en.you.account.title, '/you/account'],
+		['/you', en.you.nights.title, '/you/nights'],
+		['/profile', en.you.help.title, '/you/help']
 	] as const)
-		await test.step(`You → ${name}`, async () => {
-			await page.goto('/you');
-			await expect(topBand(page)).toBeVisible({ timeout: 15_000 });
+		await test.step(`${from} → ${name}`, async () => {
+			const you = page.locator(`[data-screen="${from === '/you' ? 'G-29' : 'profile'}"]`);
+			await page.goto(from);
+			await expect(you).toBeVisible({ timeout: 15_000 });
+			if (from === '/you') await expect(topBand(page)).toBeVisible();
 			await you.getByRole('link', { name: new RegExp(`^${name}`) }).click();
 			await centrePage(page, path);
 			await page.locator(CENTRE).getByRole('button', { name: en.nav.back }).first().click();
-			await expect(page).toHaveURL(/\/you$/);
-			await expect(topBand(page)).toBeVisible();
+			await expect(page).toHaveURL(new RegExp(`${from}$`));
+			await expect(from === '/you' ? topBand(page) : you).toBeVisible();
 		});
 	await test.step('Room settings → Turns', async () => {
 		await page.goto('/room');
 		await expect(topBand(page)).toBeVisible({ timeout: 15_000 });
 		await page
-			.locator('[data-region="room-hub-areas"]')
+			.locator('[data-region="room-group"]')
 			.getByRole('link', { name: new RegExp(`^${en.room.turns.title}`) })
 			.filter({ visible: true })
 			.first()
 			.click();
+		// NG-072's two panes (ENC-NGSET-014): Turns opens on the right of Room settings' list, whose Back and title
+		// are the centre page's; the browser's Back closes it again.
 		await centrePage(page, '/room/turns');
-		await page.locator(CENTRE).getByRole('button', { name: en.nav.back }).first().click();
+		await expect(
+			page.locator('[data-region="settings-split"]').getByRole('region', { name: en.room.turns.title })
+		).toBeVisible();
+		await page.goBack();
 		await expect(page).toHaveURL(/\/room$/);
+		await expect(page.locator('[data-region="settings-split"] .sdet.empty')).toBeAttached();
 	});
 });
 

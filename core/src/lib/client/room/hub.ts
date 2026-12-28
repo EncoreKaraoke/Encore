@@ -1,5 +1,5 @@
-// C-01 Room settings: what the host card says (§4 Host card variants) and each area row's value (§4 Area list), read
-// off the party. Pure, so the rules are unit-tested; HostCard, HubAreas and a person's page render them.
+// Who holds the room and what each control's lock says, read off the party. Pure, so the rules are unit-tested; a
+// person's page renders them.
 import { ROOM_CONTROLS, type HostState, type RoomControl, type RoomView } from '$lib/contract';
 import { t } from '$lib/copy';
 import { opensInMin, type RoomHost } from '$lib/client/drawer/controls';

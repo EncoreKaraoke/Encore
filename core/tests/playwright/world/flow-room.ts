@@ -120,8 +120,8 @@ export function firstSnapshot(page: Page, timeout = 10_000): Promise<RoomSnapsho
 // stand-ins (DL-BLD-58); delete an entry when its screen lands.
 const STAND_INS: Record<string, string> = {
 	'A-04': '[data-region="admin-sign-in"]',
-	// C-24 has two surfaces: the plate on a locked settings page, and the popup a locked control (Skip) opens.
-	'C-24': '[data-region="lock-plate"], [data-region="locked"]',
+	// C-24 is the plate on a locked settings page; a locked control (Skip) toasts instead (ENC-NGSET-008, AT-SET-23).
+	'C-24': '[data-region="lock-plate"]',
 	'G-05': '[data-region="discover"]',
 	'G-06': '[data-region="search"]',
 	'G-07': '[data-region="browse"]',
@@ -135,10 +135,10 @@ const STAND_INS: Record<string, string> = {
 	// The Now bar's dock, on (client) pages and /turn.
 	'G-18': '[data-region="nowbar"]',
 	// App navigation is the tab bar under the Now bar pill (#4467); Key and guide is a sheet over the turn, and the
-	// three exits are You's S-06 confirms.
+	// three exits are each asked in their row, on Profile and Account (ENC-NGSET-011).
 	'G-19': '[data-region="nav"]',
 	'G-26': '[data-region="sound-sheet"]',
-	'G-37': '[data-region="confirm"]',
+	'G-37': '[data-confirm-row="open"]',
 	// The line is a part of the drawer, not a screen root; H-06 is the same part with room controls on.
 	'G-20': '[data-region="line"]',
 	'H-06': '[data-region="line"]',
@@ -147,8 +147,6 @@ const STAND_INS: Record<string, string> = {
 	// The drawer's song card holds G-27: the reactions for a guest, the ripple for the singer.
 	'G-27': '[data-region="song-card"]',
 	'G-28': '[data-region="duet-sheet"], [data-region="duet-invite"]',
-	// Flows 14 and 15 (#2156): H-10 is a sheet over /room (and Discover's crate shelf), not a page.
-	'H-10': '[data-region="feature-sheet"]',
 	// Failure paths (ENC-QA-023): /turn's failed screen, S-10 over a (client) page, and the parts #3298 names too.
 	'G-25': '[data-turn-screen="failed"]',
 	'S-10': '[data-region="cantmake"]',
@@ -157,11 +155,9 @@ const STAND_INS: Record<string, string> = {
 	'S-04': '[data-skeleton]',
 	'S-05': '[data-region="toast"][data-kind="undo"]',
 	'S-06': '[data-region="confirm"]',
-	'H-04': '[data-screen="C-01"] [data-region="checks"]',
 	'A-06': '[data-region="admin-page"]:has(h1:text-is("Admin home"))',
-	// Flows 09 to 11 (ENC-QA-014). Room settings' first run (its next step), the drawer's room controls, and the host
-	// sheets are parts, not screen roots (H-04 and A-06 are above).
-	'H-03': '[data-screen="C-01"] [data-region="next-step"]',
+	// Flows 09 to 11 (ENC-QA-014). The drawer's room controls and the host sheets are parts, not screen roots (A-06 is
+	// above). H-03, H-04 and H-10 went with C-01's card and sheet (ENC-NGSET-003).
 	'H-05': '[data-region="song-card"]',
 	'C-22': '[data-region="take-host"]',
 	'C-25': '[data-region="become-host"]',

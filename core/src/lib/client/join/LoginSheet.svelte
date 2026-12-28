@@ -24,6 +24,7 @@
 	import AlertIcon from '$lib/components/enc/icons/Alert.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import { fixtureLoginPlate, loginOutcome } from './login';
+	import { hereAll } from '$lib/client/wide/here';
 
 	interface Props {
 		open: boolean;
@@ -49,7 +50,7 @@
 	let resetting = $state(false);
 	let code = $state('');
 
-	const l = t.join.login;
+	const l = $derived(hereAll(t.join.login));
 	const offline = $derived(offlineNow(party.connection));
 	const missing = $derived(resetting ? !name.trim() || !code.trim() || !password : !name.trim() || !password);
 	const reason = $derived(missing ? (resetting ? l.needAll : l.needBoth) : undefined);

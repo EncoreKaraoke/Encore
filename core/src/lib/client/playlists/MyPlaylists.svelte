@@ -21,6 +21,7 @@
 	import { openPlaylistName } from '$lib/client/shell/history.svelte';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 	import DiscoverBack from '$lib/client/wide/DiscoverBack.svelte';
+	import { here } from '$lib/client/wide/here';
 	import { focusOnArrival } from '$lib/client/shell/focus';
 
 	const p = t.playlist.list;
@@ -56,7 +57,7 @@
 <main data-screen="G-12" class="g12">
 	<div class="top" data-region="page-header">
 		<DiscoverBack />
-		<h1 tabindex="-1">{p.title}</h1>
+		<h1 tabindex="-1">{t.nav.playlists}</h1>
 	</div>
 	<ScreenBanner />
 
@@ -81,19 +82,21 @@
 					>
 				</div>
 			{:else}
+				<!-- ENC-NGYOU-002 (playlists): "+ New playlist ›" heads the list, then the lists. -->
+				<Button variant="quiet" size="action" block offline={!online} onclick={newPlaylist} class="new"
+					><Plus aria-hidden="true" /><span class="grow">{p.new}</span><span class="go" aria-hidden="true">›</span
+					></Button
+				>
 				<ul class="rows">
 					{#each list as pl (pl.id)}
 						<li><PlaylistLine playlist={pl} href={resolve('/(client)/playlists/[id]', { id: pl.id })} /></li>
 					{/each}
 				</ul>
-				<Button variant="secondary" size="action" block offline={!online} onclick={newPlaylist}
-					><Plus aria-hidden="true" />{p.new}</Button
-				>
 			{/if}
 		</div>
 		{#if list !== null}
 			<div class="foot" data-region="footnote">
-				<p>{!online ? t.line.offlineMine : kept ? p.kept : p.tonight}</p>
+				<p>{!online ? here(t.line.offlineMine) : kept ? p.kept : p.tonight}</p>
 				{#if online && !kept}
 					<Button variant="quiet" size="action" block href={resolve('/you/account')}
 						><Star aria-hidden="true" />{p.keepCta}</Button
@@ -138,6 +141,21 @@
 		margin: 0;
 		padding: 0;
 		list-style: none;
+	}
+	/* A row, not a centred button: the label from the start, the › at the end. */
+	[data-region='playlists'] :global(.new > span) {
+		width: 100%;
+		justify-items: stretch;
+	}
+	[data-region='playlists'] :global(.new > span > span) {
+		display: flex;
+	}
+	.grow {
+		flex: 1;
+		text-align: start;
+	}
+	.go {
+		color: var(--enc-color-text-secondary);
 	}
 	/* The empty box (§5): the big heart in the add accent, the line, the one primary. */
 	.empty {

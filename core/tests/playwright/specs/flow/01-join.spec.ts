@@ -5,6 +5,7 @@ import type { Browser, Page } from '@playwright/test';
 import { test, expect, expectScreen } from '../../world/flow-room';
 import type { World } from '../../world/fixtures';
 import { toastSaying } from '../../world/toast';
+import { leaveFromProfile } from '../../world/exits';
 import { en } from '$lib/copy/en';
 import { t } from '$lib/copy/en-tv';
 
@@ -120,12 +121,7 @@ test('flow 01, a phone seen before: G-03 Welcome back; Not me is the name view; 
 	const kept = priya.waitForResponse((r) => r.url().endsWith('/api/me/keep') && r.request().method() === 'POST');
 	await keep.click();
 	expect((await kept).status()).toBe(200);
-	await priya.goto('/you');
-	const leave = priya.locator('[data-screen="G-29"] [data-region="group-leave"] [data-row="leave"] button');
-	await expect(leave).toBeEnabled({ timeout: 15_000 });
-	await leave.click();
-	await priya.locator('[data-region="confirm"]').getByRole('button', { name: en.confirm.leave.yes }).click();
-	await priya.waitForURL((u) => u.pathname === '/join');
+	await leaveFromProfile(priya);
 
 	await priya.goto(`/join/${world.code}`);
 	await expectScreen(priya, 'G-03');

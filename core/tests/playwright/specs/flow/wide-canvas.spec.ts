@@ -77,6 +77,8 @@ for (const [w, h] of [
 		const page = await world.openPhone('Sam');
 		await open(page, w, h);
 		await expect(page.locator(PANE)).toBeVisible();
+		// The Yours row's three counts arrive after the paint (hidden under 64em, but there): shoot once all are in.
+		await expect(page.locator('[data-region="yours"] .n')).toHaveCount(3);
 		await expect(page).toHaveScreenshot(`canvas-rest-${w}x${h}.png`, { animations: 'disabled' });
 		await fold(page).click();
 		await expect(page.locator('[data-region="tonight"]')).toBeVisible();

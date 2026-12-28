@@ -268,7 +268,8 @@ test.describe('previewed', () => {
 				}),
 			SHEET
 		);
-		await firstOpen(page).click();
+		// The art's top-left: at 320 the rail's corner ＋ (a 44 px target, ENC-NGRM-001) covers the tile's middle.
+		await firstOpen(page).click({ position: { x: 8, y: 8 } });
 		await expect(more(page)).toBeVisible();
 		expect(await tops).toHaveLength(1);
 		await page.keyboard.press('Escape');

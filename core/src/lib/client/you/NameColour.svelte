@@ -51,10 +51,10 @@
 		return { ...me, name: shown, firstName: shown, slot: draft.slot };
 	});
 
-	// Back: the entry before when it is /you, else /you in this one's place (§6).
+	// Back: the entry before when it is /you or Profile's hero (ENC-NGSET-011), else /you in this one's place (§6).
 	let fromYou = false;
 	afterNavigate((nav) => {
-		fromYou = nav.type !== 'enter' && nav.from?.url.pathname === YOU;
+		fromYou = nav.type !== 'enter' && [YOU, '/profile'].includes(nav.from?.url.pathname ?? '');
 	});
 	function back(): void {
 		if (fromYou && hasAppEntryBefore()) history.back();

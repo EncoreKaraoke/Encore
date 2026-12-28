@@ -530,6 +530,15 @@ CREATE TABLE `room_check_state` (
 	FOREIGN KEY (`asked_by`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE set null
 );
 --> statement-breakpoint
+CREATE TABLE `room_grants` (
+	`room_id` text NOT NULL,
+	`singer_id` text NOT NULL,
+	`control` text NOT NULL,
+	PRIMARY KEY(`room_id`, `singer_id`, `control`),
+	FOREIGN KEY (`room_id`) REFERENCES `rooms`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`singer_id`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE cascade
+);
+--> statement-breakpoint
 CREATE TABLE `room_locks` (
 	`room_id` text NOT NULL,
 	`control` text NOT NULL,

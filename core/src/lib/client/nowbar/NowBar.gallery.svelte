@@ -160,7 +160,7 @@
 			<span>{t.search.placeholder}</span>
 			<input type="search" bind:value={field} />
 		</label>
-		<NowBar pill={{ ...base, me: third }} tab="discover" fieldsIn={dockSurface} party={base.party} />
+		<NowBar pill={{ ...base, me: third }} tab="room" fieldsIn={dockSurface} party={base.party} />
 	</div>
 	{#each states as s (s.id)}
 		<div class="surface" data-state-name={s.id}>
@@ -168,7 +168,7 @@
 		</div>
 	{/each}
 	<div class="surface" data-state-name="bar-singing">
-		<NowBar pill={{ ...base, now: song(me, 'Valerie'), me: singing }} tab="discover" dock={false} />
+		<NowBar pill={{ ...base, now: song(me, 'Valerie'), me: singing }} tab="room" dock={false} />
 	</div>
 </div>
 

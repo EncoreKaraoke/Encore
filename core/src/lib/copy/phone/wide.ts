@@ -4,14 +4,12 @@ import { plural } from '../format';
 export const wide = {
 	search: (name: string) => `What’ll you sing, ${name}?`,
 	/** ENC-NGW-007: Search in place, in the next-gen Search's words (search.md §5), which the phone takes up with
-	 *  ENC-NGSR-001 and -002. */
+	 *  ENC-NGSR-001 and -002; its chip heads and paused line are `search.recent`, `search.tonight` and
+	 *  `search.paused`, the phone's now too. */
 	find: {
-		recent: 'Recent',
-		tonight: 'Searched tonight',
 		noMatch: (q: string) => `No match for "${q}"`,
 		try: 'Try',
-		error: "Search didn't load",
-		paused: 'Online search paused · songs here only'
+		error: "Search didn't load"
 	},
 	roomLabel: (n: number) => `Room · ${n} here`,
 	line: 'Line',
@@ -61,6 +59,14 @@ export const wide = {
 		endsIn: (title: string, time: string) => `${title} ends in ${time}`,
 		startsSoon: 'starts in ',
 		stillMaking: 'Still getting your song ready.'
+	},
+	/** AT-W-30 (F-12): Home shelves, a row in Profile on the canvas. Each shelf can go from this phone's home; a crate
+	 *  shelf's Feature row is the host's. */
+	shelves: {
+		title: 'Home shelves',
+		show: 'Show on home',
+		justHere: 'Just on this device',
+		feature: 'Feature on every phone'
 	},
 	/** ENC-NGW-009: the Room view in the centre. */
 	room: {

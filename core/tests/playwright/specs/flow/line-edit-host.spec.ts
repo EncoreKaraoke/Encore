@@ -25,7 +25,8 @@ import {
 const START = ['Yan', 'You', 'Xi', 'Wu'];
 const TOAST = { timeout: 10_000 };
 const noPeek = (page: Page) => page.addInitScript(() => localStorage.setItem('enc-line-peek', '1'));
-const lockedSheet = (page: Page) => page.getByRole('dialog', { name: /line is locked/i });
+/** AT-SET-23: a locked line's tap, or its refused op, toasts "Alex locked this" (C-24's sheet is gone). */
+const lockedToast = (page: Page) => toastSaying(page, en.host.locked.toast('Alex'));
 
 /** Wu's grip by keyboard: Space, `ups` × ↑, Space. */
 async function raiseWu(page: Page, ups: number): Promise<void> {
@@ -95,11 +96,10 @@ test('LINE-EDIT-37…41 (G-20-AT-10, H-06-AT-07): Alex`s locked line opens C-24 
 		await takeHost(alex);
 		await setLocks(alex, ['line']);
 		await openLine(phone);
-		// LINE-EDIT-37: the heading names whose line it is, and opens C-24.
+		// LINE-EDIT-37: the heading names whose line it is, and a tap toasts who locked it.
 		await phone.getByRole('button', { name: en.line.lockedAria('Alex') }).click();
-		await expect(lockedSheet(phone)).toBeVisible();
-		await phone.keyboard.press('Escape');
-		await expect(lockedSheet(phone)).toBeHidden();
+		await expect(lockedToast(phone)).toBeVisible();
+		await expect(phone.getByRole('dialog', { name: /line is locked/i })).toHaveCount(0);
 		// LINE-EDIT-38
 		for (const name of ['Yan', 'Xi', 'Wu']) await expect(rowOf(phone, name).locator('button.grip')).toHaveCount(0);
 		// LINE-EDIT-39: a full swipe on Xi's row moves nothing.
@@ -148,7 +148,7 @@ test('LINE-EDIT-42, 43 (G-20-AT-10): a Remove sent as the line locks is refused 
 		await expect.poll(refused, TOAST).toBe(true);
 		gate.open();
 		// LINE-EDIT-42
-		await expect(lockedSheet(sam)).toBeVisible(TOAST);
+		await expect(lockedToast(sam)).toBeVisible(TOAST);
 		// LINE-EDIT-43
 		await expect.poll(() => singers(sam), TOAST).toEqual(START);
 	} finally {
@@ -185,7 +185,7 @@ test('#5310 (H-06 §7, §11): a lock landing mid-drag puts the row back and send
 		await setLocks(alex, ['line']);
 		await expect(wu.locator('button.grip')).toHaveCount(0, TOAST);
 		await expect(wu).not.toHaveClass(/\bdrag\b/);
-		await expect(lockedSheet(sam)).toBeHidden();
+		await expect(lockedToast(sam)).toHaveCount(0);
 		expect(ops(cmds, 'line.move')).toEqual([]);
 		expect(await singers(sam)).toEqual(START);
 	} finally {

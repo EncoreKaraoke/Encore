@@ -1,11 +1,11 @@
-// #4469 (05 §4.6), part 2: the TV screens a copy and a dropped TV show, on a real room. The host's screen sheet (C-08)
-// sets a copy to Up next (T-13), then Words only (T-14), then removes it, and the copy shows it was shut out (T-15)
+// #4469 (05 §4.6), part 2: the TV screens a copy and a dropped TV show, on a real room. The host's open screen row (C-08)
+// sets a copy to Up next (T-13), then Lyrics (T-14), then forgets it, and the copy shows it was shut out (T-15)
 // until the host lets it back in. A TV whose network drops shows it can't reach the box (T-16), and leaves it when
 // the network is back. The TV screens carry `data-screen`, so they need no stand-in in world/flow-room.ts.
 import type { Browser, Page } from '@playwright/test';
 import { test, expect, expectScreen } from '../../world/flow-room';
 import type { World } from '../../world/fixtures';
-import { openScreenSheet, screenRows, showsPicker } from '../../world/screens';
+import { openScreenRow, screenRows, showsPicker } from '../../world/screens';
 import { soundOn } from '../../world/tv-room';
 import { en } from '$lib/copy/en';
 
@@ -35,14 +35,15 @@ test('A copy set to Up next, then Words only, then removed and let back in (T-13
 	await expect.poll(async () => (await screenRows(host)).length).toBe(2);
 	const row = (await screenRows(host)).find((r) => !r.isTv)!;
 
-	const sheet = await openScreenSheet(host, row.name);
-	await showsPicker(sheet).filter({ hasText: k.board }).click();
+	const open = await openScreenRow(host, row.name);
+	await showsPicker(open).filter({ hasText: k.board }).click();
 	await expectScreen(copy, 'T-13');
-	await showsPicker(sheet).filter({ hasText: k.words }).click();
+	await showsPicker(open).getByText(k.words, { exact: true }).click();
 	await expectScreen(copy, 'T-14');
 
-	// The copy is told once the remove's Undo window and its grace have passed (about 12 s, ws/tv.ts).
-	await sheet.getByRole('button', { name: k.remove }).click();
+	// The copy is told once the forget's Undo window and its grace have passed (about 12 s, ws/tv.ts).
+	await open.getByRole('button', { name: k.forget }).click();
+	await open.getByRole('button', { name: k.forgetAct, exact: true }).click();
 	await expect(copy.locator('main.scene[data-screen="T-15"]')).toBeVisible({ timeout: 20_000 });
 	await expectScreen(copy, 'T-15');
 	await host.goto('/room/screens');
