@@ -169,7 +169,7 @@ test('AT-SR-03: a crate scopes the field to its songs and shows its name as a ch
 	await expect(head).toHaveText(s.scope.foundIn(1, 'Duets'), { timeout: 15_000 });
 });
 
-// The canvas has no hero or Keywords, but a scope in a link still narrows the list, so its chip shows and clears it.
+// The canvas has no hero, but a scope in a link still narrows the list, so its chip shows and clears it.
 for (const [scope, label, n] of [
 	['crate=c-duets', s.scope.crate('Duets'), 3],
 	['tag=80s', '80s', 2]
@@ -179,8 +179,8 @@ for (const [scope, label, n] of [
 		await open(page, 1180, `/search?${scope}`);
 		const band = page.locator('[data-region="top-band"]').getByRole('searchbox');
 		await expect(band).toBeVisible({ timeout: 15_000 });
-		// The canvas keeps its song cards; the flat rows are the phone's (ENC-NGSR-002).
-		await expect(page.locator('[data-region="search-scoped"] [data-song-card]')).toHaveCount(n);
+		// The canvas's rows are flat too (ENC-NGSR-002, r6 spot-tag).
+		await expect(page.locator('[data-region="search-scoped"] [data-song-row]')).toHaveCount(n);
 		const chip = page.locator('[data-region="search-scope"]').getByRole('button', { name: s.scope.remove(label) });
 		await expect(chip).toHaveText(label);
 		await chip.click();

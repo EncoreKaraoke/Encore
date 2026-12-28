@@ -1,7 +1,15 @@
 // ENC-NGSR-001: Search's scopes (a crate, a keyword, Sung before) in the URL, a query narrowing a scope's songs, and
 // the Keywords order.
 import { describe, expect, test } from 'bun:test';
-import { KEYWORDS_MAX, inScope, keywordsOf, scopeOf, withScope } from '$lib/client/search/scope';
+import {
+	ARTISTS_MAX,
+	KEYWORDS_MAX,
+	artistsOf,
+	inScope,
+	keywordsOf,
+	scopeOf,
+	withScope
+} from '$lib/client/search/scope';
 import type { Song } from '$lib/contract';
 
 const song = (id: string, title: string, artist: string): Song => ({
@@ -53,5 +61,20 @@ describe('keywordsOf', () => {
 		const got = keywordsOf(facets);
 		expect(got.slice(0, 3)).toEqual(['80s', 'acoustic', 'rock']);
 		expect(got).toHaveLength(KEYWORDS_MAX);
+	});
+});
+
+describe('artistsOf', () => {
+	test('counts each artist once trimmed, skips blanks, most songs first then A to Z, at most ARTISTS_MAX', () => {
+		const names = ['ABBA', ' ABBA ', 'Queen', '', '  ', 'Blondie', 'Queen', 'ABBA'];
+		names.push(...Array.from({ length: ARTISTS_MAX }, (_, i) => `z${i}`));
+		const got = artistsOf(names);
+		expect(got.slice(0, 4)).toEqual([
+			{ name: 'ABBA', count: 3 },
+			{ name: 'Queen', count: 2 },
+			{ name: 'Blondie', count: 1 },
+			{ name: 'z0', count: 1 }
+		]);
+		expect(got).toHaveLength(ARTISTS_MAX);
 	});
 });
