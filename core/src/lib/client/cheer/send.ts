@@ -7,12 +7,15 @@ import { ops } from '$lib/client/shell/session';
 import { toast } from '$lib/components/enc/toast/toast';
 import { cheerLabel } from './cheer-row';
 import { cheerRefusal } from './cheer-stream.svelte';
+import { cheerTarget } from './useCheerStream.svelte';
 
 /** Sends `n` of `c`. Only the picker's one-tap send toasts "Sent" (it closes back to Now); a streamed cheer would
- *  toast 8 times a second (cheers.md §4). False with nothing on stage. */
+ *  toast 8 times a second (cheers.md §4). A streamed batch goes to the song it was pressed for, even once the next
+ *  is on (#6285). False with nothing to send it to. */
 export function sendCheer(c: SentCheer, n = 1, opts: { toast?: boolean } = {}): boolean {
-	if (!party.now) return false;
-	ops()?.run({ op: 'react', turnId: party.now.turnId, ...c, n }, { refusalCopy: cheerRefusal });
+	const turnId = cheerTarget() ?? party.now?.turnId;
+	if (!turnId) return false;
+	ops()?.run({ op: 'react', turnId, ...c, n }, { refusalCopy: cheerRefusal });
 	if (opts.toast) toast.info(t.cheer.sent(cheerLabel(c)));
 	return true;
 }

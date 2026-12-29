@@ -147,11 +147,11 @@ test('QA-08, AT-CH-05: keyboard path: Clap, +4 opens the other four, each sends 
 
 	const clap = closed.locator('[data-rx="clap"]');
 	await clap.focus();
-	// NEW-08: five fast taps all send (batched, each op carrying `n`), and the combo names the count.
+	// NEW-08: five fast taps all send (batched, each op carrying `n`); the badge counts, the name holds still (#6285).
 	for (let i = 0; i < 5; i++) await page.keyboard.press('Enter');
 	await expect(page.locator(`${C10} output`)).toHaveAttribute('data-sent', 'love clap clap clap clap clap');
 	await expect(clap.locator('[data-combo-badge]')).toHaveText('×5');
-	await expect(clap).toHaveAccessibleName('Clap for Theo, 5');
+	await expect(clap).toHaveAccessibleName('Clap for Theo');
 	// AT-CH-06: 1.5 s on, the combo ends.
 	await expect(clap.locator('[data-combo-badge]')).toHaveCount(0, { timeout: 3_000 });
 	await expect(clap).toHaveAccessibleName('Clap for Theo');

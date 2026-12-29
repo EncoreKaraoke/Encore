@@ -141,7 +141,8 @@ test('flow 07: a song plays; the pill’s Clap sends, the TV shows my name, the 
 		await fay.waitForTimeout(1_600);
 		const before = reacts().length;
 		for (let i = 0; i < 6; i++) await pillClap(fay).click();
-		await expect(pillClap(fay)).toHaveAccessibleName('Clap for Zed, 6');
+		// #6285: the name holds still through the combo; the badge counts.
+		await expect(pillClap(fay)).toHaveAccessibleName('Clap for Zed');
 		await expect(fay.locator(`${BAR} [data-combo-badge]`)).toHaveText('×6');
 		const sent = () => reacts().slice(before) as unknown as { n: number }[];
 		await expect.poll(() => sent().reduce((a, o) => a + o.n, 0)).toBe(6);

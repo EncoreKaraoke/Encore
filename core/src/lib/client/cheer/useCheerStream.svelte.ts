@@ -1,13 +1,20 @@
 // NEW-08: the page's one cheer stream, which buzzes each cheer, and the cheer buttons' press (`cheer-stream.svelte.ts`).
 import type { Attachment } from 'svelte/attachments';
 import { buzzCheer } from '$lib/client/turn/buzz.svelte';
+import { party } from '$lib/party/store.svelte';
 import { CheerStream, type CheerSend } from './cheer-stream.svelte';
 
-/** One stream per page, so the mini-player's Clap and Now's Clap count one combo (as G-27 §4's one counter was). */
-const page = new CheerStream(buzzCheer);
+/** One stream per page, so the mini-player's Clap and Now's Clap count one combo (as G-27 §4's one counter was). Each
+ *  cheer is stamped with the song on stage as it is pressed (#6285). */
+const page = new CheerStream(buzzCheer, () => party.now?.turnId ?? null);
 
 export function useCheerStream(): CheerStream {
 	return page;
+}
+
+/** The song the batch being sent was pressed for, or null outside a stream's send (#6285). */
+export function cheerTarget(): string | null {
+	return page.sendingFor;
 }
 
 /** The cheer button's press: pointer down streams until up, cancel or leave; a keyboard click (Enter or Space,

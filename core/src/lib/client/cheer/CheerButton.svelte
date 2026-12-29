@@ -31,7 +31,7 @@
 	data-sent={sent || undefined}
 	data-pulse={pulse || undefined}
 	data-combo={combo ? (combo >= 25 ? 'max' : combo >= 10 ? 'hot' : '') : undefined}
-	aria-label={combo ? t.cheer.comboAria(t.cheer.clapFor(name), combo) : t.cheer.clapFor(name)}
+	aria-label={t.cheer.clapFor(name)}
 	{@attach holdToCheer(
 		() => 'clap',
 		() => onsend
