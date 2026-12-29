@@ -53,7 +53,8 @@
 	import { sendCheer } from '$lib/client/cheer/send';
 	import { pushTo } from '$lib/client/shell/push/push';
 
-	/** `onTurn`: /turn's own bar (G-18 R10), a phone's only (the canvas sends /turn home). Its pill pushes Now, as every
+	/** `onTurn`: /turn's own bar (G-18 R10), and the On deck page's (`/now/deck`), a phone's only (the canvas sends
+	 *  /turn home). Its pill pushes Now, as every
 	 *  phone bar's does; it has no Get ready, since this is where Get ready goes. `tabs`: as
 	 *  NowBar's. `band`: the canvas's foot, where you at rest get WideBand (ENC-NGW-003). */
 	let {

@@ -15,11 +15,12 @@
 	}
 	let { tab, inert, children }: Props = $props();
 	// ENC-NGNOW-001: Now is the mini-player's own page, so it shows neither the bar nor the tabs; nor does the Cheers
-	// picker it pushes (NEW-01), nor Now's old `/line` and `/now/deck`. On deck at `/now/deck` keeps the bar, as `/turn`'s
-	// screens do (R5-26: over On deck its line 2 is who's singing).
+	// picker it pushes (NEW-01), nor Now's old `/line` and `/now/deck`. On deck at `/now/deck` keeps the bar as `/turn`'s
+	// own (R5-26: its line 2 is who's singing, and no Get ready over On deck itself).
+	const onDeck = $derived(page.route.id === '/(client)/now/deck' && !!deckTurnId());
 	const onNow = $derived(
-		['/(client)/now', '/(client)/now/cheers', '/(client)/line'].includes(page.route.id ?? '') ||
-			(page.route.id === '/(client)/now/deck' && !deckTurnId())
+		['/(client)/now', '/(client)/now/cheers', '/(client)/line', '/(client)/now/deck'].includes(page.route.id ?? '') &&
+			!onDeck
 	);
 </script>
 
@@ -27,5 +28,5 @@
 <div class="enc-shell-page" data-shell="phone" inert={inert}>{@render children()}</div>
 <!-- #5615: the Singing overlay stops above the tabs, so they stay live under it; only the pill it covers is inert. -->
 {#if !onNow}
-	<div class="enc-shell-dock" data-region="nowbar"><PartyNowBar tab={tab} /></div>
+	<div class="enc-shell-dock" data-region="nowbar"><PartyNowBar tab={tab} onTurn={onDeck} /></div>
 {/if}
