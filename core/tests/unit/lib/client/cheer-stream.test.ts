@@ -81,6 +81,32 @@ test('another kind sends what is left of the one before at once, and starts its 
 	expect(sent).toEqual(['clap×1', 'clap×1', 'love×1']);
 });
 
+test('#6285: a held batch goes to the song it was pressed for when the next song comes on, and none is lost', () => {
+	let onStage = 'a';
+	const s = new CheerStream(
+		() => {},
+		() => onStage
+	);
+	const sent: string[] = [];
+	const send = (n: number) => void sent.push(`${s.sendingFor}×${n}`);
+	s.press('clap', send); // a cheer every 125 ms: at 0, 125, 250, 375, 500
+	jest.advanceTimersByTime(250); // the first went at once; two wait in the batch window
+	expect(sent).toEqual(['a×1']);
+	// The song changes with those two waiting: the window's end still sends them to song a.
+	onStage = 'b';
+	jest.advanceTimersByTime(125);
+	expect(sent).toEqual(['a×1', 'a×2']);
+	expect(s.combo).toEqual({ key: 'clap', n: 1 }); // 375's cheer is song b's, a combo of its own
+	// Another change with b's cheer waiting: the next cheer sends it to b at once, ahead of c's.
+	onStage = 'c';
+	jest.advanceTimersByTime(125);
+	expect(sent).toEqual(['a×1', 'a×2', 'b×1']);
+	s.release();
+	jest.advanceTimersByTime(1_000);
+	expect(sent).toEqual(['a×1', 'a×2', 'b×1', 'c×1']); // all 5 sent, each to its own song
+	expect(s.sendingFor).toBeNull();
+});
+
 test('every 10th cheer of a combo is a medium tick', () => {
 	const { s, ticks, send } = rig();
 	for (let i = 0; i < 10; i++) s.cheer('star', send);
