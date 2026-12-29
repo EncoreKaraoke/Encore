@@ -22,20 +22,19 @@ export async function forgetHere(page: Page): Promise<void> {
 	await expect(keepSwitch(page)).not.toBeChecked();
 }
 
-/** This phone the host, through Take host (D-23; a second take of your own is a no-op). */
-export async function hostNow(page: Page): Promise<void> {
-	expect((await page.request.post('/api/room/host')).ok()).toBe(true);
-}
+/** The Room sheet's End the night row (H-05). */
+export const endNightRow = (page: Page): Locator =>
+	page.locator('[data-room-sheet]').getByRole('button', { name: new RegExp(`^${en.host.control.night.label}`) });
 
-/** S-06 on a page of its own: Host controls' Stop being host, on a phone made host first; the open confirm. */
-export async function stopHostConfirm(page: Page): Promise<Locator> {
-	await hostNow(page);
-	// Reached in the app, from Room settings' row, so the entry under it is the app's and Back is the app's to hold.
-	await page.goto('/room');
-	await page.locator('a[href="/room/host"]').first().click();
-	await page.waitForURL((u) => u.pathname === '/room/host');
-	await page.getByRole('button', { name: new RegExp(`^${en.confirm.stopHost.yes}`) }).click();
-	const confirm = page.getByRole('alertdialog');
+/** S-06 on the Room sheet's End the night, which still asks in the sheet (Stop being host asks in its row,
+ *  ENC-NGSET-008); the open confirm. Reached in the app (the Now bar, then Now's Room row), so the entries under it
+ *  are the app's and Back is the app's to hold. */
+export async function endNightConfirm(page: Page): Promise<Locator> {
+	await page.goto('/');
+	await page.locator('[data-region="nowbar"] .open').click();
+	await page.locator('[data-room-row]').click();
+	await endNightRow(page).click();
+	const confirm = page.getByRole('alertdialog', { name: en.confirm.endNight.title });
 	await expect(confirm).toBeVisible();
 	return confirm;
 }

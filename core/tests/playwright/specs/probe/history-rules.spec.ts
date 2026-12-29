@@ -6,6 +6,7 @@
 // No (client) screen links into /turn yet outside a turn's own moments, so the test puts a plain link on the page.
 import { test, expect } from '../../world/fixtures';
 import { withTurn } from '../../world/turns';
+import { endNightRow } from '../../world/exits';
 import { en } from '$lib/copy/en';
 import type { Page } from '@playwright/test';
 
@@ -29,8 +30,6 @@ async function follow(page: Page, href: string): Promise<void> {
 	await page.waitForURL((url) => url.pathname === href);
 	expect(await page.evaluate(() => (window as { testFollow?: string }).testFollow)).toBe(href);
 }
-/** Host controls' Stop being host: it asks first (S-06). */
-const stopHost = (page: Page) => page.getByRole('button', { name: new RegExp(`^${en.confirm.stopHost.yes}`) });
 
 test('QA-11, AR-31: a joined phone that goes to /join is sent home, and Back and Forward never show it', async ({
 	world
@@ -105,25 +104,26 @@ test('AR-33: opening the drawer pushes its entry, and Back closes it', async ({ 
 test('AR-34: a confirm adds no history entry, and Back closes it without leaving the page', async ({ world }) => {
 	test.setTimeout(120_000);
 	const { page, worker } = await withTurn(world, 'Di', { waiting: true });
-	// ENC-NGSET-011: Leave and Account's asks are in their rows now; Host controls' Stop being host is a confirm sheet,
-	// on a phone made host first.
-	expect((await page.request.post('/api/room/host')).ok()).toBe(true);
+	// ENC-NGSET-011 and ENC-NGSET-008: Leave, Account's asks and Stop being host are in their rows now; the Room
+	// sheet's End the night is a confirm sheet.
 	// Reached in the app, as a phone reaches any page: the entry under it is the app's own, so Back is the app's.
 	await page.goto('/you');
 	await follow(page, '/turn');
 	await expect(page.locator('[data-region="turn"], [data-stand-in="turn"]').first()).toBeVisible();
-	await follow(page, '/room/host');
+	await follow(page, '/now');
+	await page.locator('[data-room-row]').click();
+	await expect(endNightRow(page)).toBeVisible();
 	await worker.stop();
 	const url = page.url();
 	const before = await length(page);
-	await stopHost(page).click();
+	await endNightRow(page).click();
 	await expect(page.getByRole('alertdialog')).toBeVisible();
 	expect(await length(page)).toBe(before);
 	await page.goBack();
 	await expect(page.getByRole('alertdialog')).toHaveCount(0);
 	expect(page.url()).toBe(url);
-	await expect(stopHost(page)).toBeVisible();
-	await stopHost(page).click();
+	await expect(endNightRow(page)).toBeVisible();
+	await endNightRow(page).click();
 	await expect(page.getByRole('alertdialog')).toBeVisible();
 	await page.getByRole('alertdialog').getByRole('button', { name: en.state.cancel, exact: true }).click();
 	await expect(page.getByRole('alertdialog')).toHaveCount(0);
