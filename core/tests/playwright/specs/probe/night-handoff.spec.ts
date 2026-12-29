@@ -56,8 +56,10 @@ test('#5147, #5150, C-07-AT-12: a skip and its Undo tell the host nothing more, 
 			.locator('.open')
 			.click();
 		await sam.locator('[data-region="sheet-foot"]').getByRole('button', { name: 'Sing together' }).click();
-		await sam.locator('[data-region="duet-sheet"] [role="radio"]', { hasText: 'Priya' }).click();
-		await sam.getByRole('button', { name: 'Send invite to Priya' }).click();
+		// On the canvas Sing together pushes the Sing it with someone page (ENC-NGW-007); one tap on Priya asks.
+		const who = sam.locator('[data-region="duet-page"]');
+		await who.getByRole('button', { name: /^Priya/ }).click();
+		await expect(who.locator('[data-region="duet-sent"]')).toBeVisible();
 		await alex.goto('/now');
 		await priya.goto('/line');
 		const invite = priya.locator('[data-region="duet-invite-banner"]');
