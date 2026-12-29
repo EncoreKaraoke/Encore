@@ -147,6 +147,23 @@ word documents carrying 84% of the corpus's gross lines live — and one guard t
 rather than a tie-break: a line document must time at least as many lines as the word document did, so a
 sheet stamped on 3 lines of 50 cannot replace 50 measured ones.
 
+**The one refusal a transcript can answer.** Rule 0 is terminal for a text with one exception. The forced
+path's lexical gate (§5.1) refuses a sheet whose words this audio hardly lifts, and on a live cut that is
+often the right sheet sung over a crowd: De Música Ligera (El Último Concierto) lifted +0.448 against the 0.45
+floor. When ASR then runs, the workflow asks the transcript how many of each refused sheet's distinct
+adjacent **word pairs** it also says (`policy.heard_pairs`, over normalised words). At `WITNESS_PAIRS`
+(0.25) or more, on at least `WITNESS_MIN_PAIRS` (10) distinct pairs so a short sheet or a medley cannot pass
+on a few common ones (19 for the right sheet, at most 5 for a wrong one), the best such sheet is tried once more, ahead of the transcript, with `TextRef.witnessed`
+set: its lift under the floor then grades it (the doubt band, no high lines) rather than refusing it. The
+right sheet measured 0.37; 1,991 wrong pairs (45 transcripts, each against the other songs' sheets)
+measured at most 0.14. Words in order were tried first and rejected: a short sheet of common words
+reached 33% in order on a rap transcript, against 40% for the right sheet, and was re-admitted in a
+wrong-text run. Three limits keep it narrow: only a lexical refusal qualifies (an envelope refusal says
+where there is singing, which no transcript answers); only a sheet with its own line times qualifies (a
+blind decode of words the audio hardly lifts scattered by ±35 s, while the sheet's times anchor it); and a
+re-admitted sheet refused again still leaves the transcript its turn (`workflows/align.py _witnessed`,
+`Search.extend`, trail verdict `readmit`).
+
 ### 3.1 The emission pass: the frame clock, the chunking, and the cache
 
 **The frame clock is the model's, and it is exact before a frame is computed.** wav2vec2's feature extractor
@@ -489,6 +506,17 @@ that do not contain it, it consumes its neighbours' frames and drags them off. T
 required**, because each alone misfires on a real quiet line: the decode scored the line far below the
 song's norm, its span sits on silence, and its characters smear at far below singing tempo. A re-decode
 after dropping is another Viterbi over the matrix already in hand.
+
+**Claims this recording cannot hold.** Two shapes of sheet name lines the audio has no room for, and the claims
+say so before any acoustic signal does (#6113). A **stack**, three or more lines claimed at one instant, loses
+every line but its last before the never-sung rounds, with the same re-decode: an inserted verse forced in takes
+the sung lines' frames, as `wc-broken-extraedit`'s six did (lines after them 2-8 s late). Two lines on one stamp
+are left alone, being a duet's lines shown at once as often as not. A line **claimed at or after the audio's
+end**, a sheet for a longer cut, is binned from the published document only, after the ladder: the decode keeps
+it, because re-decoding without it changes which repeats are unique and so which lines anchor R-repeat
+(`wc-vi-lactroi` went from 6 lines over 2 s to 39 when its four outro lines were dropped before the decode, and
+to 2 when they are binned after it).
+Either way the line publishes untimed and drops off the TV, rather than squeezed onto another line's singing.
 
 **The clamp, and the end that moves.** A repaired line measured inside a padded window, or an adopted
 claim span, can overlap its neighbours, and two spilled words are enough for `decide` to degrade an
@@ -990,6 +1018,18 @@ the widest gap is 80 s at 1.44× (Pure Mids, *The Leader*). Known cost: a correc
 words end before half of a long song, such as a long instrumental coda, is timed blind too. Blind is the
 path every plain sheet takes. The provider's own duration would separate the two cases, but it does not
 reach the text yet.
+
+**A compound map.** The vote fits each candidate on our own blind decode. A tempo leg
+that also moves the claims' origin by more than 2 s (`COMPOUND_OFFSET_SEC`) and rescales them by more than
+0.5% (`COMPOUND_SCALE`) is two corrections at once: a resampled upload predicts a scale with the origin
+where it was, and another master predicts a shift at scale 1. No single cause predicts both, so it is the
+mark of a fit chasing a decode. On Kal Ho Naa Ho, the blind decode put the repeated chorus 20-30 s early.
+A tempo map (-18.36 s, scale 0.9576) then explained 15 of 28 lines, and those same 15 graded `high`, while
+Whisper places the sheet as served within about 2 s. Under a compound map (`ClaimMap.compound`) no line
+counts as corroborated and none grades `high`; the timings do not move. Over 503 applied maps in every
+bench run on disk, all modes included, it fires on three songs only. The 2% tempo modes carry no shift,
+and core-28 has none. It turns 27 lines that were `high` and more than 2 s off low, and 26 right ones
+too, 21 of them Hai Kuo Tian Kong's (LOG.md, "A compound claim map grades nothing high").
 
 ### Reconcile's classes
 

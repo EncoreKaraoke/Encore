@@ -25,8 +25,9 @@ test.describe('previewed', () => {
 		await world.openTv();
 		await page.setViewportSize({ width: 390, height: 760 });
 		await page.goto('/playlists');
-		// Ana waits behind Zed: her place is the server's (D-25).
-		await expect(page.locator(BAR)).toContainText(/You're (2nd|next)/);
+		// Ana waits behind Zed: her place is the server's (D-25). Zed's 8 s song is all its own last 30 s, so she is up
+		// after it (NG-037, #6237).
+		await expect(page.locator(BAR)).toContainText(/You're (2nd|next|up after this)/);
 		await expect(body(page)).toHaveAccessibleName(/Open Now$/);
 		await handle(page).click();
 		await expect(page).toHaveURL(/\/line$/);

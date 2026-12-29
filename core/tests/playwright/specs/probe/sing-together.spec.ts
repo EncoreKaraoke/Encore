@@ -4,7 +4,7 @@
 // AT-05's named people at Theo's and AT-04's frames run on fixtures (flow/sing-together-fixture.spec.ts).
 import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
-import { readySong } from '../../world/actors';
+import { readySong, UP_BANNER } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { holdStage } from '../../world/playback';
 import { toast, toastSaying } from '../../world/toast';
@@ -46,8 +46,8 @@ async function room(world: World) {
 	await jo.goto('/');
 	await expect(jo.locator(SHELF)).toBeVisible({ timeout: 15_000 });
 	await card(jo, onStage).getByRole('button', { name: /^Add / }).click();
-	// An Add in an empty room goes straight on stage, and Jo's phone to /turn (#3256).
-	await expect(jo).toHaveURL(/\/turn$/, { timeout: 10_000 });
+	// An Add in an empty room goes straight on stage (#3256): Jo's phone shows the You're up banner (ENC-NGSH-003).
+	await expect(jo.locator(UP_BANNER)).toBeVisible({ timeout: 10_000 });
 	await holdStage(jo);
 	const sam = await world.openPhone('Sam');
 	const samOps = recordOps(sam);

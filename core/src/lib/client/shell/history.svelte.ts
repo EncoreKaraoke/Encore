@@ -5,7 +5,9 @@
 import { afterNavigate, beforeNavigate, goto, pushState, replaceState } from '$app/navigation';
 import { page } from '$app/state';
 import { closeNewest, closeOnShallowPop } from '$lib/components/enc/sheet/back-hold';
+import { resolve } from '$app/paths';
 import { layout } from '$lib/client/layout.svelte';
+import { pushTo } from '$lib/client/shell/push/push';
 import { focusPageHeading } from '$lib/components/enc/page-heading';
 import { markSheetMove } from '$lib/client/shell/sheet-move';
 import type { DrawerPart } from '$lib/client/drawer/snaps';
@@ -52,8 +54,11 @@ const keepSinging = () => ({
 export const openNowInPlace = (): void => {
 	if (!page.state.nowv) pushState('', { nowv: true });
 };
+/** A cold one (`openNowInPlaceCold`) has nothing of this visit under it, so home takes its entry, as a cold drawer's. */
 export const closeNowInPlace = (): void => {
-	if (page.state.nowv) history.back();
+	if (!page.state.nowv) return;
+	if (page.state.cold) return void goto('/', { replaceState: true });
+	history.back();
 };
 
 /** AR-32: a sheet over this page; `path` is its own URL, or '' for one with none. Back closes it. */
@@ -85,6 +90,9 @@ export const openSongSheetCold = (song: string): void => writeOnLoad({ sheet: 's
 /** G-10: a cold load of `/song/[mediaId]/report`: Report opens on this same entry over Discover (AR-32). */
 export const openReportSheetCold = (song: string): void => writeOnLoad({ sheet: 'report', song, cold: true });
 
+/** ENC-NGW-003 (#6040): a cold load of `/now` on the canvas is Now in place on this same entry over Discover. */
+export const openNowInPlaceCold = (): void => writeOnLoad({ nowv: true, cold: true });
+
 /** G-15: a cold load of `/save/[mediaId]`: the sheet opens on this same entry over Discover (AR-32). */
 export const openSaveSheetCold = (song: string): void => writeOnLoad({ sheet: 'save', song, cold: true });
 
@@ -108,6 +116,14 @@ export function closeSheetTo(path: string): Promise<void> {
 
 /** G-24 §6: Report a lyrics problem over `/turn` for `song`, a shallow state with no URL of its own. */
 export const openReportHere = (song: string): void => pushState('', { sheet: 'report', song, ...keepSinging() });
+
+/** G-24 from the Song page or Now: on the canvas Report is a centre page of its own (ENC-NGW-008), pushed with its
+ *  URL, and so is Now's on the phone (ENC-NGNOW-007); the Song page's elsewhere is the sheet, as `openReportHere`. */
+export function openReport(song: string, from?: 'now'): void {
+	if (!layout.canvas && !from) return openReportHere(song);
+	const href = resolve('/(client)/song/[mediaId]/report', { mediaId: song });
+	pushTo(from ? `${href}?from=${from}` : href);
+}
 
 /** G-26: Key and guide over Singing for `turn`, a shallow state with no URL of its own. */
 export const openSoundHere = (turn: string): void => pushState('', { sheet: 'sound', turn, ...keepSinging() });
@@ -168,17 +184,8 @@ export const openScreenRow = (id: string | null): void =>
 export const openAddScreenRow = (on: boolean): void =>
 	replaceState('', { ...page.state, screen: undefined, addScreen: on || undefined });
 
-/** A cold load of `/room/screens/{id}` (AR-32): Screens with that row open, on the load's own entry. */
-export const openScreenRowCold = (id: string): void => writeOnLoad({ screen: id });
-
-/** A cold load of `/room/screens/add`: Screens with Add a screen open in its row. */
-export const openAddScreenRowCold = (): void => writeOnLoad({ addScreen: true });
-
-/** C-09: Add a screen's sheet at its shallow `/room/screens/add` (AR-32), opened from People; Screens adds in its row. */
-export const openAddScreen = (): void => openSheet('/room/screens/add', 'add-screen');
-
-/** G-31 → G-32: the password sheet over Account, a shallow `/you/account/password` entry (AR-32). */
-export const openPasswordSheet = (): void => pushState('/you/account/password', { sheet: 'password' });
+/** C-09 from People (ENC-NGSET-090): Screens, pushed, with Add a screen open in its row; Back returns to People. */
+export const openAddScreen = (): void => void goto('/room/screens', { state: { addScreen: true } });
 
 /** The drawer part's own URL: `/now`, `/line`, or G-23's `/now/deck` (DL-BLD-205). */
 const drawerPath = (at: DrawerPart): string => (at === 'line' ? '/line' : at === 'deck' ? '/now/deck' : '/now');

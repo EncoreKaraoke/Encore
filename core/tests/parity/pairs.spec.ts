@@ -59,14 +59,24 @@ import { soundOn } from '../playwright/world/tv-room';
  *  no longer run. */
 const SHEET_GONE =
 	"ENC-NGSET-011: You's Leave, Log out and Delete history ask in their rows on Profile and Account (NG-069), so /you opens no confirm sheet";
+const SCREEN_PAGES_GONE =
+	"ENC-NGSET-090: a screen's page and Add a screen's redirect to Screens, where both open in their rows (AT-SET-16, 17, 35)";
 const REMOVED = new Map([
 	[
 		'G-35',
 		"ENC-NGSET-011: Phone settings (/you/phone) redirects to Profile; its switches are Profile's rows (AT-SET-26)"
 	],
+	['C-08 One screen', SCREEN_PAGES_GONE],
+	['C-08 One screen 2', SCREEN_PAGES_GONE],
+	['C-08 Screen gone', SCREEN_PAGES_GONE],
+	['C-09', SCREEN_PAGES_GONE],
 	['S-06 Leave (plain)', SHEET_GONE],
 	['S-06 No Undo', SHEET_GONE],
-	['S-06 Wide (centred dialog)', SHEET_GONE]
+	['S-06 Wide (centred dialog)', SHEET_GONE],
+	[
+		'G-32 set (no login yet)',
+		"ENC-NGSET-011: Password is a page under Account (settings.md `password`), so the prototype's sheet has no match"
+	]
 ]);
 const removed = (p: { screen: string; name: string }) => REMOVED.has(p.screen) || REMOVED.has(`${p.screen} ${p.name}`);
 const PAIRS = GENERATED.filter((p) => !removed(p));
@@ -514,9 +524,6 @@ const ROW_ONE_LINE =
 const C05_TILES = "EncoreUI-Assets#34: at 320 each style tile's empty description `<small>` makes it 2.4 px taller";
 const C03_ROWS =
 	"EncoreUI-Assets#34: each (i) row's closed-pop `<small>` makes it 2.4 px taller, so the rows below move";
-// ENC-NGSET-005 (intended diff): a screen's row opens in place on Screens (AT-SET-16), where the pinned prototype draws
-// C-08's one-screen sheet; a cold `/room/screens/{id}` is Screens with that row open, and an id not there opens nothing.
-const C08_IN_ROW = "ENC-NGSET-005: a screen's row opens in place on Screens; the prototype draws the one-screen sheet";
 // ENC-NGSET-005 (AT-SET-17): Add a screen is the dashed row ending the list and opens there with the invite, where the
 // prototype pins a primary button above the Now bar and opens C-09's sheet over the page.
 const C08_ADD_ROW =
@@ -582,6 +589,7 @@ const TWIN_WHOLE =
 	"#4148: at 320 a twin row wraps whole buttons, each label on one line, where the prototype's sit side by side and break their labels";
 const DOTS_WHOLE =
 	"#4219: a guest phone's dot lines break only between items (DotLine), a line row's later line too, so a dotted item wraps whole onto its own line where the prototype's breaks inside it";
+const ACCOUNT_FLAT = 'ENC-NGSET-011: Account has no state plate or group title (settings.md `account`)';
 const S07_DOTS =
 	"#4148: S-07's recap is a DotLine (#3865), so at 320 a wrapped line never ends on its dot; the prototype's leaves the dot at the line's end";
 const SING_START =
@@ -641,9 +649,11 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'A-17 with a host:': { p390: A17_ORDER, t768: A17_ORDER, w1024: A17_ORDER, w1280: A17_ORDER },
 	'A-12 With 1 report': { p390: `${ROW_VALUE} (Move all the words)` },
 	'A-12 No report': { p390: `${ROW_VALUE} (Move all the words)` },
-	// ENC-NGSET-011 (settings.md `account`, AT-SET-27): a kept phone's Account ends in Log out on this phone and Delete
-	// your history, asked in their rows; the prototype keeps them on You.
+	// ENC-NGSET-011 (settings.md `account`, AT-SET-27): Account is one flat group with no state plate or group title,
+	// and a kept phone's ends in Log out on this phone and Delete your history, asked in their rows; the prototype keeps
+	// the plate and the title, and those two on You.
 	'G-31 kept': { p390: "Account's Log out and Delete your history rows (ENC-NGSET-011)" },
+	'G-31 not kept': { p390: ACCOUNT_FLAT, p320: ACCOUNT_FLAT },
 	// The rows that fit at 320 and no wider phone: "Away 12 min" and "Here since 21:10" beside Tonight, and Account's
 	// "Tonight". Each passes at 390, where the prototype keeps them beside too.
 	'C-11 Someone else, no host': { p320: ROW_VALUE },
@@ -813,7 +823,6 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	},
 	'G-10 Last call, might not make it': { p320: DOTS_WHOLE },
 	'G-15 last call': { p320: DOTS_WHOLE },
-	'G-31 not kept': { p320: DOTS_WHOLE },
 	'G-24 Singing': {
 		p390: SING_SHEET,
 		p320: TWIN_WHOLE,
@@ -978,15 +987,13 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// The tablet's sheet shows Sam's 8th row whole without scrolling; the phones' are short of it and scroll as before.
 	'G-20 Packed, scrolled to 8th': { t768: YOUR_ROW_NEAR },
 	'C-10 Packed': { p390: C10_PACKED, p320: C10_PACKED, t768: C10_PACKED, w1024: C10_PACKED, w1440: C10_PACKED },
-	...Object.fromEntries(
-		[
-			['C-08 One screen', C08_IN_ROW],
-			['C-08 One screen 2', C08_IN_ROW],
-			['C-08 Screen gone', C08_IN_ROW],
-			['C-08 Default (TV in sync, Kitchen tablet 0.8 s behind)', C08_ADD_ROW],
-			['C-09 Waiting', C08_ADD_ROW]
-		].map(([k, why]) => [k, { p390: why, p320: why, t768: why, w1024: why, w1280: why }])
-	),
+	'C-08 Default (TV in sync, Kitchen tablet 0.8 s behind)': {
+		p390: C08_ADD_ROW,
+		p320: C08_ADD_ROW,
+		t768: C08_ADD_ROW,
+		w1024: C08_ADD_ROW,
+		w1280: C08_ADD_ROW
+	},
 	// Lean PR 9 (#3548): the Host group's sheets and pages match; these wait for the copy their other half owns.
 	// The hub under the sheet is C-01's no-host card, as C-01's own 320 marks.
 	'C-22 No host: Take host?': { p320: 'Take host wraps under the no-host text at 320 (C-01 §3)' },
@@ -997,11 +1004,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 // The wide matrix (#2141): at 1024 and 1440 these C pairs' diffs show the same causes as at 1280, so each takes its
 // 1280 reason. C-01 marks its own split widths (splitKnown).
 for (const [k, vps] of [
-	['C-08 One screen', ['w1440']],
-	['C-08 One screen 2', ['w1440']],
-	['C-08 Screen gone', ['w1440']],
 	['C-08 Default (TV in sync, Kitchen tablet 0.8 s behind)', ['w1440']],
-	['C-09 Waiting', ['w1440']],
 	['C-03 Sound works (default)', ['w1024']],
 	['C-03 Split', ['w1024', 'w1440']],
 	['C-13 Default, 7 songs', ['w1024', 'w1440']],
@@ -1152,6 +1155,9 @@ const PART_MARKS: { part: string; why: string; runs: [string, (keyof typeof VIEW
 		why: G27_SNAP,
 		runs: [
 			['G-27 Accordion closed', ['p390', 'p320', 't768']],
+			// #5909 (intended diff): at finale you sing, so the phone's Now also has ENC-NGNOW-007's Report a problem
+			// row (now-b-sing), which the prototype's `#now/now` doesn't draw: this run and H-05 Your own song's, both
+			// failing on the snap already.
 			["G-27 Singer's ripple", ['p390', 'p320', 't768']],
 			['H-05 Song card, no host', ['p390', 'p320', 't768']],
 			['H-05 Someone else host, Skip locked', ['p390', 'p320', 't768']],
@@ -1707,7 +1713,13 @@ async function openPanel(page: Page, proto: Page): Promise<void> {
 	if (at) {
 		await page.keyboard.press('Escape');
 		await modal.waitFor({ state: 'detached', timeout: SETTLE_MS });
-		// A cold sheet's close can navigate (G-36's lands on Discover): wait until the address holds still.
+		// The sheet leaves before its close has navigated. A cold one's close is a `goto` home (closeOverlay), and its route
+		// resolution and load take as long as the server does (#6202: 347 ms in a nightly); the re-entry below, racing it,
+		// lands on Discover with no sheet. The router rewrites the entry when that navigation commits, and a warm close's
+		// Back leaves it: wait until the sheet's entry is no longer the current one, then until the address holds still.
+		await page.waitForFunction((was) => JSON.stringify(history.state) !== was, JSON.stringify(at[1]), {
+			timeout: SETTLE_MS
+		});
 		let href = '';
 		await expect.poll(async () => href === (href = page.url()), { intervals: [250], timeout: SETTLE_MS }).toBe(true);
 	}

@@ -1,6 +1,6 @@
 // Who holds the room and what each control's lock says, read off the party. Pure, so the rules are unit-tested; a
 // person's page renders them.
-import { ROOM_CONTROLS, type HostState, type RoomControl, type RoomView } from '$lib/contract';
+import { ROOM_CONTROLS, type HostState, type RoomControl } from '$lib/contract';
 import { t } from '$lib/copy';
 import { opensInMin, type RoomHost } from '$lib/client/drawer/controls';
 
@@ -65,66 +65,5 @@ export function hostCardOf(
 		line: host.all ? t.host.locked.allPlate : locks.length ? c.lockedSome(locks) : t.host.ctl.nothingLocked,
 		// "Ask Alex" asks about the first lock, else about being the host (D-40 `control`).
 		ask: locks[0] ?? 'host'
-	};
-}
-
-/** A check that isn't ready, as an area row's tag (Sound and output, Screens). */
-export type CheckTag = { variant: 'warn'; label: string } | null;
-
-function checkTag(room: Pick<RoomView, 'checks'>, id: 'tv' | 'sound'): CheckTag {
-	const c = room.checks.find((x) => x.id === id);
-	if (!c || c.state === 'ready' || c.hiddenForRoom) return null;
-	const p = t.room.check.pill;
-	return {
-		variant: 'warn',
-		label: c.state === 'needs-you' ? p.needsYou : c.state === 'checking' ? p.checking : p.notReady
-	};
-}
-
-export interface AreaValue {
-	helper?: string;
-	value?: string;
-	tag?: { variant: 'warn' | 'ok'; label: string };
-}
-
-/** Each area row's helper, value and tag (C-01 §4 Area list), by href. */
-export function areaValues(
-	room: Pick<RoomView, 'settings' | 'phase' | 'phaseMode' | 'checks' | 'screens'>,
-	people: { here: boolean; away: boolean }[],
-	toFix: number,
-	crates: number | null = null
-): Record<string, AreaValue> {
-	const a = t.room.areas;
-	const s = room.settings;
-	const here = people.filter((p) => p.here && !p.away).length;
-	const away = people.filter((p) => p.away).length;
-	const screens = room.screens.filter((x) => x.status !== 'removed');
-	const behind = screens.filter((x) => x.sync === 'behind').length;
-	const tv = checkTag(room, 'tv');
-	const sound = checkTag(room, 'sound');
-	return {
-		'/room': {
-			tag: toFix
-				? { variant: 'warn', label: t.room.sheet.toFix(toFix) }
-				: { variant: 'ok', label: t.room.check.pill.ready }
-		},
-		'/room/turns': { value: s.whoCanSkip === 'singer' ? a.skipSinger : a.skipAnyone },
-		'/room/phases': {
-			...(room.phaseMode === 'manual' && { helper: a.phasesManual }),
-			value: a.phase(room.phase)
-		},
-		'/room/people': { value: a.peopleValue(here, away) },
-		'/room/crates': crates === null ? {} : { value: String(crates) },
-		'/room/tv/lyrics': {},
-		'/room/tv/behind': { value: t.room.behind[s.tvBehind] },
-		'/room/tv/screen': {},
-		'/room/sound': sound ? { tag: sound } : { value: a.soundValue[s.audioOutput] },
-		'/room/screens': {
-			...(tv
-				? { tag: tv }
-				: behind
-					? { tag: { variant: 'warn', label: a.outOfSync(behind) } }
-					: { value: String(screens.length) })
-		}
 	};
 }

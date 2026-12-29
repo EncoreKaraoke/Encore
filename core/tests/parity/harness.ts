@@ -524,13 +524,6 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		app: [...ROOM_AREAS.app, 'body:has([data-region="sheet"], [role="dialog"]) .room[data-screen]'],
 		protoDrop: ['.sheet:has([data-scroll="sb-scr1"]) .sh p.sub', '#sr-scr-shows-h']
 	},
-	// The QR is the live invite's URL, the prototype's a fixed sample, so the codes differ; the plate keeps its box.
-	// Copy (#4655): no "Scan this on the other TV or tablet." over it, as the QR and its caption say it.
-	'C-09': {
-		proto: ['body:has(.sheet) .scr > *', '.qrplate > svg'],
-		app: ['body:has([data-region="sheet"], [role="dialog"]) .room[data-screen]', '.qrb .qr'],
-		protoDrop: ['[data-scroll="sb-scr"] > p.muted']
-	},
 	// C-03 §5, §11: the test sound plays between songs, so mid-song its Play is off and says why; the prototype's is on.
 	// The two Plays are masked, and the app's reason line leaves its layout, so the groups under the section line up.
 	// The prototype's Song intro row leaves its layout too: the app has no such row, as nothing plays it (#3564).
@@ -815,8 +808,6 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// for, and a password is 8 or more (PASSWORD_MIN), where the prototype says 6. The username field leaves the app's
 	// layout, so the sheet is the prototype's height and its head lines up.
 	'G-32': { proto: ['#pwH'], app: ['#pwH'], appDrop: ['[data-field="username"]'] },
-	// Less text (#3685 review): the plate already says "Password set", so Change password shows no "Set" value.
-	'G-31 has login': { proto: [], app: [], protoDrop: ['a[data-go="password"] .val'] },
 	// The page under the sheet; both draw the can't-make plate (DL-OWN-20, #5415).
 	"G-10 Can't make tonight": { proto: ['#view'], app: ['.enc-shell-page', '[data-region="nowbar"]'] },
 	'C-24': C24,

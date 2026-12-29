@@ -1,6 +1,6 @@
 // ENC-WIDE-002 (02 C1b, WIDE.md decisions 4 and 9; AR-33, G-19-AT-08): on the wide canvas (ENC-NGW-001) the drawer's
 // parts other than The line are a side panel, in the Line pane's place, until ENC-NGW-002. The band's song grows Now in
-// place instead (ENC-NGW-003, wide-band.spec.ts), so a drawer entry (a cold `/now`) opens it here. It leaves the page
+// place instead (ENC-NGW-003, wide-band.spec.ts), as a cold `/now` does, so a drawer entry (a cold `/now/deck`) opens it here. It leaves the page
 // usable; moving between places keeps it open; crossing 37.5em keeps it open as the drawer and back. The line on the
 // canvas is the Line pane (AT-W-01: crossing keeps the party's state). On a real build.
 import type { Page } from '@playwright/test';
@@ -9,9 +9,9 @@ import { test, expect } from '../../world/fixtures';
 const PANEL = 'aside[data-region="side-panel"]';
 const PANE = '[data-region="line-pane"]';
 const CENTRE = '.enc-canvas > .enc-shell-page';
-/** The band at rest grows Now in place (ENC-NGW-003), so the panel's ways in here are a drawer entry: a cold `/now`,
- *  or the phone's handle, then widened. */
-const openPanel = (page: Page) => page.goto('/now');
+/** The band at rest and a cold `/now` grow Now in place (ENC-NGW-003, #6040), so the panel's ways in here are a drawer
+ *  entry: a cold `/now/deck` (the song card while you have no next turn), or the phone's handle, then widened. */
+const openPanel = (page: Page) => page.goto('/now/deck');
 async function drawerEntry(page: Page) {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto('/');
@@ -95,7 +95,7 @@ test.describe('previewed', () => {
 		await expect(page.locator(PANEL)).toHaveCount(0);
 	});
 
-	test('a panel that came from a drawer entry stays open on another place: after a widen, and after a cold /now', async ({
+	test('a panel that came from a drawer entry stays open on another place: after a widen, and after a cold one', async ({
 		world
 	}) => {
 		const page = await world.openPhone('Dee');
@@ -116,8 +116,8 @@ test.describe('previewed', () => {
 		await expect(page).toHaveURL(/\/you$/);
 		await expect(page.locator(PANEL)).toBeVisible();
 
-		// A cold `/now` at 1280: the panel, and it stays open on You too; × then closes it for good.
-		await page.goto('/now');
+		// A cold drawer entry at 1280: the panel, and it stays open on You too; × then closes it for good.
+		await openPanel(page);
 		await expect(page.locator(PANEL)).toBeVisible();
 		await toYou(page);
 		await expect(page).toHaveURL(/\/you$/);

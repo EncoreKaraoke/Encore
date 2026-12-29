@@ -28,7 +28,7 @@ from encore_worker.domain.lyrics import claimmap
 from encore_worker.domain.lyrics.generate import ONSET_LEAD_SEC, generate
 from encore_worker.domain.lyrics.policy import Tier
 from encore_worker.host.config import Config
-from encore_worker.steps.align_claims import _REOPEN_MAX_SEC
+from encore_worker.steps.align_claims import _REOPEN_MAX_SEC, _past_end_claims, _stacked_claims
 from encore_worker.steps.align_steps import Adapters, AlignStepsImpl
 from encore_worker.steps.records import AudioRef, JobRef, TextRef, TimedDoc, TimeRequest
 from tests.ctc_fixture import Decode, Matrix, char_frames, ctc_viterbi, misheard, sung_matrix
@@ -1687,3 +1687,57 @@ def test_a_reopening_further_back_than_the_band_is_refused_for_its_size(
     assert "re-opened" not in why, "a 2.47 s move is a different claim from a missing leading vowel"
     assert line["words"][0]["score"] != 0.0, "and no word was marked cue-opened"
     assert "left untimed" not in why, "the decode is INSIDE its own claim: a merged cue, not a lost line"
+
+
+# ── claims this recording cannot hold (#6113: lactroi's outro, extraedit's inserted verse) ──────────────────
+
+
+def test_a_stack_of_three_loses_all_but_its_last_line_and_a_pair_is_left_alone() -> None:
+    assert set(_stacked_claims({0: 1.0, 1: 5.0, 2: 5.0, 3: 5.02, 4: 9.0})) == {1, 2}
+    assert _stacked_claims({0: 1.0, 1: 1.0, 2: 4.0}) == {}, "two lines on one stamp can be a duet's"
+    assert _past_end_claims({0: 1.0, 1: 49.9, 2: 50.0, 3: 61.0}, 50.0) == {2, 3}
+    assert _past_end_claims({0: 99.0}, 0.0) == frozenset(), "an unknown duration bins nothing"
+
+
+def test_a_line_claimed_past_the_audios_end_is_left_untimed_and_the_rest_publish(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A sheet for a longer cut: its outro repeats the closing line, claimed after the audio ends. The
+    decode squeezes it onto the closing line's singing; it publishes untimed instead, and the 8 sung lines
+    as before."""
+    got = align(
+        tmp_path,
+        monkeypatch,
+        phrases=UNIQUE,
+        duration=UNIQUE_DURATION,
+        claims=[*truth(UNIQUE), (UNIQUE_DURATION + 3.0, UNIQUE_DURATION + 5.0)],
+        extra_text=["never let it go"],
+    )
+    assert [line["text"] for line in got.lines] == [text for text, _s, _e in UNIQUE]
+    assert f"untimed, claimed past the audio's end: [{len(UNIQUE)}]" in got.verdict[4]
+    closing = got.lines[-1]
+    sung_at = UNIQUE[-1][1] - ONSET_LEAD_SEC
+    assert abs(closing["start"] - sung_at) < 0.3, "the sung closing line keeps its place"
+
+
+def test_lines_stacked_on_a_later_lines_stamp_are_binned_before_the_decode(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An inserted verse the sheet gives no time: two lines stamped at the instant of the line after them.
+    Forced through the emissions they take the sung lines' frames; they are binned, and the sung lines keep
+    their places."""
+    closing = UNIQUE[-1]
+    inserted: list[Phrase] = [("but nobody sings this", 43.0, 44.0), ("nor this one either", 45.0, 46.0)]
+    at = closing[1]
+    got = align(
+        tmp_path,
+        monkeypatch,
+        phrases=[*UNIQUE[:-1], *inserted, closing],
+        duration=UNIQUE_DURATION,
+        claims=[*truth(UNIQUE[:-1]), (at, at), (at, at), (at, closing[2])],
+        stem_sings=UNIQUE,
+    )
+    assert "stacked with 2 other line(s)" in got.verdict[4]
+    assert [line["text"] for line in got.lines] == [text for text, _s, _e in UNIQUE]
+    for line, (_text, start, _end) in zip(got.lines, UNIQUE, strict=True):
+        assert abs(line["start"] - (start - ONSET_LEAD_SEC)) < 0.3, f"{line['text']!r} moved"

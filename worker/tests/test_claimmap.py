@@ -519,3 +519,25 @@ def test_a_step_down_is_refused_on_the_boundary_not_on_a_sample_of_the_pairs() -
     got = cm.consensus(OURS, stepped, piecewise=True)
     assert got.applied and got.candidate == cm.DECODE_MEDIAN and len(got.pieces) == 1, got.why
     assert cm.consensus(OURS, stepped, piecewise=True) == cm.consensus(OURS, stepped, piecewise=False)
+
+
+def test_a_map_that_both_shifts_and_rescales_is_compound_and_nothing_else_is() -> None:
+    """Kal Ho Naa Ho's map (-18.36 s at scale 0.9576) is compound; a 2% tempo at the origin, a shift at
+    scale 1, and an unapplied map are not."""
+
+    def leg(offset: float, scale: float = 1.0, applied: bool = True) -> cm.ClaimMap:
+        return cm.ClaimMap(pieces=(cm.Piece(from_sec=0.0, offset_sec=offset, scale=scale),), applied=applied)
+
+    assert leg(-18.36, 0.9576).compound
+    assert not leg(0.15, 0.98).compound, "a resampled upload: a tempo with the origin where it was"
+    assert not leg(-18.0).compound, "another master: a shift at scale 1"
+    assert not leg(-1.4, 1.0023).compound, "a small shift under a small tempo"
+    assert not leg(-18.36, 0.9576, applied=False).compound
+
+
+def test_consensus_says_on_the_trail_when_its_map_is_compound() -> None:
+    claimed = {i: 10.0 + 6.0 * i for i in range(20)}
+    ours = {i: 0.96 * t - 12.0 for i, t in claimed.items()}
+    got = cm.consensus(ours, claimed)
+    assert got.applied and got.compound, got.why
+    assert "no line it explains grades high" in got.why

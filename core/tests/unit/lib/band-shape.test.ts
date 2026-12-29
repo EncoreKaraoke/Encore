@@ -1,6 +1,6 @@
 // ENC-NGW-004: the band's shape for each /turn screen, and the band's own copy.
 import { expect, test } from 'bun:test';
-import { bandShapeOf, turnHead, type BandFacts } from '$lib/client/wide/band-shape';
+import { bandShapeOf, stageHeadOf, turnHead, type BandFacts } from '$lib/client/wide/band-shape';
 import { t } from '$lib/copy';
 
 const f = (o: Partial<BandFacts>): BandFacts => ({
@@ -39,6 +39,15 @@ test('After your song, out of the line, else at rest', () => {
 test('the turn shapes have a head; rest, Singing and Out keep the song', () => {
 	expect(['next', 'prep', 'up', 'failed', 'after'].every((s) => turnHead(s as never))).toBe(true);
 	expect(['rest', 'singing', 'out'].some((s) => turnHead(s as never))).toBe(false);
+});
+
+test('AT-W-12, AT-W-15: the Line heads with your song only while it is on stage', () => {
+	expect(stageHeadOf('up')).toBe('up');
+	expect(stageHeadOf('partner')).toBe('up');
+	expect(stageHeadOf('singing')).toBe('singing');
+	expect(stageHeadOf('failed')).toBe('failed');
+	for (const screen of ['failed-off', 'cant', 'deck', 'waiting', 'none'] as const)
+		expect(stageHeadOf(screen)).toBeNull();
 });
 
 test("the band's words (wide.md): On deck, getting ready, Skip's ask, cheers", () => {

@@ -17,6 +17,7 @@ import type { MeNights, NightRecap } from '$lib/contract/nights';
 import { TEST_HOST_KEY } from '../../world/core';
 import { goOffline, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { ask as openAsk } from '../../world/exits';
 import { en } from '$lib/copy/en';
 import { deviceWords } from '$lib/components/enc/device-words';
 import { t as adminEn } from '$lib/copy/en-admin';
@@ -169,12 +170,12 @@ for (const size of SIZES)
 			await page.route(`**/api/me/nights/${NIGHT.id}`, (r) => r.fulfill(json(NIGHT)));
 			expect((await page.request.post('/api/me/keep')).ok()).toBe(true);
 
-			await test.step('Account → Log in on other phones: the password sheet', async () => {
+			await test.step('Account → Password: its page', async () => {
 				await page.goto('/you/account');
 				await expectScreen(page, 'G-31');
 				await page
 					.locator('[data-screen="G-31"]')
-					.getByRole('link', { name: new RegExp(`^${said(page, en.you.account.loginElsewhere)}`) })
+					.getByRole('link', { name: new RegExp(`^${en.join.login.password}`) })
 					.click();
 				await expect(page).toHaveURL(/\/you\/account\/password$/);
 				await expectScreen(page, 'G-32');
@@ -313,9 +314,8 @@ for (const size of SIZES)
 			const keep = page.locator('[data-screen="G-31"]').getByRole('switch', { name: said(page, en.you.account.keep) });
 			await keep.click();
 			await expect(keep).toHaveAttribute('aria-checked', 'true');
-			await expect(page.locator('[data-screen="G-31"] [data-region="account-state"]')).toHaveText(
-				said(page, en.you.account.stateKept)
-			);
+			// Kept, Log out and Delete your history show.
+			await expect(page.locator('[data-region="account-exits"] [data-row="logout"]')).toBeVisible();
 		});
 
 		test('G-31 §11 (#4973): a second tap on Keep while it saves is ignored, not the Forget confirm', async ({
@@ -337,11 +337,11 @@ for (const size of SIZES)
 			await keep.click();
 			await expect(keep).toHaveAttribute('aria-busy', 'true');
 			await keep.click();
-			await expect(page.getByRole('alertdialog')).toHaveCount(0);
+			await expect(openAsk(page)).toHaveCount(0);
 			release();
 			await expect(keep).not.toHaveAttribute('aria-busy', 'true');
 			await expect(keep).toHaveAttribute('aria-checked', 'true');
-			await expect(page.getByRole('alertdialog')).toHaveCount(0);
+			await expect(openAsk(page)).toHaveCount(0);
 		});
 
 		test('flow 15: a guest: a room rule, not locked → saved by itself, a quiet tick; locked by a host → Alex is the host', async ({
@@ -429,7 +429,8 @@ for (const size of SIZES)
 			const sheet = page.locator('[data-region="song-sheet"]');
 			await sheet.getByRole('button', { name: /^More for / }).click();
 			await sheet.getByRole('menuitem', { name: 'Report lyrics' }).click();
-			const report = page.locator('[data-region="report-sheet"]');
+			// ENC-NGW-008: on the canvas Report is a centre page.
+			const report = page.locator(size.width > 600 ? '[data-region="report-page"]' : '[data-region="report-sheet"]');
 			await expect(report).toBeVisible();
 			await report
 				.getByRole('radiogroup', { name: "What's wrong" })

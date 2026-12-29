@@ -1,15 +1,16 @@
 <!-- ENC-NGW-003 (wide.md "Now in place", AT-W-09, AT-W-10): the band's song or ⌃ grows Now over the canvas's centre
-  column; the Line stays. Now's own block (the song, the transport with Restart asked under it, Skip, Key and Guide's
-  fine level, every cheer), then Report. ✕, Escape or Back shrinks it to the band, focus back on the band's song; Tab
+  column; the Line stays. Now's own block (the song and your status as the band says it, the transport with Restart asked under it, Skip, Key and Guide's
+  fine level, every cheer), then Report a problem. ✕, Escape or Back shrinks it to the band, focus back on the band's song; Tab
   stays inside while it is open. No route change: a shallow entry on the page's URL (`openNowInPlace`). -->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
-	import { party } from '$lib/party/store.svelte';
-	import { closeNowInPlace, openReportHere } from '$lib/client/shell/history.svelte';
+	import { closeNowInPlace } from '$lib/client/shell/history.svelte';
 	import PartyNowCard from '$lib/client/drawer/PartyNowCard.svelte';
+	import NowReport from '$lib/client/now/NowReport.svelte';
 	import Back from '$lib/components/enc/icons/Back.svelte';
+	import { bandStatus } from './band-status.svelte';
 
 	let el = $state<HTMLElement | null>(null);
 
@@ -49,13 +50,8 @@
 	<button type="button" class="close" aria-label={t.state.close} onclick={closeNowInPlace}>
 		<Back aria-hidden="true" />
 	</button>
-	<div data-region="song-card"><PartyNowCard page ask /></div>
-	{#if party.now}
-		{@const song = party.now.songId}
-		<button type="button" class="report" onclick={() => openReportHere(song)}>
-			<span>{t.song.report.open}</span><Back aria-hidden="true" />
-		</button>
-	{/if}
+	<div data-region="song-card"><PartyNowCard page ask status={bandStatus.line} /></div>
+	<NowReport />
 </section>
 
 <style>
@@ -108,25 +104,5 @@
 	/* The song block's head leaves ⌄ its corner. */
 	[data-region='song-card'] :global(.head) {
 		padding-right: calc(var(--enc-size-tap) + var(--enc-space-sm));
-	}
-	.report {
-		appearance: none;
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		min-height: var(--enc-size-tap);
-		padding: 0 var(--enc-space-base);
-		border: 0;
-		background: none;
-		color: var(--enc-color-text-primary);
-		font: inherit;
-		font-weight: var(--enc-font-weight-semibold);
-		cursor: pointer;
-	}
-	.report :global(svg) {
-		width: var(--enc-size-icon-sm);
-		height: var(--enc-size-icon-sm);
-		transform: rotate(180deg);
-		color: var(--enc-color-text-secondary);
 	}
 </style>

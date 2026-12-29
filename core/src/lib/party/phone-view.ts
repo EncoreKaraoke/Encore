@@ -3,6 +3,7 @@
 // as it is. The TV's are in tv-view.ts.
 export type {
 	ApiError,
+	ArtistSongs,
 	CheckId,
 	Crate,
 	CrateItemsOp,

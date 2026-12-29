@@ -1577,8 +1577,23 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   turn's key), and the actions: Sing it with someone (G-28's Who with on this turn: `duet.invite` or `duet.open`),
   Let others go first, Swap, Save to a playlist, and Remove from the line (Undo on the ack, then Back). Only the
   singer's own rows link; a URL for someone else's turn, or one that's gone, shows a one-line note, but only once the
-  room is in (a cold load says nothing until then). Offline, every action row is disabled. Mine's ⋯ is unchanged,
-  and the wide canvas has no link.
+  room is in (a cold load says nothing until then). Offline, every action row is disabled. Mine's ⋯ is unchanged.
+  On the canvas (ENC-NGW-008, AT-W-24) the Line pane's own row pushes it as a centre page, with Leave the line ("Your
+  songs are kept.") over Remove; both ask in place (`ConfirmPair`), and the ask closes once the server answers.
+  The page's body is `now/YourSong.svelte`, which Now's turn card shares.
+- **Your turn on Now** (ENC-NGNOW-004 #5906): `now/now-turn.ts` takes the band's shape (`bandShapeOf`, from
+  `/turn`'s `resolveTurnScreen`) and the server's `me.upAfter` (#6237). Next, getting ready, up after this, You're up
+  and Couldn't play lead Now with `NowTurn`: another song on stage as one row (`NowCard page slim`), then
+  `WideTurn on="now"` (the turn's line as the page's `h2` in the sign's pink, then its action, the first full
+  width), then `YourSong` (`brief` drops Sing it with someone and Save on up after this; You're up shows the song on
+  stage with the room's own Key and Guide and no rows). Couldn't play has no song block. Not yet is the band's alone:
+  Now's rows have Let others go first. The server tells the next turn for the whole song before it, and NG-037 splits
+  "you're next" from "your turn is starting after it", so up after this is that song's last `UP_AFTER_SEC` (30 s),
+  on Now and on the mini-player ("0:12 left · You're up after this"). The fixture state `up-after` puts it there.
+  After your song (now-b-after) is the band's "Nice one" with Find a song and Save to a playlist, then the song that
+  plays now, whole; the song after your own is `justSangOf`, which Now and the mini-player share. While you sing,
+  Now is your song's own card: it has no lyrics yet, so the mini-player's row and the banner keep the Singing sheet
+  then (#6264). Every other tap on either opens Now (NG-037 rule 6).
 - **Cheers on Now** (ENC-NGNOW-006 #5908, ENC-NGBE-009 #5934, NEW-01): on someone else's song, `CheersRow` in place
   of the accordion. It shows your last 4 different cheers, newest first (the server's `me.recentCheers`, `cheerRow`),
   seeded with Clap, Love, On fire and Star, then ⋯. One tap sends (`sendCheer`), a halo flashes on the pressed one,
@@ -1587,7 +1602,8 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   the Cheers picker (`CheersPicker`, no dock): the five built-ins, the twelve emoji with a search by word
   (`searchEmoji`; a typed emoji is offered too), and "Stickers · coming later". A send returns to Now, and so does
   the picker itself when you can't cheer online (your own song, the intro, cheers off); offline its buttons stay,
-  disabled. The drawer keeps the accordion.
+  disabled. The drawer keeps the accordion. On the canvas (ENC-NGW-008) the picker sits in `EncPushPage`, a centre
+  page with the centre pages' Back and title; Back is Now in place.
 - **The first-time hint** (`hintOf`): after your first Add, on a browsing page (home, search, crates, a shelf), once
   per phone, "Pull up for the line" while you're in it, else "Pull up for what's playing"; again once if the drawer
   is still unopened 3 songs later. It is remembered in `device.seenHints` the moment it shows (AT-17), stays up 8 s,
@@ -1624,18 +1640,24 @@ wide.md's r6 shots.
   Key and Guide are `NowSound band`.
 - **The band is the turn** (ENC-NGW-004, `wide/band-shape.ts`, `wide/WideTurn.svelte`): the band takes `/turn`'s
   screen (`resolveTurnScreen`) as its shape, so the canvas never opens `/turn`. On deck lights it (I'm ready, Not yet;
-  "Getting <song> ready" with Sing another while the song is made); You're up grows it to 7rem with `/turn`'s own
+  "Getting <song> ready" with Sing another while the song is made), with your next turn's Key and Guide
+  (`wide/DeckSound.svelte`: On deck's own `turn.prefs`, Guide alone for a joined partner, and under 64em a Guide pill
+  that opens On deck in the side panel); You're up grows it to 7rem with `/turn`'s own
   count (`countdownFor`) and Start now; Singing adds Skip, which asks "End <song>? · It still counts" in the band;
   After says "Nice one" with your cheers tonight; Couldn't play offers Try again, Sing <next> and Pick another; Out is
   the band at rest with Get back in. The ops are On deck's and `/turn`'s. The you-up notice, On deck turning into
   You're up, the Singing overlay and Pick another stay on the page; a `/turn` loaded on the canvas replaces itself
-  with `/` and its query. The server's AR-31 guard has no width, so it is unchanged.
+  with `/` and its query, so `/turn` is a phone's only and has no rail or side panel. The server's AR-31 guard has no width, so it is unchanged.
+  The Line agrees with the band: both read `myTurnScreen()` (`band-status.svelte.ts`), and while your song is on stage
+  (`stageHeadOf`) the Line's head row is lit as yours and says "You're up", "You · singing" or "Couldn't play".
 - **Now in place** (`wide/NowInPlace.svelte`): the band's song, ⌃ or Guide pill grows Now over the centre column.
   The band goes and the Line stays. It is a shallow entry on the page's own URL (`openNowInPlace`, `page.state.nowv`),
   so Back, ✕ and Escape close it, focus goes back to the band's song, and the route never changes to `/turn`. It is
-  Now's own block (`PartyNowCard page ask`): Restart asks under the transport first, then Report lyrics. A sheet opened
-  over it keeps `nowv`, as one over Singing keeps `singing`. With the band at rest, the side panel's way in is a
-  drawer entry (a cold `/now`, or a phone drawer widened).
+  Now's own block (`PartyNowCard page ask`): your status under the byline in the band's words (`band-status.svelte.ts`,
+  from WideBand's `pill()`), Restart asks under the transport first, then Report a problem. A sheet opened over it
+  keeps `nowv`, as one over Singing keeps `singing`. A cold `/now` here is Now in place on its own entry over Discover
+  (`openNowInPlaceCold`), and closing it replaces the entry with home. With the band at rest, the side panel's way in
+  is a drawer entry (a cold `/line`, or a phone drawer widened).
 - **Room in the centre** (ENC-NGW-009, AT-W-26, `wide/RoomView.svelte`): the top band's Room is a link to
   `/room/here`, a centre page ("Room" and Back) with the code, "<room> · N here", the join QR and Share link (the
   share sheet, else the clipboard), who's here (People merges in: each row opens the person; no People rail), then
@@ -2044,10 +2066,10 @@ instruction (#4655). `AddScreenInvite` (`add-screen-invite.svelte.ts`) fetches t
 joins, for both places it shows:
 
 - **On Screens (ENC-NGSET-005, AT-SET-17):** in Add a screen's own row, open in place (`openAddScreenRow`, on the
-  entry's state, no sheet, page or entry). A cold `/room/screens/add` (`screens/add/+page.svelte`, which wins over
-  `[screenId]`, until ENC-NGSET-090) is Screens with it open.
-- **From People:** People's Show the code still opens `AddScreenSheet`, the C9 sheet around the body, which
-  `PartyAddScreen` in the (client) layout mounts while the shallow entry says `sheet: 'add-screen'` (`openAddScreen`).
+  entry's state, no sheet, page or entry). The old `/room/screens/add` lands on Screens with nothing open
+  (ENC-NGSET-090, AT-SET-35; `screens/[old]/+server.ts`, a 308 that keeps the query).
+- **From People:** Show the join code pushes Screens with Add a screen open in its row (`openAddScreen`, state
+  `addScreen`), so Back returns to People. The C9 sheet (`AddScreenSheet`, `PartyAddScreen`) is gone.
 
 The pure rules are `add-screen.ts`, unit-tested.
 
@@ -2088,17 +2110,16 @@ from the hub's "Screens" row. It reads D-41's `room.screens`, live by `room.patc
   Esc puts it back), Show is a segmented row that saves on change (Lyrics and line, Lyrics, Up next: the spec's two,
   then the board, so no layout is lost; the TV's row only says Lyrics and line, as D-41 refuses another layout for
   the seat), then the TV's note ("The main TV can't be forgotten.") or **Forget this screen**, the in-row confirm
-  (`SettingsConfirmRow`: "Forget {name}?", Keep first and focused, Forget in danger ink). A cold
-  `/room/screens/{id}` (`[screenId]/+page.svelte`, until ENC-NGSET-090) is Screens with that row open; an id not in
-  the list opens nothing. "Only the TV" is a heading with no line under it.
+  (`SettingsConfirmRow`: "Forget {name}?", Keep first and focused, Forget in danger ink). A
+  screen's old page, `/room/screens/{id}`, lands on Screens with every row closed (ENC-NGSET-090). "Only the TV" is a heading with no line under it.
 - **Forget and Let it back in:** Forget closes the row, moves the screen to "Taken out tonight" at once, puts focus on
   the row that takes its place and toasts with Undo (the screen restore, D-41) and the TV line; Let it back in waits
   for `…/restore`.
 - **Optimistic edits:** a name, a layout or a forget shows at once; after the answer it holds until the room's
   screens next change, at most SaveHold's `HOLD_MS`. A failure rolls back with "Couldn't save · Try again"; `403` is the locked toast.
 - **Locked / offline:** the C-24 plate; RoomShell's `ownLocked` leaves the fieldset on, so a row or Add a screen
-  opens C-24's shared sheet (`openLocked('screens')`, #5120) and Fix, Reload and Let it back in are off. A cold load
-  of `/room/screens/{id}` opens C-24, never the row, and a lock arriving with a row open closes it and opens C-24.
+  opens C-24's shared sheet (`openLocked('screens')`, #5120) and Fix, Reload and Let it back in are off. A lock
+  arriving with a row open (or People's Show the join code while locked) closes it and opens C-24.
   Offline, Show and the buttons are off, nothing is queued.
 - **Add a screen (AT-SET-17)** is the dashed ＋ row ending the list (no longer pinned over the Now bar). It opens in
   place to C-09's invite (`AddScreenBody`), one open row at a time with the screens' rows; a screen that joins shows as
@@ -2278,8 +2299,8 @@ over it, on the load's own entry (AR-32).
   and "More crates" leaves it out, dropping the row when nothing is left (the default on a pending design answer).
 - **Add** is one `line.add` through the ops queue with a client-minted `turnId`: the tick at once, then a toast that
   names your place ("Added Valerie. You're 3rd, about 10 min."), the prep sentence, or "Added … to your songs", with
-  Undo removing that turn. An Add that starts your song (an empty room) has no toast: the phone goes to You're up,
-  which says so. Tapping a song that's already yours says "Already in your songs" and sends nothing.
+  Undo removing that turn. An Add that starts your song (an empty room) has no toast: the You're up banner
+  says so. Tapping a song that's already yours says "Already in your songs" and sends nothing.
   Offline, the Add waits on the phone and goes once on reconnect.
 - **The phone's Room tab (ENC-NGRM-001)** is hero B: `EncHero` with `TabHeader` (the greeting, then ⚙ Room through its
   `actions` snippet, then the avatar), one muted line of the phase word and head count, and Surprise me as the hero's
@@ -2388,6 +2409,13 @@ over it, on the load's own entry (AR-32).
   each. It shows only from 3 plays, and a failed read just leaves it out. It has no helper copy and no design frame
   yet. Its "Top artists" is an `h2` under the page's `h1`.
 - Back with no in-app entry lands on Discover. shortcut: the tablet and wide layouts are phase 5.
+- **On the canvas** (ENC-NGW-006, r6 `spot-shelf`, `spot-list-crate`), See all and a crate are centre pages.
+  `wide/ListHero.svelte` sits under Back and the title. It shows the first song's art, what the list is ("Shelf",
+  "Crate · from Alex" with Edit crate), its count ("Newest first · 23 songs", "7 songs · 6 ready") and one row of
+  actions: Search for a shelf, Add a random one for a crate. The rows are one column, and Ready now with none ready
+  is the warn plate with Show all (`wide/NoneReadyPlate.svelte`). The rows stay SongCard rows, as on the canvas's
+  Search and the artist list. The flat SongRow comes with the phone's next-gen lists (ENC-NGRM-002). Discover's
+  shelves take the centre column's edges, under the Line's small caps label.
 
 ### Crate (G-08)
 
@@ -2474,11 +2502,19 @@ its primary are `SongModel` (`model.svelte.ts`), which the phone's Song page sha
   artist; the art with its length and "sung N× here"; the tags; the cant plate and its alternatives (each pushes its
   own page); the Range row (`NowRange` at key 0, NEW-02, #5935); one primary with the place line under it (Add to the
   line, Sing with Jo with Add mine, Swap it in, See it in the line, Add anyway, Can't add tonight); then the rows Save
-  to a playlist and Sing it with someone (each pushes its ENC-NGSR-004 page, so Back returns here), Go to the artist (Search for them until ENC-NGSR-005's artist
-  page) and Report a problem (G-10's report over the page; Done comes back to it). Adding stays on the page. The
-  canvas never pushes it: there a Search result opens the sheet, and a cold load of the URL is Search with the sheet.
-  The other ways in (Discover, See all, a crate, a playlist, Surprise me) still open the sheet.
-- **Opening:** a song card's body anywhere in `(client)` (Discover, Search on the canvas, See all, a crate, Surprise
+  to a playlist and Sing it with someone (on a phone each pushes its ENC-NGSR-004 page, so Back returns here), Go to the artist (shown when the detail names one, the confirmed
+  artist first) and Report a problem (G-10's report over the page; Done comes back to it). Adding stays on the page.
+  On the canvas it is a centre page (ENC-NGW-008, r6 `spot-song`), the Line and the band still there, and its title
+  stands alone (Go to the artist names them). The other ways in (Discover, See all, a crate, a playlist, Surprise me)
+  still open the sheet.
+- **Artist list** (ENC-NGSR-005 #5919, search.md `list-artist`): Go to the artist pushes `ArtistList` at
+  `/search/artist/{name}` (Back to the Song page). The name, "N songs · M ready" (just "N songs" when all are ready),
+  Add a random one (a ready song not already yours), then `SongCard` rows, ready ones first. It fetches
+  `/api/songs/artist/{name}` itself, as the Song page fetches its detail, so a browser Forward shows it again. A row's
+  body pushes its Song page. On the canvas it is a centre page whose count sits in the Song page's meta row, beside
+  its first song's art, with no line under the name, and Add a random one spans the column (AT-W-25, r6
+  `spot-artist`).
+- **Opening:** a song card's body anywhere in `(client)` (Discover, See all, a crate, Surprise
   me's card) calls `openSongSheet(id)`, a shallow `/song/{id}` entry with `page.state.song` (AR-32); the `(client)` layout mounts the
   sheet, loading its module the first time (AR-08). An alternative inside it, and the Surprise me card, replace the
   open sheet's entry, so one Back returns to the page beneath.
@@ -2512,7 +2548,10 @@ its primary are `SongModel` (`model.svelte.ts`), which the phone's Song page sha
   move and pick), a note of 140 at most, and Send, which waits for a reason. `version` goes as `wrong-song`, an empty
   note is left out, and `409 duplicate` reads as sent. Offline, or any failure, shows "Couldn't send" with the note
   kept and Try again; a report never waits on the phone. Not offered for a song the box can't make.
-  `?state=report-fail` makes the served room refuse it (G-10-AT-09, #4961).
+  `?state=report-fail` makes the served room refuse it (G-10-AT-09, #4961). On the canvas (ENC-NGW-008) the song's ⋯
+  and Now in place push `/song/{id}/report` (`openReport`) as a centre page instead (`ReportPage.svelte`, titled by
+  the song, or "Report a problem" from Now via `?from=now`); Back returns to the song sheet or to Now. The sheet and
+  the page share `ReportState` and `ReportFields`.
 - shortcut: G-25's turn swap comes with its screen; the preview counts no intro card (the phone has no intro length); the wide dialog
   polish is phase 5.
 
@@ -2585,7 +2624,8 @@ RoomShell with the `people` control, from Room settings' Everyone row. It reads 
   `ownLocked` leave its fieldset on.
 - **Back from C-11** focuses the row of the person opened, after the shell's h1; after a removal the h1 keeps it.
 - **Forward** to the page of someone no longer in the room stays here (C-11 §6, QA-11).
-- **Show the join code** opens C-09's sheet over this page (`openAddScreen`); closing it is Back to People.
+- **Show the join code** pushes Screens with Add a screen open in its row (`openAddScreen`, ENC-NGSET-090); Back
+  returns to People.
 
 ### C-11 Person
 
@@ -2983,53 +3023,47 @@ sheet, its `…/add-all` routes and its fixture state; G-16's parity pairs are t
 
 ### Account (G-31)
 
-`src/lib/client/you/Account.svelte` at `/you/account` (ENC-YOU-131).
+`src/lib/client/you/Account.svelte` at `/you/account` (ENC-YOU-131, ENC-NGSET-011, settings.md `account`).
 
-- **The page:** Back and "Account" (focused on arrival), the state plate (tonight only as the dashed hint; kept, or
-  kept with a login, as the ok plate; one sentence, `role="status"`), then the Keep group: Keep me on this phone, the
-  password row (Log in on other phones, or Change password, with no value, since the plate says "Password set") and, with a login, Sign out other phones;
-  then, on a kept phone, a flat group of Log out on this phone and Delete your history, each asked in its row (G-37). The
-  plate reads "Tonight only · playlists go when you leave", "Kept on this phone" or "Password set" (R5-41). Not kept,
-  the password row is dimmed with no footnote (R5-42): it stays focusable, reads "Turn on Keep me on this phone first"
-  as its description, and a tap toasts that and opens nothing (lean P3, SettingsRow's `tapReason`).
-- **Keep me on this phone** saves on change through C13 (Saving…, ✓ Saved, or rolled back with Couldn't save; a
-  second tap on the row is the retry, with no Try again, the #4980 ruling). On is
-  `POST /api/me/keep`; off asks first (`confirmOff`, the S-06 danger confirm "Forget you on this phone?"), because
-  `DELETE /api/me/keep` deletes the person, its login, nights and playlists with no Undo (DL-E-04). Cancel sends
-  nothing and the switch stays on. Each answers the whole `MeView`, applied as one `me.patch` (DL-E-02).
-- **Sign out other phones** confirms, then `DELETE /api/me/sessions/others` and "Other phones signed out."; no history
-  entry. A refusal keeps the confirm open with its plate: "Too many tries. Wait a minute." for `rate_limited` (S-06's
-  plate for any confirm), else Couldn't save.
-- **Offline:** nothing is sent or queued. Turning Keep on shows the row's error and the toast "Reconnecting… try again
-  in a moment"; turning it off opens the Forget-me confirm waiting, as S-06's do; Sign out waits disabled.
-- **C13's toggle `confirmOff`** (SettingsRow): asks first before turning off, the switch on until yes; any toggle that
-  can't be undone can use it.
-- shortcut: AT-04's parity pairs run once G-29's switch PR serves `/you` unpreviewed.
+- **The page:** Back and "Account" (focused on arrival), then one flat group with no title and no state plate: Keep me
+  on this phone; with a login, Username; Password (its value "Set" with a login); with a login, Sign out other phones.
+  Then, on a kept phone, a flat group of Log out on this phone and Delete your history (G-37). Not kept, the Password
+  row is dimmed with no footnote (R5-42): it stays focusable, reads "Turn on Keep me on this phone first" as its
+  description, and a tap toasts that and opens nothing (lean P3, SettingsRow's `tapReason`).
+- **Every ask is in its row** (AT-SET-27, NG-069; `SettingsConfirmRow`, one open at a time), with Cancel first and
+  focused, and no sheet or history entry. Esc or Cancel puts the row back with focus on it.
+- **Keep me on this phone** is `SettingsConfirmRow`'s switch (`toggle`). On is `POST /api/me/keep` at once; off asks
+  "Forget you on this phone?" with Forget me, because `DELETE /api/me/keep` deletes the person, its login, nights and
+  playlists with no Undo (DL-E-04). A second tap while on is on its way is ignored (#4973). Each answers the whole
+  `MeView`, applied as one `me.patch` (DL-E-02); a refusal toasts Too many tries or Couldn't save and the switch stays.
+- **Username** is `SettingsFieldRow` with its `proof`: a tap edits the username in its row, with Current password
+  under it, and Save sends `PUT /api/me/password { username, currentPassword }` ("Username changed"). Changing a login
+  still needs its password (DL-BLD-42). A name that isn't 3-24 letters, numbers or _ is said in the row with nothing
+  sent; taken, a wrong password (cleared and focused) and Too many tries are said in the row, which stays open.
+- **Sign out other phones** asks "Sign out your other phones?" with Sign them out, then
+  `DELETE /api/me/sessions/others` and "Other phones signed out."; a refusal toasts Too many tries or Couldn't save.
+- **Offline:** nothing is sent or queued; each tap toasts "Reconnecting… try again in a moment".
 
-### Set or change password (G-32)
+### Password (G-32)
 
-`src/lib/client/you/PasswordSheet.svelte` and `UsernameSheet.svelte` (ENC-YOU-132), mounted by G-31; the checks are
-`password.ts` (unit-tested).
+`src/lib/client/you/PasswordPage.svelte` at `/you/account/password` (ENC-YOU-132, ENC-NGSET-011, settings.md
+`password`), a page under Account; the checks are `password.ts` (unit-tested).
 
-- **Opening:** G-31's password row pushes `/you/account/password` (`sheet: 'password'`); a cold load of that URL
-  renders G-31 and opens the sheet in place once the phone is known to be kept, else it is G-31 at `/you/account`.
-  Closing takes the entry back (a cold one gives it back to `/you/account`), and the fields go with the sheet.
-- **No login yet:** Username (3-24 letters, numbers or _, with its count), Password and Type it again; Save password
-  sends `PUT /api/me/password { username, password }` and toasts "Password set. Log in as {username} on any phone.",
-  the username just set (the #4980 ruling).
-- **With a login:** the Username row (C13) with the current username, then Current password and the new one twice;
-  Save sends `{ password, currentPassword }`, the server signs out the other phones, and the toast says so. The row's
-  Change opens the **Username sheet** on the same URL (Back returns to the password sheet): Username and Current
-  password, `{ username, currentPassword }`, "Username changed". Back from it, by Save, × or the browser, puts focus on
-  the Username row's Change.
+- **The page:** Back and "Password" (focused on arrival), the fields and a full-width Save. Back, and a save, return
+  to Account (the entry before when it is Account, else in this one's place), and the fields go with the page. A phone
+  that isn't kept has no password to set, so it lands on Account.
+- **No login yet:** Username (3-24 letters, numbers or _, with its count), New password and Type it again; Save sends
+  `PUT /api/me/password { username, password }` and toasts "Password set. Log in as {username} on any phone.", the
+  username just set (the #4980 ruling).
+- **With a login:** Current password, then the new one twice; Save sends `{ password, currentPassword }`, the server
+  signs out the other phones, and the toast says so. The username is changed in its row on Account. Type it again
+  stays, beyond the spec's one field, since a mistyped new password would lock the login out on other phones.
 - **Checks first:** under 8 is "That password is too short", two different ones "The two don't match", each on the
-  plate, scrolled into view and in Password's description, with Password focused; a username that isn't 3-24 letters, numbers or _ is said under the field. Nothing is
-  sent for any of them.
+  plate, scrolled into view and in New password's description, with it focused; a username that isn't 3-24 letters,
+  numbers or _ is said under the field. Nothing is sent for any of them.
 - **Refusals:** a taken username (409) under Username; a wrong current password (401 `bad_login`) under Current
-  password, which is cleared and focused; `rate_limited` on the plate; anything else Couldn't save, the sheet kept.
-- **Offline**, Save waits disabled with "Changes wait until you're back."; a password is never queued or stored.
-- shortcut: tablet and wide are phase 5's; AT-04's parity pairs (and `?state=kept` / `login`) wait for the parity
-  harness to join a phone, so the probe reaches those states through the real routes.
+  password, which is cleared and focused; `rate_limited` on the plate; anything else Couldn't save, the page kept.
+- **Offline**, Save is dimmed and a tap toasts why; a password is never queued or stored.
 
 ### Profile (ENC-NGSET-011)
 
@@ -3486,12 +3520,18 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
   keeps Clap. Each screen's bottom padding and sticky actions sit above the bar's `--dock-h`.
 
 - **Getting there:** `turn.you-up` reaches only the turn's singer and joined partner (D-37). `connectParty`'s
-  `onYouUp` buzzes and replaces the current entry with `/turn`, from any page, an open sheet or the drawer included
-  (AR-30). AR-31's guard keeps `/turn` only for a phone with a turn queued or on stage. That redirect is the only
-  one, once per start: mid-song the singer may go to Search and stay there (#2966). A phone that redials during its
-  intro is told again as a `turn.you-up` event (#4628); the tab acts on each turn's first telling only, kept in
-  `sessionStorage` (`you-up-told.ts`), so a reload or a typed address in the same intro stays where it is, and a tab
-  that slept through the start still opens `/turn` (#4761).
+  `onYouUp` buzzes once and, on a phone, shows the You're up banner (ENC-NGSH-003, `UpBanner.svelte` in the (client)
+  layout, its timer in `up-banner.ts`) over whatever tab you're on, with no move: a `role="status"` bar under the
+  status bar, "You're up" in the sign face and the song with its intro count, above the sheets and the dock. It goes
+  after 5 s (`UP_BANNER_MS`), or at once on a tap, which opens Now on your turn (its name says so: "Open Now"), or
+  when Now or `/turn` opens any other way; it doesn't show over either. Your song already playing, the tap opens the
+  Singing sheet instead, as the mini-player's row does, until Now has lyrics (#6264). A turn told up after the song
+  playing (#6237) gets its banner in that song's last 30 s, once (NG-037 rule 3). On the wide canvas the band
+  is the turn, so there's no banner (ENC-NGW-004). AR-31's guard keeps `/turn` only for a phone with a turn queued or
+  on stage. The banner shows once per start: a phone that redials during its intro is told again as a `turn.you-up`
+  event (#4628); the tab acts on each turn's first telling only, kept in `sessionStorage` (`you-up-told.ts`), so a
+  reload in the same intro shows nothing (#4761). The server tells a turn only once it is on stage, so the banner
+  can't show while another song plays, and there's no "You're up after this" yet (#6237).
 - **You're up** (`YoureUp.svelte`): the bloom, your chip (and a joined partner's), "You're up, Sam!", the song (no artist line
   for a song with none and no partner; "with Priya" alone when only the partner is known), and what's set
   ("Key +2 (D) · guide full"), only when the key isn't 0 or the stage's guide (`now.guideLevel`) isn't the room's
@@ -3519,7 +3559,7 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
   with reduced motion. At 64em and up Start never rises.
 - **Singing** (`Singing.svelte`, the pure parts in `singing.ts`; #5495, DL-BLD-202): a full-screen sheet over the
   app. The head is its drag handle (`SheetDrag`, as C9's): a grab, your chip, "Paused by …" while paused, ⋯ and ✕.
-  Your turn's start opens it once on `/turn` (`youUp`), where ✕, the grab or a swipe down replace the entry with
+  On `/turn` (the banner's tap) your turn's start opens it once, where ✕, the grab or a swipe down replace the entry with
   home, the sheet falling in a view transition over the navigation (`shell/sheet-move.ts`). The bar opens it again
   as an overlay of the (client) page it is on (#5515: `SingingOverlay` in the layout, on the shallow `singing`
   entry; the page and the bar's pill under it are inert): the real page is under it the whole time, a swipe shows

@@ -2,7 +2,8 @@
   your status (pill()'s two lines, so the wording is tested once), then Pause · Key · Guide · Clap and ⌃. The song and
   ⌃ grow Now in place. Under 64em it is two rows, Guide one pill. A hairline along its top edge is the song's
   progress. ENC-NGW-004: the band is the turn, too (band-shape.ts): On deck, You're up (taller, lit), Singing (its Skip
-  asks in the band), After, Couldn't play and Out, where the phone opens /turn. WideTurn has their heads and actions. -->
+  asks in the band), After, Couldn't play and Out, where the phone opens /turn. WideTurn has their heads and actions;
+  On deck's Key and Guide are DeckSound's, for your next turn. -->
 <script lang="ts">
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
@@ -26,27 +27,18 @@
 	import Skip from '$lib/components/enc/icons/Skip.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { ops } from '$lib/client/shell/session';
-	import { resolveTurnScreen } from '$lib/client/turn/turnState';
 	import { isOut, mineIdsOf } from '$lib/client/drawer/line';
 	import { bandShapeOf, turnHead } from './band-shape';
 	import WideTurn from './WideTurn.svelte';
+	import DeckSound from './DeckSound.svelte';
+	import { bandStatus, myTurnScreen } from './band-status.svelte';
+	import { deckTurnId } from '$lib/client/turn/PartyDeck.svelte';
 	import { dismissInfo } from '$lib/components/enc/toast/toast';
 	import { untrack } from 'svelte';
 
 	let { p }: { p: NowPillProps } = $props();
 
-	const screen = $derived(
-		resolveTurnScreen({
-			me: party.me?.singerId,
-			now: party.now,
-			turns: party.turns,
-			lineOrder: party.lineOrder,
-			people: party.people,
-			nextUp: party.nextUp,
-			myTurns: party.myTurns,
-			afterSong: false
-		})
-	);
+	const screen = $derived(myTurnScreen());
 	const shape = $derived(
 		bandShapeOf({
 			screen,
@@ -65,6 +57,8 @@
 		if (shape === 'up') untrack(dismissInfo);
 	});
 	const lit = $derived(shape === 'next' || shape === 'prep' || shape === 'up');
+	// On deck's Key and Guide set your next turn (r6 spot-ondeck, spot-prep).
+	const deckId = $derived(shape === 'next' || shape === 'prep' ? (deckTurnId() ?? undefined) : undefined);
 	function stepIn(): void {
 		ops()?.run(
 			{ op: 'line.step-in' },
@@ -90,6 +84,11 @@
 	const status = $derived(
 		shape === 'singing' ? t.wide.turn.singingLeft(formatClock(p.me.leftSec ?? 0)) : v.line2.lead + v.line2.status
 	);
+	// Now in place's line under the byline: the status alone, the byline naming the singer already.
+	$effect(() => {
+		bandStatus.line = v.line2.status;
+		return () => (bandStatus.line = '');
+	});
 	const frac = $derived(p.now && p.room.started ? progressFraction(p.elapsedSec ?? 0, p.now.durationSec) : null);
 	const two = $derived(layout.size !== 'wide');
 
@@ -133,13 +132,15 @@
 	class:two={two}
 	class:lit={lit}
 	class:grow={shape === 'up'}
+	class:deck={!!deckId}
 	data-region="band"
 	data-band={asking ? 'ask' : shape}
 >
 	{#if frac !== null && shape !== 'up'}<i class="bprog" style:--p={frac.toFixed(3)} aria-hidden="true"></i>{/if}
 	{#if turnHead(shape) || asking}
 		<WideTurn shape={shape} screen={screen} asking={asking} onkeep={() => (asking = false)}>
-			{#if shape === 'up' && !asking}<div class="bctl">{@render sound()}</div>{/if}
+			{#if shape === 'up' && !asking}<div class="bctl">{@render sound()}</div>
+			{:else if deckId}<div class="bctl"><DeckSound turnId={deckId} two={two} /></div>{/if}
 		</WideTurn>
 	{:else}
 		<button
@@ -340,5 +341,16 @@
 	/* A row of its own only when there are actions: an empty named row would still take its gap. */
 	.two > :global(.bact) {
 		grid-column: 1 / -1;
+	}
+	/* On deck under 64em (r6 spot-ondeck 820): Key and the Guide pill, then the actions, on one row under the head. */
+	.two.deck {
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		grid-template-areas: 'song song up' 'ctl . act';
+	}
+	.two.deck .up {
+		justify-self: end;
+	}
+	.two.deck > :global(.bact) {
+		grid-area: act;
 	}
 </style>

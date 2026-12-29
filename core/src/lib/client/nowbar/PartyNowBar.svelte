@@ -5,11 +5,16 @@
   (hintOf) shows once per phone for 8 s, remembered in `device.seenHints`; the beat ring keeps the song's tempo (D-26).
   shortcut: the room's song count for "again after 3 songs" is the recap's, which stays 0 until D-17 (ENC-API-055). -->
 <script module lang="ts">
-	import type { AfterMine } from './from-party';
+	import { afterMineOf, type AfterMine } from './from-party';
 	/** The TV-lost answer, shared by every bar so a page change keeps it (a reload can't). */
 	let tvLost = { night: '', lost: false };
-	/** Your last turn on stage and the one after it (NG-037's "Nice one"), shared by every bar as `tvLost` is. */
+	/** Your last turn on stage and the one after it (NG-037's "Nice one"), shared by every bar as `tvLost` is, and by
+	 *  Now (#5906), which shows "Nice one" too: whichever is up sees the stage change. */
 	let lastMine: AfterMine = { mine: '', after: '' };
+	export function justSangOf(onStage: string | null, yours: boolean): boolean {
+		lastMine = afterMineOf(lastMine, onStage, yours);
+		return !!onStage && onStage === lastMine.after;
+	}
 </script>
 
 <script lang="ts">
@@ -31,7 +36,6 @@
 	import NowBar from './NowBar.svelte';
 	import type { NowPillProps } from './NowPill.svelte';
 	import {
-		afterMineOf,
 		beatMsOf,
 		dotOf,
 		mySongOf,
@@ -45,13 +49,14 @@
 		tvOf
 	} from './from-party';
 	import { playheadSec } from '$lib/playhead';
+	import { upAfterLeft } from '$lib/client/now/now-turn';
 	import { pill as pillOf } from './pill';
 	import { sendCheer } from '$lib/client/cheer/send';
 	import { nowPull, onPullOpen } from './now-pull.svelte';
 	import { pushTo } from '$lib/client/shell/push/push';
 
-	/** `onTurn`: /turn's own bar (G-18 R10). It has no drawer of its own, so the pill opens `/now` or `/line`, which draw
-	 *  it (wide, the side panel opens beside /turn); and no Get ready, since this is where Get ready goes. `tabs`: as
+	/** `onTurn`: /turn's own bar (G-18 R10), a phone's only (the canvas sends /turn home). It has no drawer of its own, so
+	 *  the pill opens `/now` or `/line`, which draw it; and no Get ready, since this is where Get ready goes. `tabs`: as
 	 *  NowBar's. `band`: the canvas's foot, where you at rest get WideBand (ENC-NGW-003). */
 	let {
 		tab,
@@ -190,12 +195,16 @@
 	function openFromPill(_part?: 'song' | 'line', from?: 'row'): void {
 		// #5495: while you sing the bar is the mini-bar, and its row opens your song's sheet over this page (#5515). The
 		// handle and the pull-up still open the drawer, so the line and its controls stay in reach (#5615).
-		if (me.kind === 'singing' && from === 'row') return void openSinging();
+		// Your intro and a song that didn't play are Now's (#5906): the sheet is for the song itself.
+		const sung = party.now?.state !== 'intro' && party.now?.state !== 'failed';
+		if (me.kind === 'singing' && from === 'row' && sung) return void openSinging();
 		// ENC-NGNOW-001 (AT-NOW-01): on a phone the pill's row pushes Now. The handle and the pull-up still open the
 		// drawer, so the line keeps its place until it moves onto Now (ENC-NGNOW-003).
+		// NG-037 rule 6: Now has your turn's states (ENC-NGNOW-004, #5906), so your intro and a song that didn't play open
+		// it too. Singing keeps its sheet above, the phone's lyrics, until Now has them (#6264).
 		if (from === 'row' && !layout.canvas && !onTurn) return pushTo(resolve('/now'));
 		const at = opensAt(me, !!party.me?.isHost);
-		if (!onTurn || layout.size === 'wide') openDrawer(at);
+		if (!onTurn) openDrawer(at);
 		else void goto(at === 'line' ? resolve('/line') : resolve('/now'));
 	}
 	// G-18 §6: dragging the pill up shows the drawer under the finger, on a phone where the drawer is (#4962).
@@ -213,20 +222,19 @@
 			(party.now?.singer.singerId === party.me?.singerId || party.me?.capabilities?.playback !== 'locked')
 	);
 
-	// NG-037's inputs. Your song in its intro counts down to its own start (D-37's `introUntil`). Your turn is never
-	// starting while another song still plays: the server starts it once that song ends, so `upAfter` stays unset.
-	// shortcut: no "You're up after this" until the server tells a turn's start before the song before it ends.
+	// NG-037's inputs. Your song in its intro counts down to its own start (D-37's `introUntil`). Your turn starting
+	// once the song playing ends is the server's `me.upAfter` (#6237), in that song's last seconds: its time left.
+	const upAfterSec = $derived(
+		(party.now && upAfterLeft(party.me?.upAfter, party.now, party.now.durationSec - playheadSec(party.now, nowMs))) ??
+			undefined
+	);
 	const mySong = $derived(mySongOf(me.place, party.lineOrder, party.turns, (id) => party.songView(id)?.title));
 	const yours = $derived(
 		!!party.now &&
 			!!party.me &&
 			(party.now.singer.singerId === party.me.singerId || party.now.partner?.singerId === party.me.singerId)
 	);
-	const justSang = $derived.by(() => {
-		const on = party.now?.turnId ?? null;
-		lastMine = afterMineOf(lastMine, on, yours);
-		return !!on && on === lastMine.after;
-	});
+	const justSang = $derived(justSangOf(party.now?.turnId ?? null, yours));
 	const introUntil = $derived(yours && party.now?.state === 'intro' ? party.now.introUntil : undefined);
 	const startsInSec = $derived(
 		introUntil ? Math.max(0, Math.ceil((Date.parse(introUntil) - nowMs) / 1000)) : undefined
@@ -250,8 +258,8 @@
 					reactions: party.room?.settings.tvOnScreen.cheers !== false,
 					elapsedSec: playheadSec(party.now, nowMs),
 					onopen: openFromPill,
-					// The canvas's side panel; /turn (outside the canvas) has its own at 64em and up.
-					expanded: (onTurn ? layout.size === 'wide' : layout.canvas) ? layout.panelOpen : !!page.state.drawer,
+					// The canvas's side panel; elsewhere the drawer.
+					expanded: layout.canvas ? layout.panelOpen : !!page.state.drawer,
 					// D-06, NEW-08: one op carries `n` claps; the stream is the button's, the count the server's.
 					oncheer: (n: number) => void sendCheer({ kind: 'clap' }, n),
 					// G-23 (DL-BLD-205): Get ready opens the drawer on its On deck subpage.
@@ -259,6 +267,7 @@
 					mySong,
 					justSang,
 					...(startsInSec !== undefined ? { startsInSec } : {}),
+					...(upAfterSec !== undefined ? { upAfter: upAfterSec } : {}),
 					...(canPause ? { onpause: togglePause } : {}),
 					covered: !!page.state.singing,
 					party: partyName,

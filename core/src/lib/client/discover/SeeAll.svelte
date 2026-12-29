@@ -4,7 +4,8 @@
   with its ⋯ (AT-RM-04); None ready is list-none's plate. The first page streams in under S-04's Loading. A chip replaces the URL, never pushes (AT-03).
   Add is G-05's: one `line.add` through the ops queue (D-04), so it queues offline (AR-23).
   A row's body opens G-10's sheet.
-  Back with no in-app entry goes to Discover. -->
+  Back with no in-app entry goes to Discover. On the canvas (ENC-NGW-006) a centre page: ListHero under the title,
+  one column of rows, and Ready now's none a warn plate. -->
 <script lang="ts">
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { firstChip, focusLastRow, focusOnArrival, keepRowFocus } from '$lib/client/shell/focus';
@@ -26,7 +27,6 @@
 	import EmptyCard from '$lib/components/enc/empty/EmptyCard.svelte';
 	import SongCard from '$lib/components/enc/song-card/SongCard.svelte';
 	import Back from '$lib/components/enc/icons/Back.svelte';
-	import Search from '$lib/components/enc/icons/Search.svelte';
 	import Music from '$lib/components/enc/icons/Music.svelte';
 	import { openSongSheet } from '$lib/client/shell/history.svelte';
 	import type { SeeAllFilter } from './see-all';
@@ -35,6 +35,8 @@
 	import { SEP } from '$lib/text/dots';
 	import ListHead from './ListHead.svelte';
 	import PhoneSongRows from './PhoneSongRows.svelte';
+	import ListHero from '$lib/client/wide/ListHero.svelte';
+	import NoneReadyPlate from '$lib/client/wide/NoneReadyPlate.svelte';
 
 	let {
 		shelf,
@@ -68,6 +70,8 @@
 	const showHead = $derived(!!lovesHead && lovesHead.sung >= HISTORY_MIN);
 	// On a phone the head folds to one line under the chips, so they and the first Add stay in view (#4918, AT-01).
 	const phone = $derived(layout.size === 'phone');
+	// ENC-NGW-006: on the canvas a centre page, its head r6's `spot-shelf` (ListHero) with Search a button in it.
+	const canvas = $derived(layout.canvas);
 
 	// The next page is asked for once the last rows come near (G-07 §5), so the list never stops at 50.
 	let sentinel = $state<HTMLElement | null>(null);
@@ -122,12 +126,16 @@
 	const sub = $derived(t.browse.sub[shelf]);
 	const head = $derived(pages.head);
 	// ENC-NGRM-002 (list-shelf, list-none): the phone head's meta, its sub line and count, or Ready now's count.
-	const meta = $derived(
+	const phoneMeta = $derived(
 		!head
 			? sub
 			: f === 'ready'
 				? t.browse.readyNow(head.readyCount)
 				: [sub, t.search.scope.songs(head.total)].filter(Boolean).join(SEP)
+	);
+	// The canvas's count line: "Newest first · 23 songs · 12 ready", counted over the full list as the chips are.
+	const meta = $derived(
+		[sub, head && t.song.artistList.count(head.total, head.readyCount)].filter(Boolean).join(' · ') || undefined
 	);
 	const chips = $derived(
 		head
@@ -139,21 +147,22 @@
 	);
 </script>
 
-<main data-region="browse" class="browse" class:phone={!layout.canvas}>
-	{#if layout.canvas}
+<main data-region="browse" class="browse" class:phone={!canvas}>
+	{#if canvas}
 		<div class="top" data-region="browse-head">
 			<Button variant="secondary" size="icon" aria-label={backLabel} onclick={back}><Back aria-hidden="true" /></Button>
 			<h1 class="big" tabindex="-1">{title}</h1>
-			<Button variant="secondary" size="icon" href={resolve('/search')} aria-label={t.browse.search}
-				><Search aria-hidden="true" /></Button
-			>
 		</div>
-		{#if sub}<p class="sub">{sub}</p>{/if}
+		<ListHero art={views[0]} meta={meta}>
+			{#snippet kind()}{t.browse.kind}{/snippet}
+			{#snippet actions()}<Button variant="secondary" size="tap" href={resolve('/search')}>{t.browse.search}</Button
+				>{/snippet}
+		</ListHero>
 	{:else}
 		<ListHead
-			kicker={t.browse.kicker}
+			kicker={t.browse.kind}
 			title={title}
-			meta={meta}
+			meta={phoneMeta}
 			backLabel={backLabel}
 			onback={back}
 			region="browse-head"
@@ -225,7 +234,14 @@
 			{:else if pages.filtering}
 				<!-- Ready now's page is on its way and none of the rows up yet are ready: rows, not "None of these…" (#5001). -->
 				<SkeletonRows count={3} label={null} />
-			{:else if f === 'ready' && head.total > 0 && !layout.canvas}
+			{:else if f === 'ready' && head.total > 0 && canvas}
+				<NoneReadyPlate
+					onshowall={() => {
+						firstChip()?.focus();
+						show('all');
+					}}
+				/>
+			{:else if f === 'ready' && head.total > 0}
 				<!-- list-none: the plate with Show all at its end. -->
 				<p class="plate" data-region="browse-empty">
 					<b>{t.browse.noneReady.title}</b>
@@ -238,21 +254,6 @@
 						}}>{t.browse.noneReady.action}</button
 					>
 				</p>
-			{:else if f === 'ready' && head.total > 0}
-				<div data-region="browse-empty">
-					<EmptyCard icon={Music} title={t.browse.noneReady.title}>
-						{#snippet actions()}
-							<Button
-								variant="primary"
-								size="tap"
-								onclick={() => {
-									firstChip()?.focus();
-									show('all');
-								}}>{t.browse.noneReady.action}</Button
-							>
-						{/snippet}
-					</EmptyCard>
-				</div>
 			{:else}
 				<div data-region="browse-empty">
 					<EmptyCard icon={Music} title={t.browse.empty.title}>
@@ -370,5 +371,12 @@
 		text-decoration: underline;
 		text-underline-offset: 0.2em;
 		cursor: pointer;
+	}
+	/* ENC-NGW-006: a centre page takes the centre column's own edges (r6 `spot-shelf`), its rows one column. */
+	:global(.enc-canvas) .browse {
+		padding: 0;
+	}
+	:global(.enc-canvas) .rows {
+		grid-template-columns: minmax(0, 1fr);
 	}
 </style>
