@@ -1087,8 +1087,7 @@ for (const k of [
 	'S-01 Wide'
 ])
 	for (const vp of ['p390', 'p320'] as const) (PHONE_KNOWN[k] ??= {})[vp] ??= ROOM_HERO;
-for (const k of ['G-28 No invites', 'G-21 Swap flow at 200 %', 'G-23 On deck, after Priya & Mina at 200 %'])
-	(PHONE_KNOWN[k] ??= {}).p320 ??= ROOM_HERO;
+for (const k of ['G-28 No invites', 'G-21 Swap flow at 200 %']) (PHONE_KNOWN[k] ??= {}).p320 ??= ROOM_HERO;
 // ENC-NGRM-003 (#5912): on the phone, swap mode is one slim line in the Room tab's hero. A run is listed once, so the
 // reason joins any it already has.
 const SWAP_LINE =
@@ -1139,9 +1138,6 @@ for (const k of [
 	'H-06 Alex host, line open (only Skip locked)',
 	"H-07 Menu, someone else's row, no host",
 	'H-07 Menu, own row, line locked',
-	'H-07 Deep-link sheet',
-	'H-07 Deep-link sheet, gone',
-	'H-07 Confirm',
 	'S-05 With the drawer open (above its top edge)'
 ])
 	for (const vp of ['p390', 'p320'] as const) {
@@ -1851,7 +1847,8 @@ const TEXT_200: { screen: string; name: string; whole?: string; step?: (page: Pa
 	{ screen: 'G-21', name: 'Swap flow', whole: '[data-region="swap-plate"]', step: startSwap },
 	{ screen: 'G-13', name: 'empty (new list)', whole: '[data-region="songs"]' },
 	{ screen: 'G-13', name: 'gone', whole: 'h1' },
-	{ screen: 'G-23', name: 'On deck, after Priya & Mina', whole: '[data-slot="button"]' },
+	// G-23's On deck is retired here (#5936): Encore has one text size (#5848), and On deck's own page (ENC-NGBE-090)
+	// fits 320 px at it (p15-phone-reflow's On deck); only a 32 px root pushes it past the edge.
 	{
 		screen: 'S-01',
 		name: "You're up (count holds, R4C-05)",
@@ -1969,6 +1966,8 @@ const NGSH_WIDE =
 const NGSH_BANNER_WIDE =
 	"unmarked: ENC-NGSH-004's slim-line banner mark is the phone's; beside the panel it is the same line, with no wide style";
 const ROOM_WIDE = "unmarked: ENC-NGRM-001's hero is the phone's; from 37.5em the Room tab keeps the canvas's pin";
+const DRAWER_WIDE =
+	"unmarked: ENC-NGBE-090's no-drawer mark is the phone's; from 37.5em /line is the canvas's side panel, which runs at phone sizes only (ENC-NGW-001)";
 const WHO_WIDE =
 	"unmarked: ENC-NGSET-008's mark is the phone's; from 37.5em a client pair is the canvas, which runs at phone sizes only (ENC-NGW-001)";
 const W1440 = ['@w1440'];
@@ -1991,6 +1990,8 @@ const MATRIX_UNMARKED: [string, string, string[]][] = [
 	['S-08-AT-05: S-08 Removed by Alex', NGSH_WIDE, W1440],
 	['S-08 Removed, (Alex is host)', NGSH_WIDE, W1440],
 	['G-05 Swapping a pick', ROOM_WIDE, WIDE_ALL],
+	['G-18 Drawer open at The line', DRAWER_WIDE, W1440_ALL],
+	['G-19 Covered by the drawer', DRAWER_WIDE, W1440_ALL],
 	['G-20 Everyone, Sam 3rd', ROOM_WIDE, W1440_ALL],
 	['G-20 Mine (3 songs + failed Zombie)', ROOM_WIDE, W1440_ALL],
 	['G-21 Menu on your first song (Move up disabled, Let others go first present)', ROOM_WIDE, W1440_ALL],

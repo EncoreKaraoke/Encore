@@ -11,6 +11,7 @@
 	import { hasAppEntryBefore } from '$lib/client/shell/back';
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
+	import Loading from '$lib/components/enc/loading/Loading.svelte';
 	import PartyNowCard from '$lib/client/drawer/PartyNowCard.svelte';
 	import PartyLine from '$lib/client/drawer/PartyLine.svelte';
 	import PartyRoom from '$lib/client/drawer/PartyRoom.svelte';
@@ -78,12 +79,16 @@
 	<!-- S-01 §3: `/now`, `/line` and `/now/deck` draw the banner in their own column (OWN_BANNER). -->
 	<ScreenBanner />
 	<h1 class="vh" tabindex="-1">{t.drawer.nowPlayingVh}</h1>
-	<div class="lead" data-region="song-card">
-		{#if nowTurnCard(shape)}<NowTurn shape={shape} screen={screen} />{:else}<PartyNowCard page />{/if}
-		{#if shape === 'singing'}<NowReport />{/if}
-	</div>
-	<div data-part="line"><PartyLine now /></div>
-	<PartyRoom />
+	<!-- P22's CLS 0 (#5936): nothing under the banner until the socket's first snapshot, so a cold load never draws
+	  "Nobody's singing" and then your turn's card over it, pushing the line down. -->
+	<Loading pending={party.room === null} label={t.state.loading.generic} shape="rows" count={4}>
+		<div class="lead" data-region="song-card">
+			{#if nowTurnCard(shape)}<NowTurn shape={shape} screen={screen} />{:else}<PartyNowCard page />{/if}
+			{#if shape === 'singing'}<NowReport />{/if}
+		</div>
+		<div data-part="line"><PartyLine now /></div>
+		<PartyRoom />
+	</Loading>
 </main>
 
 <style>

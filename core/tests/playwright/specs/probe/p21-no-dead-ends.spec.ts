@@ -86,9 +86,18 @@ const NOW_BAR = '[data-region="nowbar"]';
 const mineRow = (p: Page) => p.locator('[data-line-row]', { hasText: /caroline/i }).first();
 const rowFix = (p: Page) => p.locator('[data-region="row-fix"]');
 
-/** The screens the singer and the room look at, read together so a failure prints all of them: the TV, and Maya's
- *  Now bar and row, from the line (`/line`, which keeps the Now bar). */
-async function screens(tv: Page, maya: Page) {
+/** ENC-NGBE-090: on a phone `/line` is Now, whose line has Maya's row but no Now bar, so her bar is read from a second
+ *  tab of hers on Discover. */
+async function barOf(maya: Page): Promise<Page> {
+	const bar = await maya.context().newPage();
+	await bar.goto('/');
+	await bar.locator(NOW_BAR).first().waitFor({ state: 'visible', timeout: 15_000 });
+	return bar;
+}
+
+/** The screens the singer and the room look at, read together so a failure prints all of them: the TV, Maya's row on
+ *  Now's line (`maya`, at `/line`), and her Now bar (`bar`, at `/`). */
+async function screens(tv: Page, maya: Page, bar: Page) {
 	const text = async (p: Page, sel: string) =>
 		(
 			await p
@@ -99,7 +108,7 @@ async function screens(tv: Page, maya: Page) {
 		)?.trim() ?? '';
 	return {
 		tv: await text(tv, 'main.scene').then((s) => s.replace(/\s+/g, ' ')),
-		mayaBar: await text(maya, NOW_BAR),
+		mayaBar: await text(bar, NOW_BAR),
 		mayaRow:
 			(
 				await mineRow(maya)
@@ -153,12 +162,13 @@ for (const scenario of ['failing stems', 'no worker'] as const) {
 					await expect(row.locator('[aria-label="Process progress"]')).toHaveCount(0);
 				}
 				await maya.goto('/line');
+				const bar = await barOf(maya);
 				const label = scenario === 'failing stems' ? 'failed' : 'no-worker';
 				const expected = scenario === 'failing stems' ? FAILED : NO_MAKER;
 				try {
 					// With no worker the phones say "held" once the hub's 10 s boot grace (MAKER_GRACE_MS) has run out.
 					await expect
-						.poll(() => screens(tv, maya), {
+						.poll(() => screens(tv, maya, bar), {
 							timeout: scenario === 'no worker' ? 20_000 : AGREE_MS,
 							message: `screens disagree (${scenario})`
 						})
@@ -169,7 +179,7 @@ for (const scenario of ['failing stems', 'no worker'] as const) {
 						scenario === 'failing stems' ? [en.state.tryAgain, en.line.minePick] : [en.line.minePick]
 					);
 					// The Now bar never says "You're next" for a song that can't start.
-					await expect(maya.locator(NOW_BAR)).not.toContainText(en.nowbar.youreNext);
+					await expect(bar.locator(NOW_BAR)).not.toContainText(en.nowbar.youreNext);
 					if (scenario === 'failing stems') {
 						// With a maker the hold ends at the worker's first making status, well inside its 1.5s ceiling: the
 						// room's real answer is never masked by a stalled look the server did not report.
@@ -207,12 +217,12 @@ for (const scenario of ['failing stems', 'no worker'] as const) {
 						expect(new Set(rows.map((r) => r.h)).size, `the row changed height: ${JSON.stringify(rows)}`).toBe(1);
 					}
 					// A phone and a TV that load now learn it from the snapshot, not from a frame they missed.
-					await Promise.all([maya.reload(), tv.reload()]);
+					await Promise.all([maya.reload(), bar.reload(), tv.reload()]);
 					await expect
-						.poll(() => screens(tv, maya), { timeout: AGREE_MS, message: 'a reload lost the verdict' })
+						.poll(() => screens(tv, maya, bar), { timeout: AGREE_MS, message: 'a reload lost the verdict' })
 						.toEqual(expected);
 				} finally {
-					await shoot(label, { tv, 'maya-line': maya, 'theo-home': theo });
+					await shoot(label, { tv, 'maya-line': maya, 'maya-home': bar, 'theo-home': theo });
 				}
 			} finally {
 				watch.close();
@@ -248,8 +258,9 @@ test.describe(() => {
 		const tv = await openTv(world);
 		const maya = await world.openPhone('Maya');
 		const theo = await world.openPhone('Theo');
+		let bar = maya;
 		const agree = async (why: string, timeout = AGREE_MS) =>
-			expect.poll(() => screens(tv, maya), { timeout, message: why }).toEqual(NO_MAKER);
+			expect.poll(() => screens(tv, maya, bar), { timeout, message: why }).toEqual(NO_MAKER);
 
 		const heldWatch = await awaitStatus(world.baseURL, held);
 		const failed = await awaitStatus(world.baseURL, failedAny);
@@ -259,6 +270,7 @@ test.describe(() => {
 			await sing(maya, 'sweet caroline', /caroline/i);
 			await heldWatch.wait;
 			await maya.goto('/line');
+			bar = await barOf(maya);
 			// From the moment the room says it has no maker, past one and a half TTLs: a song the TTL still failed
 			// would have done so by now. The hub's boot grace (10 s) runs out first.
 			await agree('the room never said it has no maker', 20_000);
@@ -270,7 +282,7 @@ test.describe(() => {
 
 		// 1. Live, then reloaded: every screen says the room has no maker, and the held row never says it failed.
 		await agree('past the TTL, a live screen lost the no-maker cause');
-		await Promise.all([maya.reload(), theo.reload(), tv.reload()]);
+		await Promise.all([maya.reload(), bar.reload(), theo.reload(), tv.reload()]);
 		await agree('a reload past the TTL lost the no-maker cause');
 		await expect(mineRow(maya)).not.toContainText(en.nowbar.cantMake);
 		// Theo's Sing tab, searching the held song: nothing on it claims it is being made.
@@ -288,7 +300,7 @@ test.describe(() => {
 		const worker = await startFakeWorker(world, { slowMs: 150, capabilities: ['fetch:ytdlp', 'stems', 'align'] });
 		try {
 			await expect
-				.poll(async () => Object.values(await screens(tv, maya)).join(' | '), {
+				.poll(async () => Object.values(await screens(tv, maya, bar)).join(' | '), {
 					timeout: 30_000,
 					message: 'a maker joined and a screen still says no maker'
 				})
@@ -381,19 +393,20 @@ test.describe(() => {
 		} finally {
 			await worker.stop();
 		}
+		const bar = await barOf(maya);
 		// The host reboots: core comes back on the same port and DB, and no worker does. Its boot sweep says
 		// "unservable" once, before any phone or the TV has reconnected; only their re-read can learn it.
 		await world.core.restart();
 		await expect
-			.poll(() => screens(tv, maya), {
+			.poll(() => screens(tv, maya, bar), {
 				timeout: 20_000,
 				message: 'after the restart, live screens kept the old word'
 			})
 			.toEqual(NO_MAKER);
-		await shoot('restart-live', { tv, 'maya-line': maya, 'theo-home': theo });
-		await Promise.all([maya.reload(), theo.reload(), tv.reload()]);
+		await shoot('restart-live', { tv, 'maya-line': maya, 'maya-home': bar, 'theo-home': theo });
+		await Promise.all([maya.reload(), bar.reload(), theo.reload(), tv.reload()]);
 		await expect
-			.poll(() => screens(tv, maya), { timeout: AGREE_MS, message: 'a reload after the restart disagrees' })
+			.poll(() => screens(tv, maya, bar), { timeout: AGREE_MS, message: 'a reload after the restart disagrees' })
 			.toEqual(NO_MAKER);
 	});
 });
