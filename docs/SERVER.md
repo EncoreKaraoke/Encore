@@ -876,7 +876,9 @@ queue and playback state was actually lost.
   back. An Undo's `id` is a signed token, bounded at the signer's 4096. A `play.seek` to the song's end or past it
   lands a second before its end, paused, and the TV's `ended` from there moves nothing: only a Play plays it out, so a
   seek is no skip (#4538). Not at the end itself: the TV's element has ended there, and a Play would start it over
-  (#6329). A song of no known length takes the position as sent. Each singer has a burst of 100 `cmd` frames, then
+  (#6329). A TV whose file has ended anyway (a pause in the last second, a file shorter than its library length)
+  never plays it from 0: on the Play it says `ended` again, and the song ends (#6344). A song of no known length takes
+  the position as sent. Each singer has a burst of 100 `cmd` frames, then
   10 a second (`ws/room-ops.ts`); past that, `reject rate_limited`. A phone keeps a replayed op so refused, unannounced,
   and sends it again with its opId 200 ms later, doubling to 3.2 s until that op is answered otherwise (`party/ops.ts`,
   #4732). Another op's ack doesn't reset the wait. A `?role=` other than `phone`, `tv`, `admin` or

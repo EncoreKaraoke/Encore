@@ -123,6 +123,30 @@ test('a Restart of the song it played out plays it from 0, saying no `ended`', a
 	audio.destroy();
 });
 
+test('#6344: a Resume where the file has already ended says `ended`, and never starts the song from 0', async () => {
+	const { el, audio, set, sent } = await onStage();
+	// The file is 5 s shorter than the library's 180 s: the seek past the end parks the room at 179, past the file.
+	(el as unknown as { duration: number }).duration = 175;
+	await set('paused', 179, 6);
+	expect(el.currentTime).toBe(179);
+	sent.length = 0;
+	await set('playing', 179, 7);
+	expect(sent.map((f) => [f.status, f.headRev])).toEqual([['ended', 7]]);
+	expect(el.paused).toBe(true);
+	expect(el.currentTime).toBe(179);
+	audio.destroy();
+});
+
+test('#6344: a Resume inside the file plays on from there', async () => {
+	const { el, audio, set, sent } = await onStage();
+	(el as unknown as { duration: number }).duration = 180;
+	await set('paused', 179, 6);
+	await set('playing', 179, 7);
+	expect(sent.filter((f) => f.status === 'ended')).toEqual([]);
+	expect(el.paused).toBe(false);
+	audio.destroy();
+});
+
 test("a failed the song took back by playing again (#4629's relink) is not said again under a pause", async () => {
 	const { el, audio, set, sent } = await onStage();
 	el.fire('error');

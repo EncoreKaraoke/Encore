@@ -235,7 +235,20 @@ export function createStageAudio(first: HTMLAudioElement, clock: Clock, hooks: S
 	let unlockWait: (() => void) | null = null;
 	/** The room holds its song: paused, or still in its intro (#5352), so nothing may start or watch it. */
 	const held = () => !now || now.state === 'paused' || now.state === 'intro';
+	/** The song played to its end here: over until the room moves off it, and the room hears it. */
+	function playedOut(): void {
+		ended = now?.turnId ?? null;
+		hooks.onStop?.(ended);
+		report('ended');
+		clock.stop();
+		run(false);
+	}
+	/** #6344: at its file's end (a seek there, or past a file shorter than the library says), play() would start the song
+	 *  over from 0. The song is over here instead, as the element's own `ended` says. */
+	const atFileEnd = () =>
+		el.ended || (Number.isFinite(el.duration) && el.duration > 0 && el.currentTime >= el.duration);
 	function play(): void {
+		if (atFileEnd()) return playedOut();
 		el.play().catch((e: unknown) => {
 			if ((e as { name?: string } | null)?.name !== 'NotAllowedError') return;
 			const ctx = graph?.ctx ?? (clock.context() as AudioContext);
@@ -341,7 +354,7 @@ export function createStageAudio(first: HTMLAudioElement, clock: Clock, hooks: S
 		// (#3586). Not a pause the room didn't ask for (a stop, the song's end).
 		['pause', () => (clock.pause(), run(false), now?.state === 'paused' && report('paused'))],
 		// Reported before the clock stops, so `ended` carries the song's real end, not 0.
-		['ended', () => ((ended = now?.turnId ?? null), hooks.onStop?.(ended), report('ended'), clock.stop(), run(false))],
+		['ended', playedOut],
 		['error', fail],
 		// ~4 Hz from the element itself, not from a frame loop: the room's playhead (00 §12). Not the one a seek fires just
 		// before its `seeked`, which reads the clock still at the old place under the seek's `headRev` (#4650).
