@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import itertools
 import re
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
@@ -40,6 +41,9 @@ _SYLLABIC, SYLLABIC_WORDS = re.compile("[\u3040-\u30ff\u0e00-\u0e7f]"), 4
 TALK_WORDS, SUNG_SHARE = 10, 0.5
 #: A line this much of whose span lies in talk is not sung there.
 TALK_SHARE = 0.8
+#: Talk in which one word makes up this share of the words is Whisper looping over singing it cannot read
+#: (one word 24 times over a sung rap opening, #6328), not speech: it neither floors nor untimes.
+LOOP_SHARE = 0.6
 #: A transcript the talk rules may read: this share of its segments hear the sheet, and this many segments a
 #: minute. Whisper told the wrong language (a Spanish stem as English) hears almost none, and a coarse one
 #: cannot place talk; either way "no run of the sheet" stops meaning "not sung".
@@ -58,19 +62,27 @@ def _runs(words: Sequence[str]) -> list[tuple[str, ...]]:
     return [tuple(words[i : i + 3]) for i in range(len(words) - 2)]
 
 
-Heard = tuple[float, float, int, int, int]
+Heard = tuple[float, float, int, int, int, Counter[str]]
 
 
 def _heard(sheet: Sequence[str], heard: Sequence[Mapping[str, Any]]) -> list[Heard]:
-    """(start, end, words, runs, runs in the sheet) per transcript segment, in time order."""
+    """(start, end, words, runs, runs in the sheet, word counts) per transcript segment, in time order."""
     grams = set(_runs([t for line in sheet for t in tokens(line)]))
     out: list[Heard] = []
     for s in sorted(heard, key=lambda s: float(s.get("start") or 0.0)):
         words = tokens(str(s.get("text") or ""))
         runs = _runs(words)
         hits = sum(r in grams for r in runs)
-        out.append((float(s.get("start") or 0.0), float(s.get("end") or 0.0), len(words), len(runs), hits))
+        start, end = float(s.get("start") or 0.0), float(s.get("end") or 0.0)
+        out.append((start, end, len(words), len(runs), hits, Counter(words)))
     return out
+
+
+def _looped(talk: Sequence[Heard]) -> bool:
+    """Whether one word makes up `LOOP_SHARE` of `talk`'s words: a Whisper loop, not speech."""
+    counts = sum((s[5] for s in talk), Counter[str]())
+    total = sum(counts.values())
+    return total > 0 and max(counts.values()) >= LOOP_SHARE * total
 
 
 def readable(segs: Sequence[Heard]) -> bool:
@@ -88,12 +100,11 @@ def talk_floor(sheet: Sequence[str], heard: Sequence[Mapping[str, Any]]) -> floa
     segs = _heard(sheet, heard)
     if not readable(segs):
         return None
-    talked = 0
-    for start, _end, words, runs, hits in segs:
+    for i, (start, _end, _words, runs, hits, _counts) in enumerate(segs):
         if hits:
-            sung = talked >= TALK_WORDS and hits >= SUNG_SHARE * runs
+            talk = segs[:i]
+            sung = sum(s[2] for s in talk) >= TALK_WORDS and not _looped(talk) and hits >= SUNG_SHARE * runs
             return max(0.0, start - FLOOR_MARGIN_SEC) if sung else None
-        talked += words
     return None
 
 
@@ -101,7 +112,7 @@ def _talk(segs: Sequence[Heard]) -> list[tuple[float, float]]:
     """The intro's TALK: the segments before the first that hears the sheet, `TALK_WORDS` words or more.
     Only the intro: mid-song, a sung line Whisper mishears can share no run with the sheet either."""
     run = list(itertools.takewhile(lambda s: not s[4], segs))
-    return [(run[0][0], run[-1][1])] if sum(s[2] for s in run) >= TALK_WORDS else []
+    return [(run[0][0], run[-1][1])] if sum(s[2] for s in run) >= TALK_WORDS and not _looped(run) else []
 
 
 def _runs_of(indices: set[int], n: int) -> set[int]:

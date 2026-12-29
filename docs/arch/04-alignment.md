@@ -393,7 +393,9 @@ job have no floor. The bench reading is LOG.md, "A spoken intro in blind mode".
 A line whose opening words are not unique still gets a floor from TALK (`talk_floor`). If the transcript
 has 10 or more words before its first segment with a three-word run of the sheet, and at least half of that
 segment's runs are the sheet's, on a transcript §3.4 calls readable, then line 0 is floored at that segment's start less the margin. This floor
-binds only under the same 10 s rule. Kana and Thai have no spaces, so each of their characters is a token.
+binds only under the same 10 s rule. Talk in which one word makes up 60% or more of the words is not talk
+but Whisper looping over singing it cannot read (one word 24 times over a sung rap opening, #6328): it neither
+floors line 0 nor untimes lines (§3.4). Kana and Thai have no spaces, so each of their characters is a token.
 A line that opens with one is floored on its first four.
 
 ### 3.4 Lines the audio does not support are left untimed (#6113)

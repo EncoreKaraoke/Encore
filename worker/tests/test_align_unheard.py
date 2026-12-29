@@ -56,6 +56,19 @@ def test_a_line_in_the_intro_talk_is_left_untimed() -> None:
     assert unheard(lines, SHEET, heard) == {0}
 
 
+def test_a_whisper_loop_before_the_sheet_is_not_talk() -> None:
+    # Whisper repeats one word over a sung opening it cannot read (#6328): no floor, no line untimed.
+    loop = ", ".join(["drum"] * 24)
+    heard = said((1.0, 20.0, loop), *sung(30.0))
+    lines = [line(0, (2.0, 2.5, -1.0), (2.6, 3.0, -1.0)), line(1, (31.0, 31.5, -1.0), (31.6, 32.0, -1.0))]
+    assert talk_floor(SHEET, heard) is None
+    assert unheard(lines, SHEET, heard) == set()
+    # Under the share it is still talk, split over segments or not.
+    spoken = said((1.0, 10.0, ", ".join(["drum"] * 5)), (10.0, 20.0, TALK), *sung(30.0))
+    assert talk_floor(SHEET, spoken) == 30.0 - FLOOR_MARGIN_SEC
+    assert unheard(lines, SHEET, spoken) == {0}
+
+
 def test_talk_mid_song_untimes_nothing() -> None:
     # A sung line Whisper mishears shares no run with the sheet either: only the intro counts as talk.
     heard = said(*sung(1.0), (20.0, 30.0, TALK))
