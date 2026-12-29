@@ -1,8 +1,8 @@
 <!-- G-13 Playlist, next-gen (ENC-NGYOU-002; list-playlist, NG-058 to NG-060): Back and the header ⋯, the list's mosaic,
   its name and "6 songs · 5 ready", then flat song rows: a tap opens the song, a swipe right adds it, ⋯ is the song
   menu with Remove from playlist. A song that left the library is dim with only Remove. The header ⋯ is a popover
-  (Rename, Edit order, Delete playlist); on wide it pushes Playlist options. Edit order (`?edit`) shows grips and Done,
-  no ⋯ or swipe. Delete confirms in the alert, then an Undo toast (AT-YOU-05). Moves and removes show at once; offline
+  (Rename, Edit order, Delete playlist); on wide it pushes Playlist options, and the name is the head's title. Edit
+  order (`?edit`) shows grips and Done (on wide, Back under the title Edit order), no ⋯ or swipe. Delete confirms in the alert, then an Undo toast (AT-YOU-05). Moves and removes show at once; offline
   they wait on this phone (AR-23c). An unknown or someone else's list is the in-page gone state. -->
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
@@ -209,14 +209,25 @@
 	pressOnLoad('confirm-delpl', '[data-delete-playlist]', () => pl);
 </script>
 
-<main data-screen="G-13" class="g13">
+{#snippet heading()}
+	<h1 tabindex="-1">{one.status === 'gone' ? p.page.goneHeading : (pl?.name ?? '')}</h1>
+{/snippet}
+
+<main data-screen="G-13" class="g13" class:cv={canvas}>
 	<div class="top" data-region="page-header">
-		{#if editing}
+		{#if editing && canvas}
+			<!-- Wide (spot-playlist-edit): Edit order is a page of its own; its Back leaves the mode, as Done does. -->
+			<Button variant="secondary" size="icon" aria-label={t.nav.back} data-done onclick={() => void setEditing(false)}
+				><Back aria-hidden="true" /></Button
+			>
+			<h1 tabindex="-1">{p.page.editOrder}</h1>
+		{:else if editing}
 			<span></span>
 			<Button variant="secondary" size="tap" data-done onclick={() => void setEditing(false)}>{p.page.done}</Button>
 		{:else}
 			<Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={back}><Back aria-hidden="true" /></Button
 			>
+			{#if canvas}{@render heading()}{/if}
 			{#if pl}
 				<Button
 					variant="secondary"
@@ -245,7 +256,7 @@
 		{#if pl && one.status !== 'gone'}
 			<PlaylistMosaic songs={rows.filter((r) => !r.gone).map((r) => r.view.song)} />
 		{/if}
-		<h1 tabindex="-1">{one.status === 'gone' ? p.page.goneHeading : (pl?.name ?? '')}</h1>
+		{#if !canvas}{@render heading()}{:else if editing}<h2 class="name">{pl?.name ?? ''}</h2>{/if}
 		{#if pl && one.status !== 'gone'}<p class="meta">{p.page.ready(pl.count, ready)}</p>{/if}
 	</div>
 
@@ -463,6 +474,40 @@
 		.g13 {
 			padding-inline: max(var(--enc-space-xl), (100% - var(--enc-size-phone) * 2) / 2);
 		}
+	}
+	/* The canvas (spot-playlist, spot-playlist-edit): the name is the head's title between Back and ⋯, at a pushed
+	   page's size (Edit order's title is its own, the name under the mosaic); the mosaic is small, and a hairline
+	   parts the rows across the column's text width. */
+	.cv .top h1 {
+		flex: 1 1 0;
+		margin: 0;
+		font-size: var(--enc-font-size-phone-title);
+		line-height: var(--enc-font-line-height-snug);
+	}
+	.cv .head {
+		gap: var(--enc-space-xs);
+	}
+	.cv .head :global(.mos) {
+		width: var(--enc-size-row);
+	}
+	.name {
+		margin: 0;
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-bold);
+		font-stretch: condensed;
+		font-size: var(--enc-font-size-phone-page);
+		line-height: var(--enc-font-line-height-tight);
+		letter-spacing: normal;
+		overflow-wrap: anywhere;
+	}
+	.cv .rows li + li::before {
+		content: '';
+		display: block;
+		margin-inline: var(--enc-space-base);
+		border-top: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+	}
+	.cv .gone {
+		border-top: 0;
 	}
 	/* Wide (spot-playlist): in the centre column from its left edge, the rows' text under the name. */
 	@media (width >= 64em) {
