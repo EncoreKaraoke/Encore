@@ -164,6 +164,8 @@ test.describe('previewed', () => {
 		await expect(page.locator(`${ROWS} .grip`)).toHaveCount(4);
 		// Edit order took the playlist's own entry: Back leaves the playlist, it doesn't show it again.
 		await page.locator(`${HEAD} [data-done]`).click();
+		// Done's replace lands once its navigation ends; a Back before that leaves `?edit` in history (#6352).
+		await expect(page).not.toHaveURL(/\?edit/);
 		await page.goBack();
 		await expect(page).not.toHaveURL(/\/playlists\//);
 		await page.goForward();
