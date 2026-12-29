@@ -28,6 +28,7 @@
 	import { focusPageHeading } from '$lib/components/enc/page-heading';
 	import { hasAppEntryBefore } from '$lib/client/shell/back';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
+	import { pushSplit } from '$lib/client/shell/push/push-split';
 	import { openSheet, openSheetCold } from '$lib/client/shell/history.svelte';
 	import AdminDoor from './AdminDoor.svelte';
 	import { ADMIN_DOOR as DOOR } from './admin-door';
@@ -56,7 +57,14 @@
 		if (fromProfile && hasAppEntryBefore()) history.back();
 		else void goto(resolve(PROFILE), { replaceState: true });
 	}
-	onMount(() => focusPageHeading());
+	// In Profile's right pane (ENC-NGSET-015) the split brings the heading, Back and focus.
+	const split = pushSplit();
+	$effect(() => {
+		if (split) split.title = h.title;
+	});
+	onMount(() => {
+		if (!split) focusPageHeading();
+	});
 	// D-32's `?state=admin-door`: in a fixture build, the door open on load, as it has no URL of its own.
 	afterNavigate(({ type }) => {
 		if (typeof __ENCORE_FIXTURES__ === 'undefined' || !__ENCORE_FIXTURES__) return;
@@ -65,12 +73,15 @@
 	});
 </script>
 
-<main data-screen="G-36" class="g36">
-	<div class="top" data-region="page-head">
-		<Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={back}><Back aria-hidden="true" /></Button>
-		<h1 tabindex="-1">{h.title}</h1>
-	</div>
-	<ScreenBanner />
+<svelte:element this={split ? 'div' : 'main'} data-screen="G-36" class="g36" class:in-split={split}>
+	{#if !split}
+		<div class="top" data-region="page-head">
+			<Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={back}><Back aria-hidden="true" /></Button
+			>
+			<h1 tabindex="-1">{h.title}</h1>
+		</div>
+		<ScreenBanner />
+	{/if}
 
 	<div class="body" data-region="page-body">
 		<div data-region="help-sections">
@@ -117,7 +128,7 @@
 			</SettingsGroup>
 		</div>
 	</div>
-</main>
+</svelte:element>
 
 <AdminDoor open={doorOpen} />
 
@@ -177,5 +188,11 @@
 		h1 {
 			font-size: var(--enc-font-size-phone-display);
 		}
+	}
+	/* In Profile's right pane: the pane brings the gutters and width. */
+	.g36.in-split {
+		max-width: none;
+		margin-inline: 0;
+		padding: 0;
 	}
 </style>
