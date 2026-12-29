@@ -6,11 +6,8 @@
 	import { Button } from '$lib/components/ui/button';
 	import { askerOf, firstInvite, ranOutOf, turnOrStage } from '$lib/client/duet/duet';
 	import { acceptInvite, declineInvite, spotOf } from '$lib/client/duet/answer';
-	import { durations } from '$lib/design/tokens';
 
 	const tn = t.you.tonight;
-	/** After the toast, the time `duet.decline` takes to come back as the invite gone. */
-	const DECLINE_SETTLE_MS = 2_000;
 	const online = $derived(party.connection === 'online');
 	const invite = $derived(firstInvite(party.lineOrder, party.turns, party.me?.singerId, party.now));
 	const view = $derived.by(() => {
@@ -34,17 +31,17 @@
 		answering = true;
 		acceptInvite(v.id, v.title, v.name, { expired: () => {}, settled: () => (answering = false) });
 	}
-	// Decline is held for its toast's Undo (answer.ts): the row goes at once, and comes back only if the invite is
-	// still waiting once the toast has gone (Undo taken).
+	// Decline is held for its toast's Undo (answer.ts): the row goes at once, and comes back on Undo or when
+	// `duet.decline` is refused; an accepted no leaves the invite to go with the server's delta.
 	let declined = $state<string | null>(null);
 	function decline(): void {
 		const v = view;
 		if (!v) return;
-		declineInvite(v.id, v.name);
-		declined = v.id;
-		setTimeout(() => {
+		const back = () => {
 			if (declined === v.id) declined = null;
-		}, durations.toast + DECLINE_SETTLE_MS);
+		};
+		declined = v.id;
+		declineInvite(v.id, v.name, { undone: back, settled: (ok) => void (ok || back()) });
 	}
 
 	// The invite gone at its end with no answer ran out (duet.ts `ranOutOf`, as the sheet judges it); a join or a

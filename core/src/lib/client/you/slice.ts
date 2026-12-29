@@ -19,16 +19,18 @@ export interface Block {
 	end: boolean;
 }
 
-/** The label's size, estimated: a character of the small type, and a block plus its gap (wf.css `.slice .pl`). */
+/** A block plus its gap at 390 px, until LineSlice has measured the real one (`blockPx`). */
+export const BLOCK_PX = 26;
+// shortcut: a character of the small type is estimated, not measured; measure the text if labels clash in real use.
 const CHAR_PX = 7;
-const BLOCK_PX = 26;
 const ROUND_GAP_PX = 5;
 const CLEAR_PX = 8;
 
 export function sliceOf(
 	line: readonly { id: string; mine: boolean; title: string }[],
 	markers: ReadonlyMap<number, number>,
-	out: readonly { id: string; title: string }[]
+	out: readonly { id: string; title: string }[],
+	blockPx = BLOCK_PX
 ): Block[][] {
 	const last = line.findLastIndex((x) => x.mine);
 	if (last < 0 && out.length === 0) return [];
@@ -50,13 +52,13 @@ export function sliceOf(
 		groups.at(-1)!.push(block(x, x.mine, false, i + 1));
 	});
 	if (out.length) groups.push(out.map((x) => block(x, true, true, null)));
-	labelRows(groups);
+	labelRows(groups, blockPx);
 	return groups;
 }
 
 /** Each label centred under its block (from its left edge at the slice's start, to its right edge at the end), dropped
  *  a line when it would touch the last one on the top line. */
-function labelRows(groups: Block[][]): void {
+function labelRows(groups: Block[][], pitch: number): void {
 	let x = 0;
 	let topEnd = -Infinity;
 	let loEnd = -Infinity;
@@ -65,10 +67,10 @@ function labelRows(groups: Block[][]): void {
 		if (gi > 0) x += ROUND_GAP_PX;
 		for (const b of g) {
 			const left = x;
-			x += BLOCK_PX;
+			x += pitch;
 			if (!b.yours) continue;
 			const width = b.title.length * CHAR_PX;
-			const centre = left + BLOCK_PX / 2;
+			const centre = left + pitch / 2;
 			b.end = b === all.at(-1);
 			b.start = !b.end && centre < width / 2;
 			const from = b.end ? x - width : b.start ? left : centre - width / 2;

@@ -65,6 +65,14 @@ test('a third label with no room on either line is left off; the block keeps its
 	]);
 });
 
+test("#6304: the labels lay out at the column's own block size, so a narrower column drops one a line", () => {
+	const others = ['d', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l'].map((id) => row(id));
+	const line = [row('a', true, 'Toxic'), row('b'), row('c', true, 'Jolene'), ...others, row('z', true, 'Hi')];
+	const jolene = (px: number) => sliceOf(line, new Map(), [], px).flat()[2];
+	expect(jolene(26).lo).toBe(false);
+	expect(jolene(20).lo).toBe(true);
+});
+
 test('the last label, drawn leftwards from its right edge, drops a line clear of the one before', () => {
 	const others = ['b', 'c', 'd', 'e'].map((id) => row(id));
 	const flat = sliceOf(
