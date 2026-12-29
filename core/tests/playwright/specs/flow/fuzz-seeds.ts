@@ -39,5 +39,15 @@ export const KNOWN_SEEDS: KnownSeed[] = [
 		invariant: 'I6',
 		note: 'a repeat of the same song advanced between the two decoder samples',
 		open: false
+	},
+	{
+		// NOT A ROOM BUG (#6325). Input 18 seeks past the song's end while paused, so the element ends, and I1 skipped
+		// that sample without forgetting the one before the seek. Input 19's Resume plays the ended element from 0, as a
+		// media element does, and I1 held it against that older time. Fixed in the harness; kept as its regression seed.
+		seed: 281926953,
+		inputs: 24,
+		invariant: 'I1',
+		note: 'a Resume after a seek past the end was compared with the time before the seek',
+		open: false
 	}
 ];
