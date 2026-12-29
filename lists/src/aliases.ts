@@ -2,7 +2,7 @@
 // rewrite the catalogues themselves make, never a similarity score: a version tag after " - ", a bilingual
 // "原題 - Title", a Hangul title in Revised Romanization, the billed artists of a credit and an alias in brackets.
 // Two names match only when one of these spellings is equal. See docs/arch/06-lists.md#5-one-matcher-whatever-the-provider.
-import { songKey } from '../media/same-song';
+import { songKey } from './text';
 
 /** A " - " tail that names a release, not a different take: "Explicit Ver.", "2006 Remaster", "Single Version". A
  *  remix, live take, edit or language version is another recording and keeps its tail. */

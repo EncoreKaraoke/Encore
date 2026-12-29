@@ -1,7 +1,7 @@
 // #6103's probes: an outside-list provider that answers from this file and never the network, so a hermetic box has a
 // list to open. Only a build made with ENCORE_FIXTURES=1 contains it, and it is offered only with ENCORE_FIXTURES=1
 // at run time (`lists/registry.ts`); off until an admin turns it on, like every provider.
-import type { ListProvider, ProviderList } from '../lists/types';
+import type { ListProvider, ProviderList } from '../../../../../lists/src/types';
 
 const LIST: ProviderList = {
 	key: 'mix:1',

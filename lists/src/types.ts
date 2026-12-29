@@ -1,7 +1,18 @@
 // The provider-adapter interface for outside lists (#6103). One file in `providers/` per provider declares a
-// `ProviderInfo` and two calls; the host (`host.ts`, `service.ts`) owns requests, limits, caching, matching and
-// attribution for every provider alike. See docs/SERVER.md#outside-lists.
-import type { ListAttribution, ListKind } from '../../contract/lists';
+// `ProviderInfo` and two calls; the host (`host.ts`, core's `lists/service.ts`) owns requests, limits, caching,
+// matching and attribution for every provider alike. See docs/SERVER.md#outside-lists.
+
+/** The shapes a provider's lists come in. A `tag` or `chart` list may have no playlist object behind it. */
+export type ListKind = 'editorial' | 'chart' | 'community' | 'generated' | 'tag';
+
+export interface ListAttribution {
+	/** The words a screen shows, e.g. "Deezer". */
+	text: string;
+	/** Where they link. */
+	url: string;
+	/** Each track must link to its own page on the provider (Last.fm's terms). */
+	linkEachTrack: boolean;
+}
 
 export interface ProviderInfo {
 	id: string;

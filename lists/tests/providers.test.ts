@@ -1,10 +1,10 @@
 // #6103: the three adapters read their recorded replies (fixtures.ts), never the network: what each asks for, what
 // it makes of the answer, and how it reads a provider's error body.
 import { test, expect } from 'bun:test';
-import { provider as deezer } from '$lib/server/lists/providers/deezer';
-import { provider as listenbrainz } from '$lib/server/lists/providers/listenbrainz';
-import { provider as lastfm } from '$lib/server/lists/providers/lastfm';
-import { ProviderError, type ProviderCtx } from '$lib/server/lists/types';
+import { provider as deezer } from '../src/providers/deezer';
+import { provider as listenbrainz } from '../src/providers/listenbrainz';
+import { provider as lastfm } from '../src/providers/lastfm';
+import { ProviderError, type ProviderCtx } from '../src/types';
 import { DEEZER, LASTFM, LISTENBRAINZ } from './fixtures';
 
 /** A ctx answering from `replies` by path (Last.fm by `method`), recording each URL and its headers. */

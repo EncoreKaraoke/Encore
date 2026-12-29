@@ -111,6 +111,10 @@ jobs:
         'false' }}
       # extras-graduation's trigger (ENC-TVX-004): a PR that can turn a TV extra on by default. PRs only.
       extras: ${{ github.event_name == 'pull_request' && steps.filter.outputs.extras || 'false' }}
+      # The lists service's job: a PR or queue group that touches it, and every push to main or a release branch.
+      lists: >-
+        ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && steps.filter.outputs.lists ||
+        'true' }}
     steps:
       # A queue group has no PR to list files from: the filter diffs its base and head commits with git.
       - if: github.event_name == 'merge_group'
@@ -164,6 +168,7 @@ jobs:
               - '!docker/compose*.yaml'
               - '!docker/.env.example'
               - '!core/src/lib/server/**'
+              - '!lists/**'
               - '!core/src/hooks.server.ts'
               - '!core/server.ts'
               - '!core/drizzle/**'
@@ -221,6 +226,10 @@ jobs:
             extras:
               - 'core/src/lib/server/tv-extras.ts'
               - 'core/scripts/extras-graduation.mjs'
+            # The lists service's own checks (#6104). Core imports it, so the `core` filter covers it as well.
+            lists:
+              - 'lists/**'
+              - '.github/workflows/ci.yml'
 
   core:
     name: core
@@ -423,6 +432,28 @@ jobs:
       - run: bun run lint
       # #5852: the copies and layer counts, information only.
       - run: bun run structure:count
+
+  # The lists service (#6104): its unit tests, types, lint and dead code, in its own folder with its own lockfile.
+  # In core-gate. No network: its tests read recorded replies.
+  lists:
+    name: lists
+    needs: changes
+    if: needs.changes.outputs.lists == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: lists
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm install -g bun@${{ env.BUN_VERSION }}
+      - run: bun install --frozen-lockfile
+      - run: bun test
+      - run: bun run typecheck
+      - run: bun run lint
+      - run: bun run deadcode
 
   # In core-gate, on a PR the `flow` filter matches and every push to main: the fuzzer's fixed seeds and the behaviour
   # suites (05 §4.3, QA-10), on a build with the dev fixture door (D-32); the `core` job checks the default build has
@@ -730,7 +761,7 @@ jobs:
   # Each of the jobs passes, or was skipped (by the path filter).
   core-gate:
     name: core-gate
-    needs: [changes, core, core-lint, core-fuzz, flow-select, core-flow, core-tv, css-baseline, tv-bundle, extras-graduation, tv-perf]
+    needs: [changes, core, core-lint, core-fuzz, flow-select, core-flow, core-tv, css-baseline, tv-bundle, extras-graduation, tv-perf, lists]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -738,6 +769,7 @@ jobs:
       - env:
           CHANGES: ${{ needs.changes.result }}
           CORE: ${{ needs.core.result }}
+          LISTS: ${{ needs.lists.result }}
           LINT: ${{ needs.core-lint.result }}
           FUZZ: ${{ needs.core-fuzz.result }}
           SELECT: ${{ needs.flow-select.result }}
@@ -749,10 +781,10 @@ jobs:
           PERF: ${{ needs.tv-perf.result }}
         run: |
           echo "changes=$CHANGES core=$CORE lint=$LINT fuzz=$FUZZ select=$SELECT flow=$FLOW tvfit=$TVFIT css111=$CSS111"\
-            "tv=$TV grad=$GRAD perf=$PERF"
+            "tv=$TV grad=$GRAD perf=$PERF lists=$LISTS"
           ok() { [ "$1" = success ] || [ "$1" = skipped ]; }
           [ "$CHANGES" = success ] && ok "$CORE" && ok "$LINT" && ok "$FUZZ" && ok "$SELECT" && ok "$FLOW" && ok "$TVFIT" \
-            && ok "$CSS111" && ok "$TV" && ok "$GRAD" && ok "$PERF"
+            && ok "$CSS111" && ok "$TV" && ok "$GRAD" && ok "$PERF" && ok "$LISTS"
 
   # In core-gate (ENC-TVX-004, TV-67): a PR that turns a TV extra on by default changes nothing else, and that extra's
   # trace passed at both rates on each of the last 3 nightly runs on main (their kept tv-perf.json). Fails closed.

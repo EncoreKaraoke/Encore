@@ -62,6 +62,7 @@ core/                       the Bun + SvelteKit app
   drizzle/                  SQLite migrations
   tests/                    unit/ (bun test) and playwright/ (browser e2e)
 worker/                     Python worker: encore_worker/ package, tests/, pyproject.toml
+lists/                      the lists service (#6104): provider adapters, host, matcher test; core imports it for now
 docker/                     core and worker Dockerfiles, compose files (base, cuda, intel), .env.example
 docs/                       this file, LAYOUT, SERVER, FRONTEND, TESTS, E2E, plus arch/, benchmarks/, deploy/
 dev.sh                      local dev runner: core + worker natively, no Docker

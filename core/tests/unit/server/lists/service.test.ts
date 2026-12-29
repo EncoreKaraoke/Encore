@@ -11,16 +11,17 @@ import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { TrackMatches } from '$lib/server/lists/track-matches-repository';
 import { EMPTY_SONG_PROFILE, type Media } from '$lib/contract';
 import type { SearchResult } from '$lib/server/media/resolver';
-import type { HostDeps } from '$lib/server/lists/host';
-import { libraryMatch, trackKey } from '$lib/server/lists/matcher';
+import type { HostDeps } from '$lists/src/host';
+import { libraryMatch } from '$lib/server/lists/matcher';
+import { trackKey } from '$lists/src/match';
 import { providersFrom } from '$lib/server/lists/registry';
 import { ListsService, listsOf, type ListsDeps } from '$lib/server/lists/service';
-import { ProviderError, type ListProvider } from '$lib/server/lists/types';
-import { provider as deezer } from '$lib/server/lists/providers/deezer';
-import { provider as lastfm } from '$lib/server/lists/providers/lastfm';
-import { provider as listenbrainz } from '$lib/server/lists/providers/listenbrainz';
+import { ProviderError, type ListProvider } from '$lists/src/types';
+import { provider as deezer } from '$lists/src/providers/deezer';
+import { provider as lastfm } from '$lists/src/providers/lastfm';
+import { provider as listenbrainz } from '$lists/src/providers/listenbrainz';
 import * as fourth from './fake-provider';
-import { DEEZER, LASTFM } from './fixtures';
+import { DEEZER, LASTFM } from '$lists/tests/fixtures';
 
 const T0 = 1_700_000_000_000;
 const DAY = 86_400_000;
@@ -394,7 +395,9 @@ test('shelves: each pick a usable provider answers, holding only its own kind, c
 
 test('the registry finds providers by one glob over providers/, and listsOf builds one service per app', () => {
 	const src = readFileSync(join(import.meta.dir, '../../../../src/lib/server/lists/registry.ts'), 'utf8');
-	expect(src).toContain("import.meta.glob<{ provider?: ListProvider }>('./providers/*.ts', { eager: true })");
+	expect(src).toContain(
+		"import.meta.glob<{ provider?: ListProvider }>('../../../../../lists/src/providers/*.ts', { eager: true })"
+	);
 	const app = box().app as unknown as ListsDeps;
 	const one = listsOf(app, () => [fourth.provider]);
 	expect(listsOf(app, () => [])).toBe(one);

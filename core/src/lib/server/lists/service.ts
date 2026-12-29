@@ -14,10 +14,16 @@ import {
 import type { EncoreApp } from '../app';
 import { perApp } from '../per-app';
 import { libraryFor, songIn, type CatalogDeps } from '../songs/catalog';
-import { ProviderHost, TermsCache, type HostDeps } from './host';
+import { ProviderHost, TermsCache, type HostDeps } from '../../../../../lists/src/host';
+import {
+	ProviderError,
+	type BrowseQuery,
+	type ExternalTrack,
+	type ListProvider,
+	type ProviderList
+} from '../../../../../lists/src/types';
 import { Matcher } from './matcher';
 import { allProviders } from './registry';
-import { ProviderError, type BrowseQuery, type ExternalTrack, type ListProvider, type ProviderList } from './types';
 
 /** What the service reads of the app: the catalog's view of songs, the settings row, the match cache and lookup. */
 export type ListsDeps = CatalogDeps & Pick<EncoreApp, 'media' | 'settings' | 'trackMatches' | 'ytmusic'>;

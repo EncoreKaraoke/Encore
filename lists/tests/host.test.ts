@@ -2,8 +2,8 @@
 // backoff on a 429 (Retry-After first), a spent X-RateLimit window, a month budget, logs that never carry a URL or key, and a cache that keeps
 // nothing past the provider's terms.
 import { test, expect, spyOn } from 'bun:test';
-import { ProviderHost, TermsCache, type HostDeps } from '$lib/server/lists/host';
-import { ProviderError, type ProviderInfo } from '$lib/server/lists/types';
+import { ProviderHost, TermsCache, type HostDeps } from '../src/host';
+import { ProviderError, type ProviderInfo } from '../src/types';
 
 const T0 = 1_700_000_000_000;
 

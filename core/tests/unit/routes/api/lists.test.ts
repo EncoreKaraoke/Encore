@@ -9,7 +9,7 @@ import { SESSION_COOKIE } from '$lib/server/singers/repository';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { listsOf, type ListsDeps } from '$lib/server/lists/service';
 import { TrackMatches } from '$lib/server/lists/track-matches-repository';
-import type { ListProvider } from '$lib/server/lists/types';
+import type { ListProvider } from '$lists/src/types';
 import * as admin from '$routes/api/admin/lists/+server';
 import { GET as browse } from '$routes/api/lists/+server';
 import { GET as detail } from '$routes/api/lists/[id]/+server';

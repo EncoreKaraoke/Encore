@@ -41,7 +41,9 @@
 			"$lib/*": ["../src/lib/*"],
 			"$lib/server": ["../src/lib/server"],
 			"$lib/server/*": ["../src/lib/server/*"],
-			"$routes/*": ["../src/routes/*"]
+			"$routes/*": ["../src/routes/*"],
+			// The lists service (#6104), a package of its own beside core: its source and its recorded replies.
+			"$lists/*": ["../../lists/*"]
 		}
 	},
 	// app.d.ts types `event.locals` (#5427), which the hook and the routes these tests import read.
