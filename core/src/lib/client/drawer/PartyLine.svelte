@@ -82,7 +82,8 @@
 	}: {
 		wide?: boolean;
 		now?: boolean;
-		/** The page already says you're out with its own Get back in (Now's now-left-line strip), so Mine doesn't. */
+		/** The page already says you're out with its own Get back in (Now's now-left-line strip, every song out:
+		 *  `allOut`), so Mine doesn't. With a song still in the line Mine keeps its strip whatever this says. */
 		outShown?: boolean;
 	} = $props();
 	const flat = $derived(wide || now);

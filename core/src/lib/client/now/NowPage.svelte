@@ -16,7 +16,7 @@
 	import PartyRoom from '$lib/client/drawer/PartyRoom.svelte';
 	import { party } from '$lib/party/store.svelte';
 	import { resolveTurnScreen } from '$lib/client/turn/turnState';
-	import { isOut, mineIdsOf } from '$lib/client/drawer/line';
+	import { allOut, mineIdsOf } from '$lib/client/drawer/line';
 	import { bandShapeOf } from '$lib/client/wide/band-shape';
 	import { playheadSec } from '$lib/playhead';
 	import { nowTurnCard, nowTurnOf, upAfterLeft } from './now-turn';
@@ -61,7 +61,8 @@
 				preparing: screen === 'deck' && party.turns.get(party.nextUp?.turnId ?? '')?.status === 'preparing',
 				// NG-037's "Nice one": the song after your own, as the mini-player tracks it (#5906).
 				justSang: justSangOf(party.now?.turnId ?? null, yours),
-				out: isOut(mineIdsOf(party.lineOrder, party.turns), party.turns)
+				// Out only with every song out: one still in the line is a place, and Mine's own strip brings the rest back.
+				out: allOut(mineIdsOf(party.lineOrder, party.turns), party.turns)
 			}),
 			upAfterSec
 		)

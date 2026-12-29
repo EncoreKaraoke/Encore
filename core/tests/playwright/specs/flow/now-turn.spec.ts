@@ -121,6 +121,21 @@ test('now-left-line: out of the line, Now keeps the song on stage and offers Get
 	await expect(page.getByRole('button', { name: en.line.getBackIn })).toHaveCount(1);
 });
 
+test('now-left-line: with songs still in the line, Now is not out; Mine alone brings the others back', async ({
+	world
+}) => {
+	const page = await world.openPhone('Sam');
+	await page.setViewportSize({ width: 390, height: 844 });
+	// Valerie and Total Eclipse wait in the line; Superstition and Zombie are stepped out.
+	await page.goto('/now?at=theo&state=out-some');
+	await page.locator(`${NOW} [data-part="line"]`).getByRole('button', { name: /^Mine/ }).click();
+	const strip = page.locator('[data-region="line-out"]');
+	await expect(strip).toContainText(en.line.outSome(2), { timeout: 15_000 });
+	await expect(page.locator('[data-region="now-out"]')).toHaveCount(0);
+	await expect(page.locator(NOW).getByText(/Out of the line/)).toHaveCount(0);
+	await expect(page.getByRole('button', { name: en.line.getBackIn })).toHaveCount(1);
+});
+
 for (const w of [390, 360] as const)
 	test(`ENC-NGNOW-004: Now next, up after this, couldn't play, partner and out at ${w} px match their baselines`, async ({
 		world
