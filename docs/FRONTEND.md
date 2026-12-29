@@ -3083,12 +3083,12 @@ generated pair no longer runs.
   it, a deeper page with the small back row), Name and colour, Account and Help and about open on the right
   (`/profile` itself leaves it blank; You and its other pages keep their own column). The open row lights; the hero
   is the list's first row, the avatar at its start, lit while Name and colour is open, and named by its text. The open
-  page finds `PushSplitPage`'s context (`shell/push/push-split.ts`): `EncPushPage` and the three /you pages drop
+  page finds `PushSplitPage`'s context (`shell/push/push-split.ts`): `EncPushPage` and the /you pages drop
   their head and banner and tell the list their title, and Name and colour's Save lands on `/profile`. The two
   layouts mount the list again between `/profile` and `/you/*`, so `ProfilePage` moves focus itself there (the right
   side's first control, or back on the row it left). Under 64em one pane shows at a time: the list's head goes and the
-  right side's back row (named Profile, or Esc) returns to `/profile`. Account's password and username stay G-32's
-  sheets over it. The phone under 37.5em is unchanged. Tests: `probe/enc-ngset-015.spec.ts`.
+  right side's back row (named Profile, or Esc) returns to `/profile`. Account's Password page (G-32) opens under
+  Account's row as a deeper page. The phone under 37.5em is unchanged. Tests: `probe/enc-ngset-015.spec.ts`.
 - **This phone's own:** the switches write the device store (`device.svelte.ts`, `enc-device`) and nothing reaches
   the box (AR-43), so they work offline and add no history entry. Reduce motion sets `html[data-motion]` at once, and
   `app.html`'s pre-paint script has it from a reload's first paint (AR-44).
