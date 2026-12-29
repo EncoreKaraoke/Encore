@@ -201,6 +201,37 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
+	test('#6110: a cold load of Discover at 320 shifts nothing, counted from navigation start', async ({ world }) => {
+		test.setTimeout(120_000);
+		const { page, worker } = await withTurn(world, 'Ana');
+		await page.setViewportSize({ width: 320, height: 640 });
+		// Every shift since navigation start, with what moved, so a red names its cause.
+		await page.addInitScript(() => {
+			const w = window as unknown as { __shifts: { value: number; moved: string[] }[] };
+			w.__shifts = [];
+			const name = (n: Node | null) =>
+				n instanceof Element ? `${n.tagName.toLowerCase()}.${[...n.classList].join('.')}` : String(n?.nodeName);
+			new PerformanceObserver((list) => {
+				for (const e of list.getEntries() as (PerformanceEntry & {
+					value: number;
+					hadRecentInput: boolean;
+					sources: { node: Node | null }[];
+				})[])
+					if (!e.hadRecentInput) w.__shifts.push({ value: e.value, moved: e.sources.map((s) => name(s.node)) });
+			}).observe({ type: 'layout-shift', buffered: true });
+		});
+		await page.goto('/');
+		await expect(page.locator('[data-region="discover"]')).toBeVisible();
+		await page.waitForLoadState('networkidle');
+		await page.waitForTimeout(800);
+		const shifts = await page.evaluate(
+			() => (window as unknown as { __shifts: { value: number; moved: string[] }[] }).__shifts
+		);
+		const total = shifts.reduce((s, e) => s + e.value, 0);
+		expect(total, JSON.stringify(shifts)).toBeLessThan(0.01);
+		await worker.stop();
+	});
+
 	// The PR's phone frames: S01_SHOTS=<dir> writes them; any other run skips this.
 	test('frames: offline in the line, Connected, and Join offline at 390 and 320', async ({ world, browser }) => {
 		const dir = process.env.S01_SHOTS;
