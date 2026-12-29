@@ -1,6 +1,7 @@
 // ENC-NGW-008 (wide.md §4 "Popovers and sheets become pages") on an ENCORE_FIXTURES=1 build: on the canvas Your song
 // offers Leave the line and asks Remove and Leave in place (AT-W-24), and Report is a centre page of its own, from the
-// song's ⋯ (spot-song-report) or from Now (spot-now-report). `theo`: Theo's Mr Brightside on stage, Sam's Valerie 3rd.
+// song's ⋯ (spot-song-report) or from Now (spot-now-report), and so are Save and Sing it with someone (spot-save,
+// spot-duet-who), from any menu or a cold URL. `theo`: Theo's Mr Brightside on stage, Sam's Valerie 3rd.
 // The room's acks (the confirm's op) are probe/your-song.spec.ts's.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/flow-room';
@@ -127,3 +128,59 @@ test('a cold /song/…/report on the canvas is the centre page, not the dialog',
 	await expect(page.locator(REPORT)).toBeVisible();
 	await expect(page.locator('[data-region="report-sheet"]')).toHaveCount(0);
 });
+
+const SAVE = '[data-region="save-page"]';
+const DUET = '[data-region="duet-page"]';
+const noSheets = async (page: Page) => {
+	await expect(page.locator('[data-region="duet-sheet"]')).toHaveCount(0);
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+};
+
+for (const [w, h] of SIZES)
+	test(`spot-duet-who, spot-save: at ${w}×${h} Your song's Sing it with someone and Save are centre pages; Back is Your song`, async ({
+		world
+	}) => {
+		const page = await world.openPhone('Sam');
+		await yourSong(page, w, h);
+		const actions = page.locator(`${PAGE} [data-region="your-song-actions"]`);
+		await actions.getByRole('button', { name: en.duet.who.label }).click();
+		// The ask goes on Sam's own turn, already in the line.
+		await expect(page).toHaveURL(/\/search\/song\/[^/]+\/duet\?turn=turn-sam-valerie$/);
+		await expect(page.locator(DUET)).toBeVisible();
+		await expect(page.locator('[data-centre-page] h1')).toHaveText('Valerie');
+		await noSheets(page);
+		await page.goBack();
+		await expect(page).toHaveURL(/\/you\/song\/turn-sam-valerie$/);
+
+		await actions.getByRole('button', { name: en.turn.yours.save }).click();
+		await expect(page).toHaveURL(/\/search\/song\/[^/]+\/save$/);
+		await expect(page.locator(SAVE)).toBeVisible();
+		await noSheets(page);
+		await page.locator('[data-centre-page]').getByRole('button', { name: en.nav.back }).first().click();
+		await expect(page).toHaveURL(/\/you\/song\/turn-sam-valerie$/);
+	});
+
+test("the song sheet's Save on the canvas is the Save page; Back is the song again", async ({ world }) => {
+	const page = await world.openPhone('Sam');
+	await wide(page, 1180, 820, '/?at=arrive&state=joined');
+	await page.locator('[data-shelf] [data-song-card="tile"] .open').first().click();
+	const sheet = page.locator('[data-region="song-sheet"]');
+	await expect(sheet).toBeVisible({ timeout: 10_000 });
+	await sheet.getByRole('button', { name: en.song.saveTo }).click();
+	await expect(page).toHaveURL(/\/search\/song\/[^/]+\/save$/);
+	await expect(page.locator(SAVE)).toBeVisible();
+	await page.goBack();
+	await expect(sheet).toBeVisible();
+});
+
+for (const [path, region] of [
+	['/save/creep', SAVE],
+	['/duet/creep', DUET]
+] as const)
+	test(`a cold ${path} on the canvas is its centre page, on the load's own entry`, async ({ world }) => {
+		const page = await world.openPhone('Sam');
+		await wide(page, 1180, 820, `${path}?at=arrive&state=joined`);
+		await expect(page.locator(region)).toBeVisible();
+		await expect(page).toHaveURL(new RegExp(`/search/song/creep/${path.split('/')[1]}`));
+		await noSheets(page);
+	});

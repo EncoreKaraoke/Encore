@@ -17,7 +17,8 @@
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import { DuetState, type Ask } from './duet-state.svelte';
 
-	let { id }: { id: string } = $props();
+	/** `turn`: your song already in the line (Your song on the canvas), so the ask goes on it, as the sheet's. */
+	let { id, turn }: { id: string; turn?: string } = $props();
 	const duet = new DuetState(() => id);
 	const song = $derived(duet.song);
 
@@ -32,6 +33,7 @@
 				: t.toast.host.inviteSent(duet.personOf(pick)?.firstName ?? '');
 		return new Promise<void>((done) => {
 			const went = duet.send(pick, {
+				turn,
 				onSettled: (ok) => {
 					if (ok) sent = said;
 					done();
