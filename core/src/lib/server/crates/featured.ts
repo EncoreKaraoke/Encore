@@ -3,6 +3,7 @@
 // See docs/SERVER.md#crates.
 import type { CratesDeps } from './deps';
 import type { Phase } from '../../contract';
+import type { SeeAllShelfId } from '../../contract/shelves';
 import { perApp } from '../per-app';
 import type { CrateRow } from './repository';
 import { browsable, roomCrates, UNDO_MS } from './service';
@@ -38,9 +39,20 @@ export function phaseCrate(app: CratesDeps, phase: Phase): string | null {
 /** Feature `crateId` by hand, or stop featuring (null). Stopping a hand pick lets the current phase's linked crate
  *  take over; stopping the phase's own pick leaves the slot empty until the next phase starts. */
 export function featureByHand(app: CratesDeps, crateId: string | null, singerId: string): void {
-	if (crateId) return setFeaturedSlot(app, crateId, singerId);
+	if (crateId) {
+		// #6231: one thing featured at a time, so a crate by hand ends a featured shelf.
+		app.rooms.setFeaturedShelf(app.activeRoomId, null);
+		return setFeaturedSlot(app, crateId, singerId);
+	}
 	if (app.rooms.featured(app.activeRoomId).by !== null) unfeatureHand(app);
 	else setFeaturedSlot(app, null, null);
+}
+
+/** #6231: feature a built-in shelf by hand, or stop (null). A crate featured by hand stops, so the shelf alone leads;
+ *  the phase's linked crate takes the slot back, after the shelf. */
+export function featureShelf(app: CratesDeps, shelf: SeeAllShelfId | null): void {
+	if (shelf && app.rooms.featured(app.activeRoomId).by !== null) unfeatureHand(app);
+	app.rooms.setFeaturedShelf(app.activeRoomId, shelf);
 }
 
 /** A hand pick stops: the current phase's linked crate takes over (or none). */

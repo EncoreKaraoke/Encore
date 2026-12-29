@@ -419,7 +419,7 @@ test('#4892 the close features warm-up’s linked crate, replacing the one the l
 	expect(app.rooms.featured(room)).toEqual({ crateId: doors.id, by: null });
 });
 
-test('#4880 a crate featured by hand ends with the night', () => {
+test('#4880, #6231: a crate or a shelf featured by hand ends with the night', () => {
 	const { app, clock } = installApp();
 	const room = app.activeRoomId;
 	const phases = createPhases({
@@ -435,12 +435,15 @@ test('#4880 a crate featured by hand ends with the night', () => {
 	seedRows(app.db, { participants: ['h'], room });
 	const belters = crates.create(room, 'Belters', null, 'h', T0);
 	app.rooms.setFeatured(room, belters.id, 'h', T0);
+	app.rooms.setFeaturedShelf(room, 'room-loves');
 	const maya = joined(app, 'Maya', 1);
 	endNight(app as never, { singerId: maya.id }, 'now', () => {});
 	expect(app.rooms.featured(room)).toEqual({ crateId: belters.id, by: 'h' });
+	expect(app.rooms.featuredShelf(room)).toBe('room-loves');
 	clock.now = T0 + END_UNDO_MS;
 	settleNightEnd(app as never);
 	expect(app.rooms.featured(room)).toEqual({ crateId: null, by: null });
+	expect(app.rooms.featuredShelf(room)).toBeNull();
 });
 
 test('#4876 a room left on manual is back on auto for the next night', () => {

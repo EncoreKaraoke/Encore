@@ -17,6 +17,7 @@ import {
 	type RoomControl
 } from '../../contract/roles';
 import type { Phase, PhasePending } from '../../contract/state';
+import { isSeeAllShelf, type SeeAllShelfId } from '../../contract/shelves';
 
 // The join-code vocabulary lives in $lib/contract/room-code, so the phone's six-segment entry rejects exactly the characters this server rejects, with no second copy to drift.
 
@@ -392,6 +393,16 @@ export class RoomRepository {
 			.set({ featuredCrateId: crateId, featuredBy: crateId ? by : null, featuredAt: crateId ? now : null })
 			.where(eq(rooms.id, id))
 			.run();
+	}
+
+	/** #6231: the built-in shelf featured by hand, or null. */
+	featuredShelf(id: string): SeeAllShelfId | null {
+		const v = this.#row(id)?.featuredShelf;
+		return isSeeAllShelf(v) ? v : null;
+	}
+
+	setFeaturedShelf(id: string, shelf: SeeAllShelfId | null): void {
+		this.#db.update(rooms).set({ featuredShelf: shelf }).where(eq(rooms.id, id)).run();
 	}
 
 	/** D-23: when the night was ended, while its Undo is open (the open night is `ending`); null otherwise. */

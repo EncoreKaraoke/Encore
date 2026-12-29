@@ -43,5 +43,7 @@ export const HISTORY_MIN = 3;
 /** The shelves G-07 has a See-all page for; the others' See all goes to their crate or playlist pages. */
 export const SEE_ALL_SHELVES = ['room-loves', 'sung-tonight', 'you-sang-last-time', 'ready-tonight'] as const;
 export type SeeAllShelfId = (typeof SEE_ALL_SHELVES)[number];
+/** The built-in shelves: the ones with a See-all page, and the ones a room can feature (#6231). */
+export const isSeeAllShelf = (v: unknown): v is SeeAllShelfId => (SEE_ALL_SHELVES as readonly unknown[]).includes(v);
 
 export const SHELF_PAGE_SIZE = 50;

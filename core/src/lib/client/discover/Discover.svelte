@@ -97,7 +97,7 @@
 	}
 	$effect(() => {
 		if (!party.room) return;
-		const key = `${party.room.phase}|${party.room.featuredCrateId ?? ''}`;
+		const key = `${party.room.phase}|${party.room.featuredCrateId ?? ''}|${party.room.featuredShelf ?? ''}`;
 		if (roomKey !== null && roomKey !== key) pending = true;
 		roomKey = key;
 	});

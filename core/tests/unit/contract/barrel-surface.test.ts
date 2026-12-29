@@ -151,6 +151,8 @@ const EXPECTED = [
 	'othersMaySkip',
 	'ownsControl',
 	'SEE_ALL_SHELVES',
+	// #6231: the built-in shelves a room can feature, checked at the featured-shelf route.
+	'isSeeAllShelf',
 	// The Needs-you seen Undo window (D-46, A-06), which the seen route answers and the admin home's toast reads.
 	'SEEN_UNDO_MS',
 	'SEPARATOR_ENGINES',

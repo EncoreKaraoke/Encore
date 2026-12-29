@@ -36,6 +36,7 @@ export function shelfSourceFor(app: EncoreApp, who: Caller, phase: Phase | null 
 		},
 		hasCrates: () => roomCrates(app, caller.me.id).some(browsable),
 		hasPlaylists: () => app.playlists.listFor(caller.owner).length > 0,
+		featuredShelf: () => app.rooms.featuredShelf(roomId),
 		canMake: () => app.workerHub.canMake(),
 		songFailed: (id) => failedTonight(app, id)
 	};

@@ -16,6 +16,7 @@ import { PUT as itemsRoute } from '$routes/api/room/crates/[id]/items/+server';
 import { POST as restoreRoute } from '$routes/api/room/crates/[id]/restore/+server';
 import { GET as suggestionsRoute } from '$routes/api/room/crates/suggestions/+server';
 import { PUT as featureRoute } from '$routes/api/room/featured-crate/+server';
+import { PUT as shelfRoute } from '$routes/api/room/featured-shelf/+server';
 import { featureForPhase, unfeatureIf } from '$lib/server/crates/featured';
 import { buildRoomSnapshot, type Sync } from '$lib/server/realtime/room-snapshot';
 import { diffSnapshots } from '$lib/server/realtime/room-diff';
@@ -387,6 +388,7 @@ function roomView(app: App) {
 			now: app.now(),
 			cheers: EMPTY_CHEERS,
 			featuredCrateId: featuredId(app),
+			featuredShelf: app.rooms.featuredShelf(app.activeRoomId),
 			cratesRev: cratesRevOf(),
 			started: true,
 			canKey: true,
@@ -441,6 +443,42 @@ test('D-09: with crates locked, a guest cannot feature; hiding or deleting the f
 	await feature(host, second);
 	await remove(host, second);
 	expect(featuredId(app)).toBeNull();
+});
+
+// #6231: a built-in shelf featured by hand.
+const featureShelf = (c: Jar, shelf: unknown) => shelfRoute(event('/api/room/featured-shelf', 'PUT', c, {}, { shelf }));
+const featuredShelfOf = (app: App) => app.rooms.featuredShelf(app.activeRoomId);
+
+test('#6231: featuring a built-in shelf ends a crate featured by hand, and a crate ends the shelf', async () => {
+	const app = installApp();
+	const me = person(app, 'Hana');
+	const id = await crateWith(me, 'Belters', ['m1', 'm2', 'm3']);
+	await feature(me, id);
+	const before = roomView(app);
+	expect(await json(await featureShelf(me, 'room-loves'))).toEqual({ ok: true, data: {} });
+	expect(featuredShelfOf(app)).toBe('room-loves');
+	expect(featuredId(app)).toBeNull();
+	expect(diffSnapshots(before, roomView(app))).toContainEqual({
+		type: 'room.patch',
+		patch: { featuredCrateId: null, featuredShelf: 'room-loves', cratesRev: cratesRevOf() }
+	});
+	await feature(me, id);
+	expect(featuredShelfOf(app)).toBeNull();
+	expect(featuredId(app)).toBe(id);
+	await featureShelf(me, 'ready-tonight');
+	expect(await json(await featureShelf(me, null))).toEqual({ ok: true, data: {} });
+	expect(featuredShelfOf(app)).toBeNull();
+	for (const bad of ['featured-crate', 'crates', 'nope', 7]) expect((await featureShelf(me, bad)).status).toBe(400);
+});
+
+test('#6231: with crates locked, a guest cannot feature a shelf', async () => {
+	const app = installApp();
+	const host = person(app, 'Hana');
+	const guest = person(app, 'Gus');
+	lockCrates(app, host);
+	expect((await featureShelf(guest, 'room-loves')).status).toBe(403);
+	expect(featuredShelfOf(app)).toBeNull();
+	expect((await featureShelf(host, 'room-loves')).status).toBe(200);
 });
 
 test('D-09: a hidden crate cannot be featured, since guests would never see it', async () => {
