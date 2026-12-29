@@ -77,6 +77,11 @@ export function isOut(mineIds: readonly TurnId[], turns: ReadonlyMap<TurnId, Row
 	return outCount(mineIds, turns) > 0;
 }
 
+/** Every one of your songs is stepped out, none waiting in the line: Now's now-left-line strip (#5906). */
+export function allOut(mineIds: readonly TurnId[], turns: ReadonlyMap<TurnId, Row>): boolean {
+	return mineIds.length > 0 && outCount(mineIds, turns) === mineIds.length;
+}
+
 /** How many of your songs are stepped out; they come last in `mineIdsOf`, after the ones in the line. */
 export function outCount(mineIds: readonly TurnId[], turns: ReadonlyMap<TurnId, Row>): number {
 	return mineIds.filter((id) => turns.get(id)?.out).length;

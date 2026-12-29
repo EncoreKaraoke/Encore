@@ -50,7 +50,9 @@ export const turn = {
 		leadInSr: (n: number) => `Sing in ${n} ${n === 1 ? 'second' : 'seconds'}`,
 		waitingConn: 'Waiting for the connection…',
 		partnerTitle: (mate: string) => `${mate} isn't ready.`,
-		moveLater: 'Move us later'
+		moveLater: 'Move us later',
+		// now.md now-up-partner: Now's Start with the partner away (the song starts; the duet stays).
+		startAnyway: 'Start anyway'
 	},
 	// G-24 Singing (End song, Restart and the report reuse room.playback, confirm.endSong and song.report)
 	singing: {

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import {
+	allOut,
 	canFor,
 	canMine,
 	fullLineOf,
@@ -82,6 +83,10 @@ test('G-20 §4 (#5675): Everyone lists every waiting turn, later rounds too; Min
 	// #4727: a song added after stepping out waits in the line, and the stepped-out one still has Get back in.
 	expect(isOut(['b', 'e'], turns)).toBe(true);
 	expect(outCount(['b', 'c', 'e'], turns)).toBe(1);
+	// #5906: Now's out strip wants every song out; one still in the line is not out.
+	expect(allOut(['e'], turns)).toBe(true);
+	expect(allOut(['b', 'e'], turns)).toBe(false);
+	expect(allOut([], turns)).toBe(false);
 });
 
 test('#4739: a stepped-out song has no Move or grip in Mine; its Remove stays', () => {

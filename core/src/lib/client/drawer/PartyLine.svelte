@@ -75,7 +75,17 @@
 	import { acceptInvite, declineInvite } from '$lib/client/duet/answer';
 
 	// `now`: the phone's Now page (ENC-NGNOW-003, now.md §1): the flat rows the wide Line has, under labels.
-	let { wide = false, now = false }: { wide?: boolean; now?: boolean } = $props();
+	let {
+		wide = false,
+		now = false,
+		outShown = false
+	}: {
+		wide?: boolean;
+		now?: boolean;
+		/** The page already says you're out with its own Get back in (Now's now-left-line strip, every song out:
+		 *  `allOut`), so Mine doesn't. With a song still in the line Mine keeps its strip whatever this says. */
+		outShown?: boolean;
+	} = $props();
 	const flat = $derived(wide || now);
 
 	const online = $derived(party.connection === 'online');
@@ -696,7 +706,7 @@
 				</div>
 			{/if}
 		{:else if mine.length}
-			{#if outN}
+			{#if outN && (lined || !outShown)}
 				<div class="out" data-region="line-out">
 					{#if lined}
 						<p><b>{t.line.outSome(outN)}</b></p>

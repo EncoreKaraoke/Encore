@@ -2,7 +2,7 @@
   grabber, no swipe-down: NG-023), then the song on stage as an unboxed block with its transport, and Key and Guide
   (ENC-NGNOW-002), then the whole line (ENC-NGNOW-003) and the Room row.
   ENC-NGNOW-004 (#5906): when you're next, up after this, up, after your song, or your song couldn't play, your turn
-  leads (NowTurn). -->
+  leads (NowTurn); out of the line, Get back in follows the song. -->
 
 <script lang="ts">
 	import { goto } from '$app/navigation';
@@ -16,13 +16,15 @@
 	import PartyRoom from '$lib/client/drawer/PartyRoom.svelte';
 	import { party } from '$lib/party/store.svelte';
 	import { resolveTurnScreen } from '$lib/client/turn/turnState';
-	import { isOut, mineIdsOf } from '$lib/client/drawer/line';
+	import { allOut, mineIdsOf } from '$lib/client/drawer/line';
 	import { bandShapeOf } from '$lib/client/wide/band-shape';
 	import { playheadSec } from '$lib/playhead';
 	import { nowTurnCard, nowTurnOf, upAfterLeft } from './now-turn';
 	import NowTurn from './NowTurn.svelte';
 	import NowReport from './NowReport.svelte';
 	import { justSangOf } from '$lib/client/nowbar/PartyNowBar.svelte';
+	import { Button } from '$lib/components/ui/button';
+	import { ops } from '$lib/client/shell/session';
 
 	// ENC-NGNOW-004 (#5906): your turn's state, as the band and /turn find it, and the server's up-after (#6237).
 	const screen = $derived(
@@ -59,11 +61,19 @@
 				preparing: screen === 'deck' && party.turns.get(party.nextUp?.turnId ?? '')?.status === 'preparing',
 				// NG-037's "Nice one": the song after your own, as the mini-player tracks it (#5906).
 				justSang: justSangOf(party.now?.turnId ?? null, yours),
-				out: isOut(mineIdsOf(party.lineOrder, party.turns), party.turns)
+				// Out only with every song out: one still in the line is a place, and Mine's own strip brings the rest back.
+				out: allOut(mineIdsOf(party.lineOrder, party.turns), party.turns)
 			}),
 			upAfterSec
 		)
 	);
+
+	function stepIn(): void {
+		ops()?.run(
+			{ op: 'line.step-in' },
+			{ message: () => t.toast.mineBack(party.turns.get(party.myTurns[0] ?? '')?.place ?? 1) }
+		);
+	}
 
 	function close() {
 		if (hasAppEntryBefore()) history.back();
@@ -79,8 +89,16 @@
 	<div class="lead" data-region="song-card">
 		{#if nowTurnCard(shape)}<NowTurn shape={shape} screen={screen} />{:else}<PartyNowCard page />{/if}
 		{#if shape === 'singing'}<NowReport />{/if}
+		<!-- now-left-line: out of the line, songs kept, and the way back in (`line.step-in`, as the line's own strip). -->
+		{#if shape === 'out'}
+			<p class="out" data-region="now-out">
+				{t.nowbar.outKept}<Button variant="quiet" size="tap" offline={party.connection !== 'online'} onclick={stepIn}
+					>{t.line.getBackIn}</Button
+				>
+			</p>
+		{/if}
 	</div>
-	<div data-part="line"><PartyLine now /></div>
+	<div data-part="line"><PartyLine now outShown={shape === 'out'} /></div>
 	<!-- The drawer's shallow `/now`, restored over this page on a reload, brings its own Room row and sheet; one sheet. -->
 	{#if !page.state.drawer}<PartyRoom />{/if}
 </main>
@@ -99,6 +117,15 @@
 		display: grid;
 		gap: var(--enc-space-md);
 		min-width: 0;
+	}
+	/* now-left-line's `.turn`: the line, then Get back in beside it. */
+	.out {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--enc-space-xs) var(--enc-space-sm);
+		margin: 0;
+		color: var(--enc-color-text-secondary);
 	}
 	.top {
 		display: flex;
