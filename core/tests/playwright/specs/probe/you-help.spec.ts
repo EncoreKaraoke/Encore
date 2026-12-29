@@ -66,7 +66,9 @@ test.describe('previewed', () => {
 		] as const) {
 			await page.setViewportSize({ width, height });
 			await page.goto('/you/help');
-			await expect(page.locator(`${G36} h1`)).toHaveText(h.title);
+			// ENC-NGSET-015: from 600 px Help and about is Profile's right side, named by its lit row.
+			if (width >= 600) await expect(page.getByRole('region', { name: h.title }).locator(G36)).toBeVisible();
+			else await expect(page.locator(`${G36} h1`)).toHaveText(h.title);
 			const opts = width >= 1024 ? { encoreAllowed: ['Encore'] } : {};
 			expect(await quality(page, opts), `${width}, closed`).toEqual([]);
 			if (width === 390) await shot(page, 'p390');

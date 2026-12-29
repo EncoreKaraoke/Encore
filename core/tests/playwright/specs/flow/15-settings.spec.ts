@@ -296,12 +296,14 @@ for (const size of SIZES)
 				await expect(plate).toContainText('Try another, like Priya B.');
 			});
 
-			await test.step('a free name → Saved, back on You with it', async () => {
+			await test.step('a free name → Saved, back on You (Profile on the canvas) with it', async () => {
 				await field.fill('Sammy');
 				await field.press('Enter');
 				await expect(page.locator(TOAST)).toContainText('Saved. The TV and the line show Sammy now.');
-				await expect(page).toHaveURL(/\/you$/);
-				await expect(page.locator(YOU)).toContainText('Sammy');
+				// ENC-NGSET-015: on the canvas Name and colour is Profile's right side, and Save lands on Profile.
+				const canvas = size.width > 600;
+				await expect(page).toHaveURL(canvas ? /\/profile$/ : /\/you$/);
+				await expect(page.locator(canvas ? '[data-region="profile-hero"]' : YOU)).toContainText('Sammy');
 			});
 		});
 
@@ -329,8 +331,9 @@ for (const size of SIZES)
 			await page.goto('/you/account');
 			await expectScreen(page, 'G-31');
 			const keep = page.locator('[data-screen="G-31"]').getByRole('switch', { name: said(page, en.you.account.keep) });
-			// Hydrated (G-31 focuses its heading on mount): a click before that sends nothing (#4092).
-			await expect(page.locator('[data-screen="G-31"] h1')).toBeFocused({ timeout: 15_000 });
+			// Hydrated (the page focuses its heading on mount: G-31's, or Profile's on the canvas, ENC-NGSET-015): a click
+			// before that sends nothing (#4092).
+			await expect(page.locator('h1:focus')).toHaveCount(1, { timeout: 15_000 });
 			await keep.click();
 			await expect(keep).toHaveAttribute('aria-busy', 'true');
 			await keep.click();

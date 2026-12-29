@@ -22,6 +22,7 @@
 	import { focusPageHeading } from '$lib/components/enc/page-heading';
 	import { hasAppEntryBefore } from '$lib/client/shell/back';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
+	import { pushSplit } from '$lib/client/shell/push/push-split';
 	import { passwordProblem, refusalOf, usernameOf } from './password';
 	import { hereAll } from '$lib/client/wide/here';
 
@@ -44,7 +45,14 @@
 			await gone;
 		} else await goto(resolve(ACCOUNT), { replaceState: true });
 	}
-	onMount(() => focusPageHeading());
+	// In Profile's right pane (ENC-NGSET-015), under Account's row: the split brings the heading, Back and focus.
+	const split = pushSplit();
+	$effect(() => {
+		if (split) split.title = t.join.login.password;
+	});
+	onMount(() => {
+		if (!split) focusPageHeading();
+	});
 	// Only a kept phone has a password to set (Account dims the row until then).
 	$effect(() => {
 		if (party.me && !party.me.kept) void goto(resolve(ACCOUNT), { replaceState: true });
@@ -109,14 +117,16 @@
 	}
 </script>
 
-<main data-screen="G-32" class="g32">
-	<div class="top" data-region="page-header">
-		<Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={() => void back()}
-			><Back aria-hidden="true" /></Button
-		>
-		<h1 tabindex="-1">{t.join.login.password}</h1>
-	</div>
-	<ScreenBanner />
+<svelte:element this={split ? 'div' : 'main'} data-screen="G-32" class="g32" class:in-split={split}>
+	{#if !split}
+		<div class="top" data-region="page-header">
+			<Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={() => void back()}
+				><Back aria-hidden="true" /></Button
+			>
+			<h1 tabindex="-1">{t.join.login.password}</h1>
+		</div>
+		<ScreenBanner />
+	{/if}
 
 	<form
 		class="form"
@@ -219,7 +229,7 @@
 			><Check aria-hidden="true" />{t.you.name.save}</Button
 		>
 	</form>
-</main>
+</svelte:element>
 
 <style>
 	.g32 {
@@ -307,5 +317,11 @@
 		h1 {
 			font-size: var(--enc-font-size-phone-display);
 		}
+	}
+	/* In Profile's right pane: the pane brings the gutters and width. */
+	.g32.in-split {
+		max-width: none;
+		margin-inline: 0;
+		padding: 0;
 	}
 </style>

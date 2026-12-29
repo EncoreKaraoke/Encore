@@ -54,7 +54,8 @@ test.describe('previewed', () => {
 		await shot(sam, 'profile-1180x820');
 		await shelfRow(sam).click();
 		await expect(sam).toHaveURL(/\/profile\/shelves$/);
-		await expect(sam.getByRole('heading', { level: 1, name: s.title })).toBeVisible();
+		// ENC-NGSET-015: on Profile's right side, named by its lit row.
+		await expect(sam.locator('[data-region="settings-split"]').getByRole('region', { name: s.title })).toBeVisible();
 		const page = sam.locator(PAGE);
 		await expect(page.locator('[data-shelf]')).toHaveCount(7);
 		await expect(page.getByRole('switch', { name: s.show })).toHaveCount(7);

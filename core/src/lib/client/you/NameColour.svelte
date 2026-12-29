@@ -25,6 +25,7 @@
 	import { focusPageHeading } from '$lib/components/enc/page-heading';
 	import { hasAppEntryBefore } from '$lib/client/shell/back';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
+	import { pushSplit } from '$lib/client/shell/push/push-split';
 
 	const k = t.you.name;
 	const YOU = '/you';
@@ -56,12 +57,20 @@
 	afterNavigate((nav) => {
 		fromYou = nav.type !== 'enter' && [YOU, '/profile'].includes(nav.from?.url.pathname ?? '');
 	});
+	// In Profile's right pane (ENC-NGSET-015) the split brings the heading, Back and focus, and Save lands on Profile.
+	const split = pushSplit();
+	$effect(() => {
+		if (split) split.title = k.title;
+	});
 	function back(): void {
-		if (fromYou && hasAppEntryBefore()) history.back();
+		if (split) void goto(resolve('/profile'));
+		else if (fromYou && hasAppEntryBefore()) history.back();
 		else void goto(resolve(YOU), { replaceState: true });
 	}
 
-	onMount(() => focusPageHeading());
+	onMount(() => {
+		if (!split) focusPageHeading();
+	});
 
 	/** The holder's own spelling for "{name}'s taken", matched as the server does: trimmed, any case. */
 	const holderOf = (typed: string) =>
@@ -95,12 +104,15 @@
 	}
 </script>
 
-<main data-screen="G-30" class="g30">
-	<div class="top" data-region="page-header">
-		<Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={back}><Back aria-hidden="true" /></Button>
-		<h1 tabindex="-1">{k.title}</h1>
-	</div>
-	<ScreenBanner />
+<svelte:element this={split ? 'div' : 'main'} data-screen="G-30" class="g30" class:in-split={split}>
+	{#if !split}
+		<div class="top" data-region="page-header">
+			<Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={back}><Back aria-hidden="true" /></Button
+			>
+			<h1 tabindex="-1">{k.title}</h1>
+		</div>
+		<ScreenBanner />
+	{/if}
 
 	<form
 		class="form"
@@ -168,7 +180,7 @@
 			>
 		</div>
 	</form>
-</main>
+</svelte:element>
 
 <style>
 	.g30 {
@@ -195,6 +207,13 @@
 			margin-inline: 0;
 			padding-inline: var(--enc-space-xl);
 		}
+	}
+	/* In Profile's right pane: the pane brings the gutters and width, and Save follows the form. */
+	.g30.in-split {
+		max-width: none;
+		min-height: 0;
+		margin-inline: 0;
+		padding: 0;
 	}
 	.top {
 		display: flex;

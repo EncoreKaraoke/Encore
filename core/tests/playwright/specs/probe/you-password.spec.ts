@@ -24,14 +24,21 @@ async function keptSam(world: World, name = 'Sam'): Promise<Page> {
 	await expect(page.locator('[data-screen="G-31"] h1')).toBeFocused({ timeout: 15_000 });
 	return page;
 }
-/** Account's Password row, then G-32 hydrated (its heading takes focus). */
-const openPage = async (page: Page) => {
+/** The canvas (from 37.5em) holds Password in Profile's right pane (ENC-NGSET-015). */
+const CANVAS_MIN = 600;
+/** The right pane, named by the page it shows. */
+const pane = (page: Page) => page.getByRole('region', { name: en.join.login.password });
+/** Account's Password row, then G-32 hydrated: its heading takes focus, or in the pane its first field. */
+const openPage = async (page: Page, split = false) => {
 	await page
 		.locator('[data-screen="G-31"]')
 		.getByRole('link', { name: new RegExp(`^${en.join.login.password}`) })
 		.click();
 	await expect(page).toHaveURL(/\/you\/account\/password$/);
-	await expect(page.locator(`${PAGE} h1`)).toBeFocused({ timeout: 15_000 });
+	if (!split) return expect(page.locator(`${PAGE} h1`)).toBeFocused({ timeout: 15_000 });
+	await expect(pane(page).locator(PAGE)).toBeVisible({ timeout: 15_000 });
+	await expect(page.locator(`${PAGE} h1`)).toHaveCount(0);
+	await expect(page.locator(`${PAGE} input`).first()).toBeFocused();
 };
 const form = (page: Page) => page.locator(PAGE);
 const fill = async (page: Page, fields: Record<string, string>) => {
@@ -55,8 +62,9 @@ test.describe('previewed', () => {
 		] as const) {
 			await page.setViewportSize({ width, height });
 			await page.goto('/you/account');
-			await openPage(page);
-			await expect(form(page).locator('h1')).toHaveText(en.join.login.password);
+			const split = width >= CANVAS_MIN;
+			await openPage(page, split);
+			if (!split) await expect(form(page).locator('h1')).toHaveText(en.join.login.password);
 			if (width === 320) {
 				await expect(form(page).getByRole('button', { name: en.you.name.save })).toBeInViewport({ ratio: 1 });
 				await page.screenshot({ path: test.info().outputPath('g32-set-p320.png') });
