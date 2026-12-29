@@ -1,24 +1,22 @@
-<!-- C1b in the A-03 gallery (DS-25): the drawer (the side panel on wide) opened at the song card, at The line, at
-  Mine, with an empty line, with the line's locked and TV-down notes, and from a pull-up. The pill is C1's, so a stand-in handle drives the pull. `?c1b=<state>` opens one on load. -->
+<!-- C1b in the A-03 gallery (DS-25): the canvas's side panel opened at the song card, at The line, at Mine, with an
+  empty line, and with the line's locked and TV-down notes. The phone's drawer is gone (ENC-NGBE-090): a phone has Now.
+  `?c1b=<state>` opens one on load. -->
 <script lang="ts" module>
 	import type { SectionMeta } from '$lib/gallery/enc/registry';
 
-	export const meta: SectionMeta = { id: 'C1b', title: 'Drawer and side panel', surfaces: ['app'] };
+	export const meta: SectionMeta = { id: 'C1b', title: 'Side panel', surfaces: ['app'] };
 </script>
 
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { Button } from '$lib/components/ui/button';
-	import { PullUp } from '$lib/components/enc/sheet/useSheetDrag.svelte';
 	import { layout } from '$lib/client/layout.svelte';
 	import { t } from '$lib/copy';
-	import NowDrawer from './NowDrawer.svelte';
 	import SidePanel from './SidePanel.svelte';
-	import { SNAPS } from './snaps';
 	import TheLine from './TheLine.svelte';
 
-	/** The gallery's stand-in for a C6 row: the drawer's snaps and the toggle are what C1b shows here. */
+	/** The gallery's stand-in for a C6 row: the panel and the toggle are what C1b shows here. */
 	interface PlaceholderRow {
 		id: string;
 		place: number;
@@ -61,11 +59,6 @@
 		open = true;
 	}
 
-	const pull = new PullUp(
-		() => SNAPS[0] * window.innerHeight,
-		() => show('song', 'everyone', ROWS)
-	);
-
 	onMount(() => {
 		const want = page.url.searchParams.get('c1b');
 		if (want && states[want]) states[want]();
@@ -76,25 +69,9 @@
 	{#each Object.entries(states) as [id, go] (id)}
 		<Button variant="secondary" size="tap" onclick={go} data-open={id}>{id}</Button>
 	{/each}
-	<div
-		class="pill"
-		role="presentation"
-		data-pull
-		onpointerdown={pull.down}
-		onpointermove={pull.move}
-		onpointerup={pull.up}
-		onpointercancel={pull.up}
-	>
-		<Button variant="secondary" block onclick={() => show('song', 'everyone', ROWS)}>{t.nowbar.handleAria}</Button>
-	</div>
 </div>
 
-<!-- As the shell mounts them: the side panel on wide, the bottom-sheet drawer otherwise (C-DRW-03). -->
-{#if layout.size === 'wide'}
-	<SidePanel open={open} at={at} onclose={() => (open = false)} card={card} line={line} room={room} />
-{:else}
-	<NowDrawer bind:open={open} at={at} pull={pull} onclose={() => (open = false)} card={card} line={line} room={room} />
-{/if}
+<SidePanel open={open} at={at} onclose={() => (open = false)} card={card} line={line} room={room} />
 
 {#snippet card()}
 	<div class="card">
@@ -133,10 +110,6 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--enc-space-sm);
-	}
-	.pill {
-		flex-basis: 100%;
-		touch-action: none;
 	}
 	.card {
 		display: grid;

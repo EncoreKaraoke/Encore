@@ -1,6 +1,7 @@
-// ENC-NOW-127 (G-27; D-06, R3-05, DS-14): reactions in the drawer's song card on a real build, previewed (DL-BLD-58),
-// in a real room: Zed sings (the 8 s seed song, so each test opens the TV only when its phones are in place) and Fay,
-// with no turn, cheers. Frames on the socket are read straight off the page's WebSocket.
+// ENC-NOW-127 (G-27; D-06, R3-05, DS-14): cheers on Now's song card on a real build, previewed (DL-BLD-58), in a real
+// room: Zed sings (the 8 s seed song, so each test opens the TV only when its phones are in place) and Fay, with no turn,
+// cheers. Frames on the socket are read straight off the page's WebSocket. The phone's drawer, with its +4 accordion, is
+// gone (ENC-NGBE-090): the card's row is Now's cheers row (ENC-NGNOW-006), so AT-08's +4 has no counterpart here.
 // shortcut: no fixtures run in this build, so AT-01, AT-02 and AT-04 (`?at=` viewports and parity pairs) land with
 // the fixture-backed screens; AT-10's pure part is cheer-room.test.ts.
 import type { Page } from '@playwright/test';
@@ -11,7 +12,8 @@ import { startStage } from '../../world/playback';
 
 const CARD = '[data-region="song-card"]';
 const RX = '[data-region="reactions"]';
-const rx = (page: Page, name: RegExp) => page.locator(RX).getByRole('button', { name });
+const CHEERS = '[data-region="cheers-row"]';
+const ch = (page: Page, name: RegExp) => page.locator(CHEERS).getByRole('button', { name });
 
 /** Zed's song ready and queued, a browsing phone for Fay, both on Discover; the TV is opened by the test. */
 async function room(world: World, fan = 'Fay') {
@@ -41,8 +43,8 @@ async function room(world: World, fan = 'Fay') {
 	return { worker, zed, fay, reacts };
 }
 
-/** Open the drawer from the pill's handle: someone not in the line lands on the song card at /now. */
-async function openCard(page: Page) {
+/** The pill's handle pushes Now: someone not in the line lands on its song card. */
+async function openNow(page: Page) {
 	await page.locator('[data-region="nowbar"] .handle').click();
 	await expect(page).toHaveURL(/\/now$/);
 	await expect(page.locator(CARD)).toBeVisible();
@@ -59,14 +61,14 @@ async function openSinging(page: Page) {
 }
 
 test.describe('previewed', () => {
-	test('G-27-AT-06, AT-03, AT-05, AT-CH-05: one react per tap, "Sent: Clap"; more taps never rest it; the singer gets the ripple', async ({
+	test('G-27-AT-06, AT-03, AT-05, AT-CH-05: one react per tap; more taps never rest it; the singer gets the ripple', async ({
 		world
 	}) => {
 		test.setTimeout(120_000);
 		const { worker, zed, fay, reacts } = await room(world);
 		await world.openTv();
-		await openCard(fay);
-		const clap = fay.locator(RX).getByRole('button', { name: /^Clap for Zed/ });
+		await openNow(fay);
+		const clap = ch(fay, /^Clap for Zed/);
 		await expect(clap).toBeVisible({ timeout: 10_000 });
 		const entries = await fay.evaluate(() => history.length);
 
@@ -75,17 +77,17 @@ test.describe('previewed', () => {
 		await clap.click();
 		await expect.poll(() => reacts.length).toBe(1);
 		expect(reacts[0]).toMatchObject({ kind: 'clap' });
-		await expect(fay.locator(`${RX} [role="status"]`)).toHaveText('Sent: Clap');
+		// Now's cheers row toasts no cheer of its own (NEW-01): the halo on the pressed one is the answer.
 		// AT-05: the singer sees who cheered, never the buttons. The row's "·" is DotLine's CSS, not text.
 		await expect(zed.locator(`${SINGING} [data-region="turn-cheers"]`)).toContainText(/1 person cheered.*Fay just now/);
-		await expect(zed.locator(RX)).toHaveCount(0);
+		await expect(zed.locator(`${RX}, ${CHEERS}`)).toHaveCount(0);
 		// The seed song has no artist: the sheet's song row has no second line (no stray dot, no empty artist), and a
 		// phone that isn't singing reads the singer's name alone on its card.
 		const song = zed.locator(`${SINGING} [data-region="turn-song"]`);
 		await expect(song.locator('.title')).toBeVisible();
 		await expect(song.locator('.artist')).toHaveCount(0);
 		await expect(song).not.toContainText('·');
-		await expect(fay.locator(`${CARD} .tx p`)).toHaveText('Zed');
+		await expect(fay.locator(CARD)).toContainText('Zed');
 
 		// AT-CH-05 (NEW-08): five more in a row all go (batched into fewer ops, each carrying `n`); nothing rests.
 		for (let i = 0; i < 5; i++) await clap.click();
@@ -97,55 +99,30 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
-	test('G-27-AT-08, AT-09: +4 by keyboard, kept for the session; reduced motion: Love starts no animation, still announced', async ({
-		world
-	}) => {
+	test('G-27-AT-09: reduced motion: Love, by keyboard, sends and starts no animation', async ({ world }) => {
 		test.setTimeout(120_000);
 		const { worker, fay, reacts } = await room(world, 'Gus');
 		await fay.emulateMedia({ reducedMotion: 'reduce' });
 		await world.openTv();
-		await openCard(fay);
-		const more = fay.locator(RX).getByRole('button', { name: /More reactions/ });
-		await expect(more).toBeVisible({ timeout: 10_000 });
-		await more.focus();
+		await openNow(fay);
+		const love = ch(fay, /^Love for Zed/);
+		await expect(love).toBeVisible({ timeout: 10_000 });
+		await love.focus();
 		await fay.keyboard.press('Enter');
-		const toggle = fay.locator(`${RX} [aria-expanded]`);
-		await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-		// The four follow the toggle in tab order.
-		for (const name of ['Love', 'On fire', 'Star', 'Again!']) {
-			await fay.keyboard.press('Tab');
-			await expect(fay.locator(RX).getByRole('button', { name: new RegExp(`^${name} for Zed`) })).toBeFocused();
-		}
-
-		// AT-09: Love sends, announces, and runs no animation under reduced motion.
-		await rx(fay, /^Love for Zed/).click();
 		await expect.poll(() => reacts.map((r) => r.kind)).toEqual(['love']);
-		await expect(fay.locator(`${RX} [role="status"]`)).toHaveText('Sent: Love');
 		const running = await fay.evaluate(
 			(sel) =>
 				document
 					.getAnimations()
 					.filter((a) => document.querySelector(sel)?.contains((a.effect as KeyframeEffect | null)?.target ?? null))
 					.filter((a) => Number(a.effect?.getTiming().duration) > 1).length,
-			RX
+			CHEERS
 		);
 		expect(running).toBe(0);
-
-		await toggle.focus();
-		await fay.keyboard.press('Enter');
-		await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-		await expect(toggle).toBeFocused();
-		await expect(fay.locator(RX).getByRole('button', { name: /^Love for/ })).toHaveCount(0);
-		// Open it again, reload: still open (sessionStorage, the same tab).
-		await fay.keyboard.press('Enter');
-		await fay.keyboard.press('Escape');
-		await fay.reload();
-		await openCard(fay);
-		await expect(fay.locator(`${RX} [aria-expanded]`)).toHaveAttribute('aria-expanded', 'true');
 		await worker.stop();
 	});
 
-	test('G-27-AT-12 (offline): no Clap on the pill; the card keeps its reactions, disabled', async ({ world }) => {
+	test('G-27-AT-12 (offline): no Clap on the pill; Now’s card keeps its cheers, disabled', async ({ world }) => {
 		test.setTimeout(120_000);
 		const { worker, fay, zed } = await room(world, 'Ivy');
 		await world.openTv();
@@ -154,66 +131,15 @@ test.describe('previewed', () => {
 		await expect(fay.locator('[data-region="nowbar"]').getByRole('button', { name: /^Clap for/ })).toBeVisible({
 			timeout: 10_000
 		});
-		await openCard(fay);
+		await openNow(fay);
 		await fay.context().setOffline(true);
-		await expect(fay.locator(RX).getByRole('button', { name: /^Clap for Zed/ })).toBeDisabled({ timeout: 6_000 });
-		await fay.keyboard.press('Escape');
+		await expect(fay.locator(CHEERS).getByRole('button', { name: /^Clap for Zed/ })).toBeDisabled({ timeout: 6_000 });
+		await fay.goBack();
 		// The banner says "Reconnecting…" now; the bar only keeps your place (#4080).
 		await expect(fay.locator('[data-region="conn-banner"]')).toContainText('Reconnecting…', { timeout: 6_000 });
 		await expect(fay.locator('[data-region="nowbar"]').getByRole('button', { name: /^Clap for/ })).toHaveCount(0);
 		await fay.context().setOffline(false);
 		await worker.stop();
 	});
-
-	// The PR's frames and GIF: CHEER_SHOTS=<dir> writes them; any other run skips this.
-	test('frames and motion: the card closed and open at 390 and 320, the ripple, and a GIF of cheering', async ({
-		world,
-		browser
-	}) => {
-		const dir = process.env.CHEER_SHOTS;
-		test.skip(!dir, 'CHEER_SHOTS not set');
-		test.setTimeout(180_000);
-		const worker = await startFakeWorker(world);
-		const zed = await world.openPhone('Zed');
-		await readySong(world, zed, 'caroline');
-		await queueReady(zed, 'caroline');
-		const ctx = await browser.newContext({
-			baseURL: world.baseURL,
-			viewport: { width: 390, height: 700 },
-			recordVideo: { dir: dir!, size: { width: 390, height: 700 } }
-		});
-		const rec = await ctx.newPage();
-		await world.joinAs(rec, 'Jo');
-		await rec.goto('/');
-		await zed.goto('/');
-		await rec.waitForLoadState('networkidle');
-		await world.openTv();
-		await openCard(rec);
-		const clap = rec.locator(RX).getByRole('button', { name: /^Clap for Zed/ });
-		await expect(clap).toBeVisible({ timeout: 10_000 });
-		await rec.waitForTimeout(500);
-		await clap.click();
-		await rec.waitForTimeout(700);
-		await rx(rec, /More reactions/).click();
-		await rec.waitForTimeout(600);
-		await rx(rec, /^On fire for Zed/).click();
-		await rec.waitForTimeout(700);
-		for (let i = 0; i < 3; i++) await clap.click();
-		await rec.waitForTimeout(1_200);
-		await rec.screenshot({ path: `${dir}/open-nice-390.png` });
-		const video = rec.video()!;
-		await rx(rec, /Fewer reactions/).click();
-		await rec.screenshot({ path: `${dir}/closed-390.png` });
-		await rec.setViewportSize({ width: 320, height: 640 });
-		await rec.waitForTimeout(300);
-		await rec.screenshot({ path: `${dir}/closed-320.png` });
-		await rx(rec, /More reactions/).click();
-		await rec.screenshot({ path: `${dir}/open-320.png` });
-		await openSinging(zed);
-		await expect(zed.locator(`${SINGING} [data-region="turn-cheers"]`)).toContainText('cheered');
-		await zed.screenshot({ path: `${dir}/ripple-390.png` });
-		await ctx.close();
-		await video.saveAs(`${dir}/cheer.webm`);
-		await worker.stop();
-	});
+	// The drawer's frames and GIF at 390 and 320 (CHEER_SHOTS) went with the phone's drawer (ENC-NGBE-090).
 });

@@ -23,7 +23,7 @@ export interface Section extends SectionMeta {
 /** Due at GATE-2 (DL-BLD-05): C1–C16 with their C-sections, plus the sub-parts DS-25 names. */
 export const DUE: readonly { id: string; title: string }[] = [
 	{ id: 'C1', title: 'Now bar' },
-	{ id: 'C1b', title: 'Drawer and side panel' },
+	{ id: 'C1b', title: 'Side panel' },
 	{ id: 'C1c', title: 'NowCard' },
 	{ id: 'C1d', title: 'PlaybackRow' },
 	{ id: 'C1f', title: 'RoomRow and RoomSheet' },

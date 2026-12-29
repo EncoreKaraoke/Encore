@@ -135,15 +135,16 @@ test("Pause is on the sheet's row and the mini-bar, and Resume once it's paused"
 	await expect(page.locator(BAR).getByRole('button', { name: pb.resume, exact: true })).toBeVisible();
 });
 
-test("the bar's handle opens the line while you sing; the row still opens the lyrics", async ({ page }) => {
+test("the bar's handle opens Now, with the line, while you sing; the row still opens the lyrics", async ({ page }) => {
 	await open(page, '/?at=theo&state=singing');
 	await handle(page).click();
-	const drawer = page.locator('[data-drawer]');
-	await expect(drawer).toBeVisible();
-	await expect(drawer.locator('[data-part="line"]')).toBeAttached();
+	// ENC-NGBE-090: the phone has no drawer; the handle pushes Now, which has the line.
+	const now = page.locator('[data-region="now-page"]');
+	await expect(now).toBeVisible();
+	await expect(now.locator('[data-region="line"]')).toBeAttached();
 	await expect(sheet(page)).toHaveCount(0);
 	await page.goBack();
-	await expect(drawer).toHaveCount(0);
+	await expect(now).toHaveCount(0);
 	await mine(page).click();
 	await expect(sheet(page)).toBeVisible();
 });

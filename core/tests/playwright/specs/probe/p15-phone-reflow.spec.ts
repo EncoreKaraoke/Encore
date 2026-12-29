@@ -170,7 +170,7 @@ test('the join surface reflows at 320px', async ({ world, page }) => {
 });
 
 /**
- * ON DECK, G-23, the Now bar drawer's subpage at `/now/deck` (DL-BLD-205; the old Queue tab's On deck card went with `/queue`): its "Wait a turn" (once "Let
+ * ON DECK, G-23, the phone's `/now/deck` page (DL-BLD-205; the old Queue tab's On deck card went with `/queue`): its "Wait a turn" (once "Let
  * someone go first", #4714) is a long label beside the key and guide controls, the shape whose old row ran ~106px past the page. It renders only for
  * the singer up next, so the room is driven the way `shot/on-deck.spec.ts` drives it: three phones, a fake worker so
  * the songs are ready, Theo singing, Maya next, Ana behind her.
@@ -194,13 +194,13 @@ test('On deck (G-23) reflows at 320px', async ({ world }) => {
 		await queueReady(ana, 'prayer');
 
 		await maya.setViewportSize({ width: VIEWPORT_W, height: VIEWPORT_H });
-		// `/turn` hands On deck to the Now bar drawer's subpage (DL-BLD-205).
+		// `/turn` hands On deck to the `/now/deck` page (DL-BLD-205).
 		await maya.goto('/turn');
 		await maya.waitForURL((u) => u.pathname === '/now/deck');
 		const deck = maya.locator('[data-turn-screen="deck"]');
 		const settled = () => deck.getByRole('button', { name: 'Wait a turn' }).first().waitFor({ state: 'visible' });
-		// The drawer's dialog, not the page: Discover's tiles under it are measured on their own surface.
-		const drawer = '[role="dialog"]:has([data-turn-screen="deck"])';
+		// On a phone On deck is its own page (ENC-NGBE-090), measured as its surface.
+		const drawer = '[data-region="deck-page"]';
 		assertReflows('/now/deck (On deck)', await measure(maya, '/now/deck (On deck)', '/now/deck', settled, drawer));
 		// The longest key name, "a bit higher", one step up: the readout's fixed slot (#3216) at its widest. By keyboard,
 		// since at 568 tall the sticky actions sit over the stepper.

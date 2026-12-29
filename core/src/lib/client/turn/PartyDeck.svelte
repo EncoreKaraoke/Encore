@@ -1,6 +1,6 @@
-<!-- G-23 On deck as the Now bar drawer's subpage (DL-BLD-205): Deck wired to the party store, as /turn once wired it.
-  Your next turn, with its key, guide and I'm ready set here; Back shows the drawer's song card. Renders nothing while
-  On deck has no turn to show (`deckTurnId`), and the drawer then shows its parts. -->
+<!-- G-23 On deck (DL-BLD-205): Deck wired to the party store, as /turn once wired it, in the canvas side panel or on a
+  phone's `/now/deck` page. Your next turn, with its key, guide and I'm ready set here; Back shows the song card.
+  Renders nothing while On deck has no turn to show (`deckTurnId`). -->
 <script module lang="ts">
 	import { party } from '$lib/party/store.svelte';
 	import { deckTurnOf } from './turnState';

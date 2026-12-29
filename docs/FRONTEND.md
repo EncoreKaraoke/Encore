@@ -1528,30 +1528,28 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   "Press OK on the TV remote", with no Clap or Get ready (`soundOffFor`, `pill.ts`). Offline and TV reconnecting
   still win; other phones see no change. No muted-speaker icon is signed off, so the bubble is the dimmed `Sound`.
 - **The handle's dot** (`dotOf`): someone else's locks ("Alex locked 1 room control"), else setup checks to fix when
-  nobody else hosts; none while you sing or once a host's away time opened the controls. Opening the drawer marks it
-  seen for the session (`sessionStorage` `enc-dot-seen`).
-- **Actions:** tapping the pill, the handle or ↑ on the handle opens the drawer at `opensAt` (the host at the song
-  card, C-DRW-01; in the line at the line, whose heading `#ds-line` takes focus). Clap is one `react` op through the
-  ops queue; Get ready goes to `/turn`.
+  nobody else hosts; none while you sing or once a host's away time opened the controls. Opening Now or the side
+  panel marks it seen for the session (`sessionStorage` `enc-dot-seen`).
+- **Actions:** on a phone, tapping the pill, the handle or ↑ on the handle pushes Now (`/now`); on the canvas it opens
+  the side panel at `opensAt` (the host at the song card; in the line at the line, whose heading `#ds-line` takes
+  focus). Clap is one `react` op through the ops queue; Get ready goes to `/turn`.
 - **A one-line cut** (#5806): line 1 and line 2's singer are cut where they run out ("Mr Bright…"), by
   `text-overflow`, not a line clamp, whose "…" fell at the last space that fit ("Mr…") and left the rest of the
   line empty.
-- **The pull-up** (§6, C-SHT-05, #4962): on phone and tablet, dragging the pill up 6 px shows the drawer under the
-  finger, 1:1 (`nowPull`, `now-pull.svelte.ts`, one `PullUp` the pill and `NowDrawer` share); a release opens it, as
-  a tap would, on an upward fling or once 45 % shows, else it slides back. The click a pull ends in opens nothing
-  more. Touch and pen only; `/turn`'s bar has no drawer under it, so no pull.
+- **No pull-up** (ENC-NGBE-090, #5936): the phone has no drawer, so the pill has nothing to drag up; a tap pushes Now.
 - **A duet's names** lead line 2: you sing with someone, so it reads "You + Priya" for the lead and "You + Theo" for
   the partner (`meId`, #4962).
-- **The drawer shell** is the layout's now, at `/now` or `/line` (shallow, AR-33). A cold load of either opens the
-  drawer on that same entry (`ColdDrawer`, `openDrawerCold`), and its close replaces the page with home, so Back gets
-  no extra entry (AT-04). On a phone `/now` is the Now page instead (below); there, `ColdDrawer page` only opens
+- **The side panel** is the canvas's now, at `/now` or `/line` (shallow, AR-33). A cold load of either opens the
+  panel on that same entry (`ColdDrawer`, `openDrawerCold`), and its close replaces the page with home, so Back gets
+  no extra entry (AT-04). On a phone there is no drawer (ENC-NGBE-090): `/now` and `/line` are the Now page (below),
+  and `/now/deck` is the On deck page while your turn is next, else Now; there, `ColdDrawer page` only opens
   `?room=1`'s sheet.
 - **Now** (ENC-NGNOW-001, #5903): on a phone the pill's row pushes `/now`, the Now page (`now/NowPage.svelte`,
   `pushTo`), not the drawer. ⌄ top-left goes back (home if Now was the first entry). It has no dock or bar. The song
   is `NowCard page`: no card around it, 5.5 rem art beside an `h2` title, a pink progress bar with the time left
   (elapsed only while paused), round icon transport, then Key and Guide (`NowSound`, ENC-NGNOW-002), and cheers.
-  The whole line follows (ENC-NGNOW-003, below), then the Room row. The handle and the pull-up still open the drawer
-  meanwhile; wide is unchanged. The Room sheet over Now has no drawer under it (`onNowPage`), so its ‹ is Close.
+  The whole line follows (ENC-NGNOW-003, below), then the Room row. The handle opens Now too (ENC-NGBE-090); wide is
+  unchanged. The Room sheet over Now has no drawer under it (`onNowPage`), so its ‹ is Close.
 - **The line on Now** (ENC-NGNOW-003 #5905): `PartyLine now`, the same flat rows as the canvas's Line pane. The head
   is "Line" in caps over a full-width "Everyone · n / Mine · n". The song on stage sits under "Now singing" with the
   pink edge. Under fair and least-recently-sung order the rows are grouped under "This round" and "Round k" headings
@@ -1570,7 +1568,7 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   ("1.3 oct"). All of it moves with the room's key (`rangeMeter`). It shows when Key and Guide are locked too: it is
   a fact about the song, not a control. The canvas band's Range (ENC-NGW-012) is the same meter. `NowRange` takes the
   range and key as props, so the Song page (ENC-NGSR-003) has the same row at key 0.
-- **Your song** (ENC-NGNOW-005 #5907): on a phone, your own row's words in the line (Now's, or the drawer's) are one
+- **Your song** (ENC-NGNOW-005 #5907): on a phone, your own row's words in Now's line are one
   `data-push` link, a tap high, to `/you/song/[turnId]` (`now/YourSongPage.svelte` on `EncPushPage`). The head says when, in
   Mine's words (`mineSubOf`). Then the song with its You tag, Key and Guide for the queued turn (`turn.prefs` through
   `TurnPrefs`, which On deck shares; the ack toasts "Saved for when your song plays"), its Range (`NowRange` at the
@@ -1602,20 +1600,20 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   the Cheers picker (`CheersPicker`, no dock): the five built-ins, the twelve emoji with a search by word
   (`searchEmoji`; a typed emoji is offered too), and "Stickers · coming later". A send returns to Now, and so does
   the picker itself when you can't cheer online (your own song, the intro, cheers off); offline its buttons stay,
-  disabled. The drawer keeps the accordion. On the canvas (ENC-NGW-008) the picker sits in `EncPushPage`, a centre
+  disabled. The canvas side panel keeps the accordion. On the canvas (ENC-NGW-008) the picker sits in `EncPushPage`, a centre
   page with the centre pages' Back and title; Back is Now in place.
 - **The first-time hint** (`hintOf`): after your first Add, on a browsing page (home, search, crates, a shelf), once
-  per phone, "Pull up for the line" while you're in it, else "Pull up for what's playing"; again once if the drawer
-  is still unopened 3 songs later. It is remembered in `device.seenHints` the moment it shows (AT-17), stays up 8 s,
-  rises in (`ui`, out), and opening the drawer takes it down and stops the "again" one. It is the pill's line 2 for
+  per phone, "Pull up for the line" while you're in it, else "Pull up for what's playing" (its words still say pull up; a tap
+  opens Now); again once if Now is still unopened 3 songs later. It is remembered in `device.seenHints` the moment it shows (AT-17), stays up 8 s,
+  rises in (`ui`, out), and opening Now takes it down and stops the "again" one. It is the pill's line 2 for
   its 8 s (R4A-06's small-phone form, at every size), the line it stands in for kept in the name, so it takes no room
   and covers nothing (#3215). Not while offline, on "You're next" or while the TV is reconnecting, whose line 2 is the
   news: it waits, unseen, and shows once the pill calms. Wide has no pull-up and no hint.
 - **While you sing** (#5495, DL-BLD-202): the tab row stays, and the pill is your song: "Valerie" (" · Paused"
   after it while paused) over "You're singing · 2:14 left", then Pause (Resume while paused, `togglePause`, #5615).
   End is the Singing sheet's (NG-037 rule 4). A tap on the row opens your song's
-  sheet over the page (`openSinging`, a shallow `singing` entry, so ✕ is Back; #5515). The handle and the pull-up
-  still open the drawer, so the line and its controls stay in reach while you sing (#5615). The duet partner's
+  sheet over the page (`openSinging`, a shallow `singing` entry, so ✕ is Back; #5515). The handle still opens
+  Now, so the line and its controls stay in reach while you sing (#5615). The duet partner's
   Pause is the room's (none under a `playback` lock); offline it hides. With the TV
   reconnecting they stay (line 2 says so). The Add toast comes and goes by a short rise
   above the pill, never across it.

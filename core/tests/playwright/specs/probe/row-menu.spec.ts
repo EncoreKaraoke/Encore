@@ -27,11 +27,14 @@ async function room(world: World) {
 }
 
 const rows = (page: Page) => page.locator(`${LINE} [data-line-row]`);
-const rowOf = (page: Page, name: string) => rows(page).filter({ has: page.locator('.n', { hasText: name }) });
+// On Now your own row's second line is how far off it is, with You in its tag (`.you`), not a name.
+const rowOf = (page: Page, name: string) => rows(page).filter({ has: page.locator('.n, .you', { hasText: name }) });
 
+/** ENC-NGBE-090: the phone has no drawer; the mini-player pushes Now, whose line is the whole line. */
 async function openLine(page: Page) {
 	await page.goto('/');
 	await page.locator('[data-region="nowbar"] .handle').click();
+	await expect(page.locator('[data-region="now-page"]')).toBeVisible();
 	await expect(page.locator(LINE)).toBeVisible();
 	await expect(rows(page)).toHaveCount(3);
 }
@@ -92,7 +95,7 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
-	test('#4989 S-06 §6: Remove Xi confirmed takes Xi’s ⋯ away, so focus goes to The line’s heading, not the page', async ({
+	test('#4989 S-06 §6: Remove Xi confirmed takes Xi’s ⋯ away, so focus goes to a heading of the line, not the page', async ({
 		world
 	}) => {
 		test.setTimeout(240_000);
@@ -105,7 +108,15 @@ test.describe('previewed', () => {
 		await confirm.getByRole('button', { name: en.line.menuRemove }).click();
 		await expect(confirm).toHaveCount(0, { timeout: 10_000 });
 		await expect(rowOf(sam, 'Xi')).toHaveCount(0, { timeout: 10_000 });
-		await expect(sam.locator(LINE).getByRole('heading', { name: en.host.control.line.label })).toBeFocused();
+		// On Now the round labels are the line's headings (now.md §6), so the nearest one over Xi's row takes focus.
+		await expect
+			.poll(() =>
+				sam.evaluate(() => {
+					const a = document.activeElement;
+					return a?.matches('h1, h2, h3, h4') && a.closest('[data-region="line"]') ? a.textContent?.trim() : null;
+				})
+			)
+			.toBeTruthy();
 		await worker.stop();
 	});
 

@@ -1,15 +1,11 @@
 // BottomSheet's gestures (02 C9 C-SHT-04/05, C1b C-DRW-02). The sheet follows a touch or pen 1:1; a mouse never
 // drags it (Escape, × and the scrim close it there). One close rule everywhere: past half the (lowest) height, or a
 // downward fling over 0.5 px/ms. A snapping sheet (the drawer: 50 % and 88 %) settles on the nearest snap, and a
-// fling moves it one snap. The pull-up opens the drawer from the Now bar's pill.
+// fling moves it one snap. The Now bar's pull-up went with the phone's drawer (ENC-NGBE-090).
 
 import { classifyDrag } from '../gesture';
 
 export const FLING_PX_PER_MS = 0.5;
-/** Upward travel before a pull-up shows the drawer (C-SHT-05). */
-export const PULL_START_PX = 6;
-/** Share of the drawer's height that, once revealed, opens it on release (C-SHT-05). */
-export const PULL_OPEN_SHARE = 0.45;
 
 /** Close, or spring back, for a drag released `dy` px down at `velocity` px/ms, on a sheet `height` px tall. */
 export function releaseCloses(dy: number, height: number, velocity: number): boolean {
@@ -33,11 +29,6 @@ export function settle(
 	let best = 0;
 	for (let i = 1; i < snaps.length; i++) if (Math.abs(px(i) - visible) < Math.abs(px(best) - visible)) best = i;
 	return best;
-}
-
-/** Whether a pull-up released with `revealed` px of a `height` px drawer showing, at `velocity` px/ms, opens it. */
-export function pullOpens(revealed: number, height: number, velocity: number): boolean {
-	return velocity < -FLING_PX_PER_MS || revealed > PULL_OPEN_SHARE * height;
 }
 
 /** Tracks one touch or pen pointer: its travel from the start and its last velocity, in px and px/ms. */
@@ -155,59 +146,5 @@ export class SheetDrag {
 		const to = settle(snaps, s.index(), offset, window.innerHeight, v);
 		if (to === 'close') this.#onclose();
 		else s.onsettle(to);
-	};
-}
-
-/** The Now bar's pull-up (C-SHT-05): after 6 px up the drawer shows under the finger and follows it 1:1; on release
- *  it opens on an upward fling or once 45 % is revealed, else slides back. `height` is the drawer's opening height. */
-export class PullUp {
-	/** Px of the drawer showing while active. */
-	revealed = $state(0);
-	active = $state(false);
-	/** True from a pull that opened the drawer until the next pull starts: the drawer is already in place. */
-	committed = $state(false);
-	#track = new Track();
-	readonly #height: () => number;
-	readonly #onopen: () => void;
-
-	constructor(height: () => number, onopen: () => void) {
-		this.#height = height;
-		this.#onopen = onopen;
-	}
-
-	// A gesture that became a pull: the tap its pointerup turns into is not a tap.
-	#pulled = false;
-
-	down = (e: PointerEvent): void => {
-		if (!this.#track.begin(e)) return;
-		this.committed = false;
-		this.#pulled = false;
-	};
-
-	move = (e: PointerEvent): void => {
-		const dy = this.#track.step(e);
-		if (dy === null) return;
-		const up = -dy - PULL_START_PX;
-		if (!this.active && up <= 0) return;
-		this.active = true;
-		this.#pulled = true;
-		this.revealed = Math.min(this.#height(), Math.max(0, up));
-	};
-
-	up = (e: PointerEvent): void => {
-		if (!this.#track.end(e) || !this.active) return;
-		const opens = pullOpens(this.revealed, this.#height(), this.#track.velocity);
-		this.committed = opens;
-		this.active = false;
-		this.revealed = 0;
-		if (opens) this.#onopen();
-	};
-
-	/** For the handle's click, in the capture phase: after a pull, the click it ends in opens nothing more. */
-	click = (e: MouseEvent): void => {
-		if (!this.#pulled) return;
-		this.#pulled = false;
-		e.stopPropagation();
-		e.preventDefault();
 	};
 }

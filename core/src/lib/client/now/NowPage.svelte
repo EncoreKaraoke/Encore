@@ -6,17 +6,19 @@
 
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
 	import { hasAppEntryBefore } from '$lib/client/shell/back';
 	import Back from '$lib/components/enc/icons/Back.svelte';
+	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
+	import Loading from '$lib/components/enc/loading/Loading.svelte';
 	import PartyNowCard from '$lib/client/drawer/PartyNowCard.svelte';
 	import PartyLine from '$lib/client/drawer/PartyLine.svelte';
 	import PartyRoom from '$lib/client/drawer/PartyRoom.svelte';
 	import { party } from '$lib/party/store.svelte';
 	import { resolveTurnScreen } from '$lib/client/turn/turnState';
-	import { isOut, mineIdsOf } from '$lib/client/drawer/line';
+	import { followYourRow, isOut, mineIdsOf } from '$lib/client/drawer/line';
+	import { nowFinds } from '$lib/client/shell/history.svelte';
 	import { bandShapeOf } from '$lib/client/wide/band-shape';
 	import { playheadSec } from '$lib/playhead';
 	import { nowTurnCard, nowTurnOf, upAfterLeft } from './now-turn';
@@ -65,6 +67,13 @@
 		)
 	);
 
+	// Asked for the line (`openDrawer('line')`): your row in view once the line is in, as the drawer at the line did.
+	let linePart = $state<HTMLElement | null>(null);
+	$effect(() => {
+		const box = document.scrollingElement as HTMLElement | null;
+		if (nowFinds.yourRow && linePart && box) return followYourRow(box, linePart, () => (nowFinds.yourRow = false));
+	});
+
 	function close() {
 		if (hasAppEntryBefore()) history.back();
 		else void goto(resolve('/'), { replaceState: true });
@@ -75,14 +84,19 @@
 	<div class="top">
 		<button type="button" class="close" aria-label={t.state.close} onclick={close}><Back aria-hidden="true" /></button>
 	</div>
+	<!-- S-01 §3: `/now`, `/line` and `/now/deck` draw the banner in their own column (OWN_BANNER). -->
+	<ScreenBanner />
 	<h1 class="vh" tabindex="-1">{t.drawer.nowPlayingVh}</h1>
-	<div class="lead" data-region="song-card">
-		{#if nowTurnCard(shape)}<NowTurn shape={shape} screen={screen} />{:else}<PartyNowCard page />{/if}
-		{#if shape === 'singing'}<NowReport />{/if}
-	</div>
-	<div data-part="line"><PartyLine now /></div>
-	<!-- The drawer's shallow `/now`, restored over this page on a reload, brings its own Room row and sheet; one sheet. -->
-	{#if !page.state.drawer}<PartyRoom />{/if}
+	<!-- P22's CLS 0 (#5936): nothing under the banner until the socket's first snapshot, so a cold load never draws
+	  "Nobody's singing" and then your turn's card over it, pushing the line down. -->
+	<Loading pending={party.room === null} label={t.state.loading.generic} shape="rows" count={4}>
+		<div class="lead" data-region="song-card">
+			{#if nowTurnCard(shape)}<NowTurn shape={shape} screen={screen} />{:else}<PartyNowCard page />{/if}
+			{#if shape === 'singing'}<NowReport />{/if}
+		</div>
+		<div data-part="line" bind:this={linePart}><PartyLine now /></div>
+		<PartyRoom />
+	</Loading>
 </main>
 
 <style>

@@ -110,7 +110,8 @@ test('flow 03, tap the row: the pushed Song page; Add from it; then See it in th
 	await expect(toast(sam).getByText(placed('livin-on-a-prayer'))).toBeVisible({ timeout: 10_000 });
 	await expect(songPage.getByRole('button', { name: en.song.seeLine })).toBeVisible({ timeout: 10_000 });
 	await songPage.getByRole('button', { name: en.song.seeLine }).click();
-	await expect(sam).toHaveURL(/\/line$/);
+	// On a phone The line is Now's (ENC-NGBE-090).
+	await expect(sam).toHaveURL(/\/now$/);
 	await worker.stop();
 });
 

@@ -88,17 +88,17 @@ test('QA-11, AR-31: Back and Forward onto /turn while you wait show Waiting agai
 	}
 });
 
-test('AR-33: opening the drawer pushes its entry, and Back closes it', async ({ world }) => {
+test('AR-33: opening Now pushes its entry, and Back leaves it', async ({ world }) => {
 	const page = await world.openPhone('Cy');
 	await page.goto('/you');
 	await expect(you(page)).toBeVisible();
-	// The Now bar pill's handle opens the drawer at its part (/now, or /line when you're in it).
+	// The Now bar pill's handle pushes Now (ENC-NGBE-090: the phone has no drawer).
 	await page.locator('[data-region="nowbar"] .handle').click();
-	await expect(page).toHaveURL(/\/(now|line)$/);
-	await expect(page.getByRole('dialog', { name: en.drawer.label })).toBeVisible();
+	await expect(page).toHaveURL(/\/now$/);
+	await expect(page.locator('[data-region="now-page"]')).toBeVisible();
 	await page.goBack();
 	await expect(page).toHaveURL(/\/you$/);
-	await expect(page.getByRole('dialog', { name: en.drawer.label })).toHaveCount(0);
+	await expect(page.locator('[data-region="now-page"]')).toHaveCount(0);
 });
 
 test('AR-34: a confirm adds no history entry, and Back closes it without leaving the page', async ({ world }) => {
