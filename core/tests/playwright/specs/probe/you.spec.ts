@@ -226,16 +226,18 @@ test('#5369 nit 1: on each settings page, the groups are h2s under its h1, none 
 }) => {
 	const page = await world.openPhone('Sam');
 	expect((await page.request.post('/api/me/keep', { data: {} })).ok()).toBe(true);
-	for (const [path, screen] of [
-		['/you', 'G-29'],
-		['/you/account', 'G-31'],
-		['/you/nights', 'G-33'],
-		['/you/help', 'G-36']
+	// ENC-NGSET-011: Account is one flat group with no title, so it has no h2 (and so no h3 either).
+	for (const [path, screen, groups] of [
+		['/you', 'G-29', true],
+		['/you/account', 'G-31', false],
+		['/you/nights', 'G-33', true],
+		['/you/help', 'G-36', true]
 	] as const) {
 		await page.goto(path);
 		const main = page.locator(`[data-screen="${screen}"]`);
 		await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
-		await expect(main.getByRole('heading', { level: 2 }).first()).toBeVisible();
+		if (groups) await expect(main.getByRole('heading', { level: 2 }).first()).toBeVisible();
+		else await expect(main.getByRole('heading', { level: 2 }), path).toHaveCount(0);
 		await expect(main.getByRole('heading', { level: 3 }), path).toHaveCount(0);
 	}
 });

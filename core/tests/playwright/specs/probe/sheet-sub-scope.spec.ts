@@ -3,6 +3,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { en } from '$lib/copy/en';
+import { endNightConfirm } from '../../world/exits';
 
 /** The padding a page's own `.sub` computes to, outside any sheet. */
 const padOf = (page: Page, sel: string) =>
@@ -17,28 +18,29 @@ const padOf = (page: Page, sel: string) =>
 test.describe('previewed', () => {
 	test("once a sheet has opened, a page's own .sub keeps its own padding", async ({ world }) => {
 		const page = await world.openPhone('Sam');
-		// Account's Keep me off asks in a C9 sheet (S-06): its CSS is on the page from here on (no reload below).
-		expect((await page.request.post('/api/me/keep', { data: {} })).ok()).toBe(true);
-		await page.goto('/you/account');
-		await page.locator('[data-screen="G-31"]').getByRole('switch', { name: en.you.account.keep }).click();
-		const confirm = page.getByRole('alertdialog');
-		await expect(confirm).toBeVisible();
+		// The Room sheet's End the night asks in a C9 sheet (S-06): its CSS is on the page from here on (no reload
+		// below). Back closes the Room sheet, then leaves Now for Discover.
+		const confirm = await endNightConfirm(page);
 		await confirm.getByRole('button', { name: en.state.cancel }).click();
 		await expect(confirm).toHaveCount(0);
-		// Any `.sub` of the page's own, outside a sheet.
+		await page.goBack();
+		await expect(page.locator('[data-room-sheet]')).toHaveCount(0);
+		await page.goBack();
+		await expect(page).toHaveURL(/\/$/);
+		// A bare `.sub` outside any sheet and any page's own styles: a leaked global rule would still reach it.
 		await page.evaluate(() => {
 			const p = document.createElement('p');
 			p.className = 'sub';
 			p.dataset.probe = 'sub';
 			p.textContent = 'A page subtitle';
-			document.querySelector('[data-screen="G-31"]')!.append(p);
+			document.body.append(p);
 		});
 		expect(await padOf(page, '[data-probe="sub"]')).toBe('0px 0px 0px 0px');
 		// The drawer's song card, the screen the leak indented.
 		await page.locator('[data-region="nowbar"]').getByRole('button').first().click();
 		const card = page.locator('[data-region="song-card"]');
 		await expect(card).toBeVisible();
-		// An empty room's card has no subtitle of its own since #4079 (only "Up next"), so it gets one, as G-31 did.
+		// An empty room's card has no subtitle of its own since #4079 (only "Up next"), so it gets one, as the page did.
 		await card.evaluate((el) => {
 			if (el.querySelector('.sub')) return;
 			const p = document.createElement('p');
