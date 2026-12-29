@@ -24,6 +24,32 @@ const rectOf = (page: Page, sel: string): Promise<Rect> =>
 			return { l: Math.round(r.left), t: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) };
 		});
 
+/**
+ * #6290: each burst icon, as drawn, against the count's and the label's inked text (a Range, not their full-width
+ * blocks) and the visual box. Measured rather than rebuilt from `burstOf`'s half sizes, so a CSS change to the sign
+ * size, the label or the box fails here. Returns one line per icon that overlaps or crosses out.
+ */
+const burstClashes = (page: Page): Promise<string[]> =>
+	page.locator('[data-tv-between] [data-box="vis"]').evaluate((vis) => {
+		const ink = (sel: string) => {
+			const r = document.createRange();
+			r.selectNodeContents(vis.querySelector(sel)!);
+			return r.getBoundingClientRect();
+		};
+		const words = [ink('.num'), ink('.lbl')];
+		const box = vis.getBoundingClientRect();
+		const meets = (a: DOMRect, b: DOMRect) =>
+			a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+		return [...vis.querySelectorAll('.bz')].flatMap((el, i) => {
+			const r = el.getBoundingClientRect();
+			const out = r.left < box.left || r.right > box.right || r.top < box.top || r.bottom > box.bottom;
+			const over = words.some((w) => meets(r, w));
+			return out || over
+				? [`icon ${i} at (${Math.round(r.left)}, ${Math.round(r.top)}): ${out ? 'out of the box' : 'over the words'}`]
+				: [];
+		});
+	});
+
 async function open(browser: import('@playwright/test').Browser, baseURL: string, q: string) {
 	const ctx = await browser.newContext({ baseURL, viewport: TV_VIEWPORT, deviceScaleFactor: 2 });
 	const page = await ctx.newPage();
@@ -174,6 +200,7 @@ test('AT-TV-07: a song that ends with 23 cheers shows "23 cheers" and 10 icons f
 		await expect(vis.locator('.bz')).toHaveCount(10);
 		await expect(vis.locator('.cheers')).not.toHaveClass(/\bbig\b/);
 		await expect(vis.locator('svg.qr')).toHaveCount(0);
+		expect(await burstClashes(page)).toEqual([]);
 		// The next singer waits in place: the hero's rects don't move while the cheers hold the box.
 		const name = await rectOf(page, '[data-tv-between] [data-box="name"]');
 		expect(await tvQuality(page)).toEqual([]);
@@ -199,6 +226,7 @@ test('AT-TV-07: with 312 cheers the burst is 32 icons and the big glow; reduced 
 		await expect(cheers).toHaveClass(/\bbig\b/);
 		await expect(cheers.locator('.bz')).toHaveCount(32);
 		expect(await cheers.locator('.bz').first().evaluate(flight)).toBe('none');
+		expect(await burstClashes(page)).toEqual([]);
 		await page.screenshot({ path: testInfo.outputPath('t02-cheers-big.png') });
 	} finally {
 		await ctx.close();
