@@ -140,7 +140,8 @@ beforeAll(async () => {
 	tv = await connect('role=tv');
 	emitNowPlaying(deps());
 	await Bun.sleep(300);
-});
+	// The boot passes and two sockets' snapshots can pass Bun's 5 s hook default under the full suite (#6147).
+}, 20_000);
 
 afterAll(() => {
 	phone?.ws.close();

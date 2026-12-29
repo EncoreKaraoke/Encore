@@ -973,8 +973,12 @@ function checkI1(w: Room, lastInput: InputName): Violation | null {
 		return skip('I1', "the TV is not on T-04, so its element still holds the last song's playhead");
 	// #5944: the server is read before the TV, so as a turn ends into a repeat of its song the server can already
 	// name the next entry while the element (same src) still sits at the old one's end. Not booked to either turn.
-	if (w.master.ended)
+	// The sample is forgotten too (#6325): a seek past the end lands here, and an ended element's next play starts from
+	// 0, so a Resume after it would be held against the time before the seek.
+	if (w.master.ended) {
+		lastPos = { entryId: null, t: null, reloads: tvReloads };
 		return skip('I1', 'the master played to its end: it holds the finished turn, not the current one');
+	}
 	const t = w.master.currentTime;
 	const id = w.current?.id ?? null;
 	const prev = lastPos;
@@ -1224,15 +1228,24 @@ async function driveInput(input: InputName, world: Room): Promise<Step> {
 		await openCard(page);
 		const button = page.locator(CARD).getByRole('group', { name: 'Playback' }).getByRole('button', { name }).first();
 		let step: Step;
-		if ((await button.count()) === 0) step = { who, input, detail: `no-op (no ${label} control rendered)`, noop: true };
-		else if (await button.isDisabled()) step = { who, input, detail: `no-op (${label} is disabled)`, noop: true };
-		else {
-			const shown = ((await button.textContent()) ?? '').trim();
-			step = (await clickOrSkip(button, `${label} (${shown})`)) ?? {
-				who,
-				input,
-				detail: `clicked ${label} (${shown})`
-			};
+		try {
+			// Bounded like the click (#6132): a button that left between `count` and these reads waits for one that never
+			// comes, which ran to the 720 s test timeout. It costs one recorded input instead.
+			if ((await button.count()) === 0)
+				step = { who, input, detail: `no-op (no ${label} control rendered)`, noop: true };
+			else if (await button.isDisabled({ timeout: CLICK_MS }))
+				step = { who, input, detail: `no-op (${label} is disabled)`, noop: true };
+			else {
+				const shown = ((await button.textContent({ timeout: CLICK_MS })) ?? '').trim();
+				step = (await clickOrSkip(button, `${label} (${shown})`)) ?? {
+					who,
+					input,
+					detail: `clicked ${label} (${shown})`
+				};
+			}
+		} catch (e) {
+			if (!(e instanceof errors.TimeoutError)) throw e;
+			step = { who, input, detail: `no-op (${label} not readable within ${CLICK_MS} ms)`, noop: true };
 		}
 		await restOnLine(page);
 		return step;
