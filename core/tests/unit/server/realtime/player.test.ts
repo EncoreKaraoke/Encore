@@ -69,18 +69,23 @@ test('seek sets clamped position', () => {
 	expect(state.playback.positionSec).toBe(0);
 });
 
-test('#4538: a seek past the end parks the song at its end, paused, and the TV’s ended moves nothing', () => {
+test('#4538, #6329: a seek past the end parks the song a second before it, paused, and the TV’s ended moves nothing', () => {
 	const { state, deps } = harness();
 	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
 	state.applyQueueOp({ op: 'line.add', entry: entry('q2', 'm2') });
 	handlePlayerCommand({ cmd: 'play' }, deps);
 	const guest: HubDeps = { ...deps, actorSingerId: 'ana', roomGate: () => ({ ok: true }) };
 	handlePlayerCommand({ cmd: 'seek', positionSec: 9999, entryId: 'q1' }, guest);
-	expect(state.playback).toMatchObject({ currentEntryId: 'q1', positionSec: 100, isPlaying: false, pausedBy: 'ana' });
+	// Not at 100 itself: there the TV's element has ended, and a Resume would play the song from 0 (#6329).
+	expect(state.playback).toMatchObject({ currentEntryId: 'q1', positionSec: 99, isPlaying: false, pausedBy: 'ana' });
 	handleTelemetry({ entryId: 'q1', positionSec: 100, ended: true, headRev: state.headRev }, deps);
 	expect(state.playback.currentEntryId).toBe('q1');
-	// A Play from there plays it out: the TV's ended then ends the song as any other.
+	// A seek to the end exactly parks it in the same place.
+	handlePlayerCommand({ cmd: 'seek', positionSec: 100, entryId: 'q1' }, guest);
+	expect(state.playback).toMatchObject({ positionSec: 99, isPlaying: false });
+	// A Play from there plays the last second out: the TV's ended then ends the song as any other.
 	handlePlayerCommand({ cmd: 'play' }, deps);
+	expect(state.playback).toMatchObject({ currentEntryId: 'q1', positionSec: 99, isPlaying: true });
 	handleTelemetry({ entryId: 'q1', positionSec: 100, ended: true, headRev: state.headRev }, deps);
 	expect(state.playback.currentEntryId).toBe('q2');
 });

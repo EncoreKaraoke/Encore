@@ -411,7 +411,8 @@ test('T1e/T1f · skip advances to the next song and that song decodes', async ({
 	}
 });
 
-// #4538: a seek past the end parks the song at its end, paused; it is no skip, which Who can skip governs.
+// #4538: a seek past the end parks the song a second before its end (#6329), paused; it is no skip, which Who can
+// skip governs.
 test('T2-oob · a seek beyond the duration must not advance the rotation', async ({ world }) => {
 	const { worker, phones } = await stage(world, [TRACKS.caroline, TRACKS.believin, TRACKS.bohemian], 2);
 	const phone = phones[0]!;
