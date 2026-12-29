@@ -48,7 +48,7 @@ for (const state of ['solo-5', 'rounds'])
 		[320, 640],
 		[390, 844]
 	] as const)
-		test(`G-20-AT-21: quality() for ${state} at ${width}; no label wraps, and each is at least 14 px`, async ({
+		test(`G-20-AT-21: quality() for ${state} at ${width}; no label wraps, and each is at least 12 px`, async ({
 			room
 		}) => {
 			const { guest } = await room.open('theo', { guest: '/line', host: '/search', tv: '/tv' });
@@ -66,8 +66,10 @@ for (const state of ['solo-5', 'rounds'])
 				.evaluateAll((hs) =>
 					hs.map((h) => ({ lines: h.getClientRects().length, px: parseFloat(getComputedStyle(h).fontSize) }))
 				);
+			// On a phone /line is Now (ENC-NGBE-090), whose round labels are its caps labels (ENC-NGNOW-003, the
+			// prototype's `.lbl`), 12 px, where the drawer's markers were 14.
 			for (const m of marks) {
 				expect(m.lines, 'a label on one line').toBe(1);
-				expect(m.px, 'label size').toBeGreaterThanOrEqual(14);
+				expect(m.px, 'label size').toBeGreaterThanOrEqual(12);
 			}
 		});
