@@ -196,7 +196,7 @@
 	});
 </script>
 
-<RoomShell title={t.host.control.screens.label} back="/room" control="screens" screen="C-08" ownLocked>
+<RoomShell title={t.host.control.screens.label} back="/room" control="screens" screen="C-08" ownLocked ownOffline>
 	<div class="list" data-region="screen-list">
 		{#each live as s (s.id)}
 			{@const c = card(s)}
@@ -241,6 +241,7 @@
 							size="mini"
 							disabled={locked}
 							disabledReason={lockReason}
+							offline={!online}
 							onclick={() => void runFix(s, fix)}
 							>{#if fix.kind !== 'pair'}<Restart aria-hidden="true" />{/if}{fix.label}</Button
 						>
@@ -260,6 +261,7 @@
 							value={nm(s)}
 							button={t.you.name.save}
 							maxlength={SCREEN_NAME_MAX}
+							offline={!online}
 							onsave={(v) => rename(s, v)}
 						/>
 						{#if s.main}
@@ -353,6 +355,7 @@
 							size="mini"
 							disabled={locked}
 							disabledReason={lockReason}
+							offline={!online}
 							onclick={() => void letBack(s)}>{k.letBack}</Button
 						>
 					</div>

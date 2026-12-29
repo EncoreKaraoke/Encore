@@ -11,6 +11,7 @@
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import SettingsConfirmRow from '$lib/components/enc/settings/SettingsConfirmRow.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
+	import { party } from '$lib/party/store.svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { NO_LIMIT_STEP, boxFromStep, boxSteps } from '$lib/settings-limits';
 	import {
@@ -33,6 +34,8 @@
 		void loadFacts().then((r) => r.ok && (facts = r.data));
 	});
 	const doors = $derived(boxDoorsOf(rules, facts));
+	// #6335: each row waits offline itself (S-01 §6), so the shell leaves the page enabled.
+	const offline = $derived(party.connection !== 'online');
 
 	async function put(patch: Parameters<typeof putRules>[0]): Promise<void> {
 		rules = await putRules(patch);
@@ -49,7 +52,7 @@
 	<SettingsRow label={d.label} control={{ kind: 'navigate', href: d.href, value: d.value }} />
 {/snippet}
 
-<RoomShell title={k.title} back="/room" control={null} screen="C-01">
+<RoomShell title={k.title} back="/room" control={null} screen="C-01" ownOffline>
 	{#if rules}
 		{@const rl = rules}
 		{@const steps = boxSteps(rl.perSinger, rl.floor)}
@@ -64,6 +67,7 @@
 				<SettingsRow
 					label={k.processing}
 					helper={held ?? t.room.turns.limit.hint}
+					offline={offline}
 					control={{
 						kind: 'stepper',
 						...steps,
@@ -76,6 +80,7 @@
 				/>
 				<SettingsRow
 					label={k.remake}
+					offline={offline}
 					control={{ kind: 'toggle', checked: rl.upgrade, onchange: (v) => put({ upgrade: v }) }}
 				/>
 				{#each doors[1] as d (d.label)}{@render door(d)}{/each}
@@ -90,6 +95,7 @@
 					question={k.signOutAsk}
 					keep={t.state.cancel}
 					act={k.signOutAct}
+					offline={offline}
 					onconfirm={signOut}
 				/>
 			</SettingsGroup>

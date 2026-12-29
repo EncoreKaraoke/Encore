@@ -98,7 +98,7 @@
 	pressOnLoad('confirm-stophost', '[data-region="host-actions"] [data-confirm-row]', () => view === 'you');
 </script>
 
-<RoomShell title={t.room.hub.who} back="/room" control={null} screen="C-23">
+<RoomShell title={t.room.hub.who} back="/room" control={null} screen="C-23" ownOffline>
 	{#if view === 'you' && host}
 		<section data-region="host-locks">
 			<SettingsGroup flat>
