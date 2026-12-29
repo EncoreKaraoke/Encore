@@ -157,8 +157,9 @@
 		// Every settled query reaches QueryShame, an empty one included, so settling back on the banned one reopens it.
 		if (settled !== q || !shame.settle(q, top ?? undefined) || !top?.shame) return;
 		hidden = { q, id: top.id };
-		// The canvas says it as the toast (r6 spot-banned); a phone keeps the popup.
-		if (canvas) toast.action(w.banned, { label: t.line.minePick, onaction: () => void pick('') });
+		// The canvas says it as the toast (r6 spot-banned), naming the song in the row's words; a phone keeps the popup.
+		if (canvas)
+			toast.action(`${top.title}: ${s.row.banned}`, { label: t.line.minePick, onaction: () => void pick('') });
 		else void shamePopup.show({ shame: top.shame, title: top.title, returnTo: field(), onPick: () => void pick('') });
 	});
 	const gone = (x: { id: string }) => hidden?.q === run.q && hidden.id === x.id;
@@ -697,6 +698,10 @@
 {#snippet artistList()}
 	<section class="results" data-region="search-artists">
 		<h2 class="grp">{w.artists}</h2>
+		<!-- A query with no songs has no artists: the Songs results' no-match line (#6286). -->
+		{#if run.q && !artists.length && noMatch(view, stateNow, keepRow)}
+			<div class="nomatch" data-region="search-empty"><h2>{w.noMatch(view.q)}</h2></div>
+		{/if}
 		<ul class="artists">
 			{#each artists as a (a.name)}
 				<li>

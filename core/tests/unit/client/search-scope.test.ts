@@ -77,4 +77,11 @@ describe('artistsOf', () => {
 		]);
 		expect(got).toHaveLength(ARTISTS_MAX);
 	});
+
+	test('#6286: case aside one artist, in its most common spelling; a tie keeps the first seen', () => {
+		expect(artistsOf(['Abba', 'ABBA', 'ABBA', 'queen', 'Queen'])).toEqual([
+			{ name: 'ABBA', count: 3 },
+			{ name: 'queen', count: 2 }
+		]);
+	});
 });

@@ -11,9 +11,7 @@ export const wide = {
 		try: 'Try',
 		error: "Search didn't load",
 		/** The chip row's lead after Songs (`playlist.page.songs`), r6 spot-search. */
-		artists: 'Artists',
-		/** A banned song, as the toast (r6 spot-banned); its action is `line.minePick`. */
-		banned: 'Not tonight: banned here'
+		artists: 'Artists'
 	},
 	roomLabel: (n: number) => `Room · ${n} here`,
 	line: 'Line',
