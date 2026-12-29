@@ -17,7 +17,8 @@
 	import PartyRoom from '$lib/client/drawer/PartyRoom.svelte';
 	import { party } from '$lib/party/store.svelte';
 	import { resolveTurnScreen } from '$lib/client/turn/turnState';
-	import { isOut, mineIdsOf } from '$lib/client/drawer/line';
+	import { followYourRow, isOut, mineIdsOf } from '$lib/client/drawer/line';
+	import { nowFinds } from '$lib/client/shell/history.svelte';
 	import { bandShapeOf } from '$lib/client/wide/band-shape';
 	import { playheadSec } from '$lib/playhead';
 	import { nowTurnCard, nowTurnOf, upAfterLeft } from './now-turn';
@@ -66,6 +67,13 @@
 		)
 	);
 
+	// Asked for the line (`openDrawer('line')`): your row in view once the line is in, as the drawer at the line did.
+	let linePart = $state<HTMLElement | null>(null);
+	$effect(() => {
+		const box = document.scrollingElement as HTMLElement | null;
+		if (nowFinds.yourRow && linePart && box) return followYourRow(box, linePart, () => (nowFinds.yourRow = false));
+	});
+
 	function close() {
 		if (hasAppEntryBefore()) history.back();
 		else void goto(resolve('/'), { replaceState: true });
@@ -86,7 +94,7 @@
 			{#if nowTurnCard(shape)}<NowTurn shape={shape} screen={screen} />{:else}<PartyNowCard page />{/if}
 			{#if shape === 'singing'}<NowReport />{/if}
 		</div>
-		<div data-part="line"><PartyLine now /></div>
+		<div data-part="line" bind:this={linePart}><PartyLine now /></div>
 		<PartyRoom />
 	</Loading>
 </main>

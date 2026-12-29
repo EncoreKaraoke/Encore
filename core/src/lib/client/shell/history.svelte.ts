@@ -187,9 +187,14 @@ export const openAddScreenRow = (on: boolean): void =>
 /** C-09 from People (ENC-NGSET-090): Screens, pushed, with Add a screen open in its row; Back returns to People. */
 export const openAddScreen = (): void => void goto('/room/screens', { state: { addScreen: true } });
 
+/** Asked for the line on a phone ("See it in the line", Add's See mine, a swap): Now puts your row in view, as the
+ *  drawer opened at the line did (`followYourRow`), then clears it. */
+export const nowFinds = $state({ yourRow: false });
+
 /** ENC-NGBE-090: the phone has no drawer. The song and the line are Now (ENC-NGNOW-001/003), and On deck its own page
  *  at `/now/deck` (G-23), each pushed; on that page already, nothing happens. */
 function pushNow(at: DrawerPart): void {
+	if (at === 'line') nowFinds.yourRow = true;
 	if (at === 'deck') {
 		if (page.route.id !== '/(client)/now/deck') pushTo(resolve('/now/deck'));
 	} else if (!onNowPage() || page.route.id === '/(client)/now/deck') pushTo(resolve('/now'));
@@ -263,6 +268,7 @@ export function sheetToDrawer(at: 'song' | 'line'): void {
 		layout.panelOpen = true;
 		return closeOverlay();
 	}
+	if (at === 'line') nowFinds.yourRow = true;
 	void goto(resolve('/now'), { replaceState: true });
 }
 
