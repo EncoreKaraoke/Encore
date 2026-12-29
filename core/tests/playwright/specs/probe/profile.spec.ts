@@ -190,8 +190,7 @@ test.describe('previewed', () => {
 	}) => {
 		const page = await world.openPhone('Sam');
 		const line = page.locator(`${PROFILE} [data-region="profile-stats"]`);
-		const ok = (songs: number, nights: number) =>
-			JSON.stringify({ ok: true, data: { songs, nights, cheers: 0 } });
+		const ok = (songs: number, nights: number) => JSON.stringify({ ok: true, data: { songs, nights, cheers: 0 } });
 		const held: { answer?: () => void } = {};
 		await page.route('**/api/me/stats', async (r) => {
 			await new Promise<void>((go) => (held.answer = go));
