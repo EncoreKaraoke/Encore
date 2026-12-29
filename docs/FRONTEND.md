@@ -2897,6 +2897,11 @@ C-01 Room settings.
   display size, and Rename takes its natural width. Delete
   playlist is a quiet underlined link (R2-07 to R2-09). With a mouse the grip waits for the row's hover or focus,
   keeping its 44 px, and ⋯ always shows. A mouse drag never swipes (C-ROW-05, G-13-AT-11).
+- **The canvas** (ENC-NGW-010, spot-playlist and spot-playlist-edit): the name is the head's `<h1>` between Back and
+  ⋯, at a pushed page's size, over a small mosaic and the count; a hairline parts the rows across the text width,
+  and the first row never peeks (`SongRow` skips it on the canvas). The header ⋯ pushes Playlist options
+  (`/playlists/[id]/options`), whose Rename pushes G-14's page. Edit order's head is Back and the title Edit order,
+  the name under the mosaic; its Back leaves the mode as Done does.
 
 ### New or rename playlist (G-14)
 
@@ -2920,6 +2925,10 @@ cold load never reopens it. G-12's New playlist opens it new, and G-13's Rename 
 - The draft of a new one is kept for the session.
 - **Parity** (D-32): `?state=new-list` opens it on load over the page, Rename with `&list=<id>`, song mode with
   `&song=<mediaId>`; its pairs load it over Discover, as the prototype's cold `#newlist` draws it.
+- **The canvas** (ENC-NGW-010, spot-playlist-name): `openPlaylistName` pushes a centre page with its own URL,
+  `/playlists/new` or `/playlists/[id]/rename`, the same form (`asPage`) in `EncPushPage`: Back and the title, the
+  field, the ideas, then the primary under them. Create replaces the page's entry with the new list, so Back is the
+  page under it; Save name goes back. Song mode stays the sheet (G-15's own page is ENC-NGW-008).
 - **Song mode** (G-15's New playlist, `openPlaylistNameFor`): the song card under the chips (its art, "Goes in first"
   and the title; the store's song, else the detail's). Create
   makes the list, puts the song in (`PUT …/items { op: 'add' }`), and goes back two entries to the song sheet, or one
@@ -3089,6 +3098,8 @@ generated pair no longer runs.
   side's first control, or back on the row it left). Under 64em one pane shows at a time: the list's head goes and the
   right side's back row (named Profile, or Esc) returns to `/profile`. Account's Password page (G-32) opens under
   Account's row as a deeper page. The phone under 37.5em is unchanged. Tests: `probe/enc-ngset-015.spec.ts`.
+- **The stats line** (AT-W-28, NEW-06): on the canvas the hero's name has "23 sung · 6 nights" under it, read once
+  from `GET /api/me/stats`; with nothing sung, or a failed read, there is no line. Tests: `probe/wide-you.spec.ts`.
 - **This phone's own:** the switches write the device store (`device.svelte.ts`, `enc-device`) and nothing reaches
   the box (AR-43), so they work offline and add no history entry. Reduce motion sets `html[data-motion]` at once, and
   `app.html`'s pre-paint script has it from a reload's first paint (AR-44).
@@ -3181,6 +3192,8 @@ are `night.ts` (unit-tested).
   sheet closed without sharing says nothing and leaves the button as it was (§5, #4980).
 - **Back** (AR-42): the parent entry it came from (`/you/nights`, or `/you` for tonight), else the parent in its
   place.
+- **The canvas** (ENC-NGW-010, spot-night): a centre page, so the title is a pushed page's size beside Back. The rail
+  of recap cards stays; the mock's one art box is its placeholder.
 - shortcut: the page waits on its load (for S-03's 404), so S-04's story card shows only while a fixture room holds
   loads; `tonight` after the night ended isn't redirected to its saved id yet; AT-04's parity pairs run once G-29's
   switch PR serves `/you` unpreviewed.
