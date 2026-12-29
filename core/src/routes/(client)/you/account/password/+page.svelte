@@ -1,7 +1,6 @@
-<!-- G-32 loaded cold: G-31 with the password sheet open over it (AR-32). The sheet from G-31's row is a shallow entry
-  and never loads this. -->
+<!-- G-32 Password, a page under Account (ENC-NGSET-011). -->
 <script lang="ts">
-	import Account from '$lib/client/you/Account.svelte';
+	import PasswordPage from '$lib/client/you/PasswordPage.svelte';
 </script>
 
-<Account cold />
+<PasswordPage />

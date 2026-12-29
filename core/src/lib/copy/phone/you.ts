@@ -170,15 +170,12 @@ export const you = {
 	},
 	account: {
 		title: 'Account',
-		// R5-41: one fact each; tonight's keeps the data-loss half.
-		stateTonight: 'Tonight only · playlists go when you leave',
+		// Profile's Account row value.
 		stateKept: 'Kept on this phone',
-		stateLogin: 'Password set',
 		groupKeep: 'Keep',
 		keep: 'Keep me on this phone',
-		loginElsewhere: 'Log in on other phones',
-		changePw: 'Change password',
-		changePwHint: 'Signs out your other phones',
+		// The Password row's value once a login exists.
+		pwSet: 'Set',
 		signOut: 'Sign out other phones',
 		// R5-42: the disabled password row's reason, read with it; no footnote at rest.
 		keepFirst: 'Turn on Keep me on this phone first',
@@ -196,7 +193,6 @@ export const you = {
 		forgotten: 'Forgotten on this phone.'
 	},
 	password: {
-		titleSet: 'Set a password',
 		pw2: 'Type it again',
 		help: (min: number) => `${min} letters or more.`,
 		shortTitle: 'That password is too short',
@@ -210,8 +206,6 @@ export const you = {
 	},
 	// G-32's username (DL-BLD-42): the login's own name, separate from the display name.
 	username: {
-		change: 'Change',
-		title: 'Change username',
 		label: 'Username',
 		hint: '3-24 letters, numbers or _',
 		count: (n: number) => `${n}/24`,

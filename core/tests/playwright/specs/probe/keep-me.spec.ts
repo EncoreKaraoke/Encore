@@ -7,15 +7,13 @@ import { startFakeWorker } from '../../world/workers';
 import { stageClear } from './audio-probe-support';
 import { joinData, returningData } from '../../world/join';
 import { toastSaying } from '../../world/toast';
-import { leaveFromProfile } from '../../world/exits';
+import { ask, forgetHere, keepSwitch, leaveFromProfile } from '../../world/exits';
 import type { Page } from '@playwright/test';
 import { en } from '$lib/copy/en';
 import { t } from '$lib/copy/en-admin';
 
 const a = en.you.account;
 const acc = t.admin.account;
-/** The one Keep toggle, on G-31 Account at `/you/account` (ENC-YOU-090 deleted the old You page's). */
-const keepSwitch = (phone: Page) => phone.locator('[data-screen="G-31"]').getByRole('switch', { name: a.keep });
 /** G-31, hydrated: the server's switch is enabled too, and a click on it before hydration sends nothing (#4092). G-31
  *  focuses its heading on mount, so that is the sign. */
 const openAccount = async (phone: Page) => {
@@ -160,18 +158,15 @@ test('Keep me (offered before any song, D-34), back in one tap, and gone after D
 		await expect(stranger.locator(SEL.nameInput)).toBeVisible();
 		await stranger.context().close();
 
-		// Keep off: confirmed in a dialog, and Cancel leaves the switch on; then Forget me, and this phone forgets Theo.
+		// Keep off: asked in its row, and Cancel leaves the switch on; then Forget me, and this phone forgets Theo.
 		await openAccount(theo);
 		// On only once the phone's own state is in: before it the switch reads off, and a tap turns Keep on (#4092).
 		await expect(keepSwitch(theo)).toBeChecked();
 		await keepSwitch(theo).click();
-		const forget = theo.getByRole('alertdialog', { name: a.keepOffConfirm.title });
-		await expect(forget).toBeVisible();
-		await forget.getByRole('button', { name: en.state.cancel }).click();
+		await expect(ask(theo)).toContainText(a.keepOffConfirm.title);
+		await ask(theo).getByRole('button', { name: en.state.cancel }).click();
 		await expect(keepSwitch(theo)).toBeChecked();
-		await keepSwitch(theo).click();
-		await forget.getByRole('button', { name: a.keepOffConfirm.yes }).click();
-		await expect(keepSwitch(theo)).not.toBeChecked();
+		await forgetHere(theo);
 		expect((await theo.context().cookies()).some((c) => c.name === 'encore_device')).toBe(false);
 		await leaveAndRescan(theo, world.code);
 		await expect(theo.locator(SEL.nameInput)).toBeVisible();

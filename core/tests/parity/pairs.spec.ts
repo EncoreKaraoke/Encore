@@ -72,7 +72,11 @@ const REMOVED = new Map([
 	['C-09', SCREEN_PAGES_GONE],
 	['S-06 Leave (plain)', SHEET_GONE],
 	['S-06 No Undo', SHEET_GONE],
-	['S-06 Wide (centred dialog)', SHEET_GONE]
+	['S-06 Wide (centred dialog)', SHEET_GONE],
+	[
+		'G-32 set (no login yet)',
+		"ENC-NGSET-011: Password is a page under Account (settings.md `password`), so the prototype's sheet has no match"
+	]
 ]);
 const removed = (p: { screen: string; name: string }) => REMOVED.has(p.screen) || REMOVED.has(`${p.screen} ${p.name}`);
 const PAIRS = GENERATED.filter((p) => !removed(p));
@@ -585,6 +589,7 @@ const TWIN_WHOLE =
 	"#4148: at 320 a twin row wraps whole buttons, each label on one line, where the prototype's sit side by side and break their labels";
 const DOTS_WHOLE =
 	"#4219: a guest phone's dot lines break only between items (DotLine), a line row's later line too, so a dotted item wraps whole onto its own line where the prototype's breaks inside it";
+const ACCOUNT_FLAT = 'ENC-NGSET-011: Account has no state plate or group title (settings.md `account`)';
 const S07_DOTS =
 	"#4148: S-07's recap is a DotLine (#3865), so at 320 a wrapped line never ends on its dot; the prototype's leaves the dot at the line's end";
 const SING_START =
@@ -644,9 +649,11 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'A-17 with a host:': { p390: A17_ORDER, t768: A17_ORDER, w1024: A17_ORDER, w1280: A17_ORDER },
 	'A-12 With 1 report': { p390: `${ROW_VALUE} (Move all the words)` },
 	'A-12 No report': { p390: `${ROW_VALUE} (Move all the words)` },
-	// ENC-NGSET-011 (settings.md `account`, AT-SET-27): a kept phone's Account ends in Log out on this phone and Delete
-	// your history, asked in their rows; the prototype keeps them on You.
+	// ENC-NGSET-011 (settings.md `account`, AT-SET-27): Account is one flat group with no state plate or group title,
+	// and a kept phone's ends in Log out on this phone and Delete your history, asked in their rows; the prototype keeps
+	// the plate and the title, and those two on You.
 	'G-31 kept': { p390: "Account's Log out and Delete your history rows (ENC-NGSET-011)" },
+	'G-31 not kept': { p390: ACCOUNT_FLAT, p320: ACCOUNT_FLAT },
 	// The rows that fit at 320 and no wider phone: "Away 12 min" and "Here since 21:10" beside Tonight, and Account's
 	// "Tonight". Each passes at 390, where the prototype keeps them beside too.
 	'C-11 Someone else, no host': { p320: ROW_VALUE },
@@ -816,7 +823,6 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	},
 	'G-10 Last call, might not make it': { p320: DOTS_WHOLE },
 	'G-15 last call': { p320: DOTS_WHOLE },
-	'G-31 not kept': { p320: DOTS_WHOLE },
 	'G-24 Singing': {
 		p390: SING_SHEET,
 		p320: TWIN_WHOLE,

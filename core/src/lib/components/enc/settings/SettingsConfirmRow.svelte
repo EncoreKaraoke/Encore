@@ -11,6 +11,7 @@
 	import { tick } from 'svelte';
 	import { slide } from 'svelte/transition';
 	import { motion } from '$lib/design/motion';
+	import SettingsSwitch from './SettingsSwitch.svelte';
 
 	interface Props {
 		/** The row: "End the night", "Leave Maya's room". */
@@ -24,8 +25,10 @@
 		onconfirm: () => Promise<void>;
 		/** settings.md `.row.plain`: the row in body ink, for an act that loses nothing (Log out on this phone). */
 		plain?: boolean;
+		/** A switch row (Keep me on this phone): on, a tap asks before `onconfirm` turns it off; off, a tap turns it on. */
+		toggle?: { on: boolean; onon: () => Promise<void> };
 	}
-	let { label, question, keep, act, onconfirm, plain = false }: Props = $props();
+	let { label, question, keep, act, onconfirm, plain = false, toggle }: Props = $props();
 
 	const id = $props.id();
 	const open = $derived(openId === id);
@@ -48,6 +51,16 @@
 		try {
 			await onconfirm();
 			if (openId === id) openId = null;
+		} finally {
+			busy = false;
+		}
+	}
+	async function tap(): Promise<void> {
+		if (!toggle || toggle.on) return void (openId = id);
+		if (busy) return;
+		busy = true;
+		try {
+			await toggle.onon();
 		} finally {
 			busy = false;
 		}
@@ -78,8 +91,18 @@
 		</div>
 	</div>
 {:else}
-	<button bind:this={row} type="button" class="row" class:plain={plain} data-confirm-row onclick={() => (openId = id)}
-		>{label}</button
+	<button
+		bind:this={row}
+		type="button"
+		class="row"
+		class:plain={plain || !!toggle}
+		role={toggle ? 'switch' : undefined}
+		aria-checked={toggle?.on}
+		aria-busy={busy || undefined}
+		data-confirm-row
+		onclick={tap}
+		><span class="l">{label}</span>{#if toggle}<span class="end"><SettingsSwitch on={toggle.on} off={false} /></span
+			>{/if}</button
 	>
 {/if}
 
@@ -104,6 +127,16 @@
 	}
 	.row.plain {
 		color: var(--enc-color-text-primary);
+	}
+	.l {
+		flex: 1;
+		min-width: 0;
+	}
+	/* A flex box, so the switch (an inline span) takes its own size, as SettingsRow's end slot. */
+	.end {
+		display: flex;
+		flex: none;
+		padding-inline-start: var(--enc-space-sm);
 	}
 	.ask {
 		display: grid;
