@@ -3197,8 +3197,9 @@ actions are `exits.ts`'s.
 - **Refused:** the row closes and a toast says Couldn't save, or Too many tries; never queued offline (AR-23).
 - **Offline** (S-01 §6, #6267): `SettingsConfirmRow`'s `offline` makes the row, and its act if the ask is already
   open, aria-disabled with "Reconnecting… try again in a moment" as its description; a tap toasts that and asks
-  nothing. It stays in the Tab order, as `SettingsRow`'s `offline` does. On a room page (`RoomShell`'s fieldset, and
-  Room settings' own) the row is still natively disabled with the page; there `offline` adds only the description.
+  nothing. It stays in the Tab order, as `SettingsRow`'s `offline` does. `SettingsPendingRow` and `SettingsFieldRow`
+  take the same `offline`. Room settings, Who's host, Screens, a crate, a person and This box pass `RoomShell`'s
+  `ownOffline` (#6335), so every row on them waits offline itself instead of the shell's fieldset disabling the page.
 - Account's `?state=confirm-logout|confirm-delhist` (D-32) opens that ask on load once its row can be pressed.
   `pairs.spec.ts` lists S-06's three `/you` pairs in `REMOVED`: no confirm sheet opens there now.
 

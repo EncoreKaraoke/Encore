@@ -250,6 +250,12 @@ test.describe('previewed', () => {
 		await sam.context().setOffline(true);
 		await expect(removeRow(sam)).toBeDisabled({ timeout: 6_000 });
 		await expect(sam.locator('[data-region="conn-banner"]')).toBeVisible({ timeout: 6_000 });
+		// #6335: Remove says why and a tap toasts it, asking nothing (S-01 §6).
+		await expect(removeRow(sam)).toHaveAttribute('aria-disabled', 'true');
+		await expect(removeRow(sam)).toHaveAccessibleDescription(new RegExp(`^${en.state.conn.tapToast}$`));
+		await removeRow(sam).click({ force: true });
+		await expect(toastSaying(sam, en.state.conn.tapToast)).toBeVisible();
+		await expect(sam.locator(`${PAGE} [data-confirm-row="open"]`)).toHaveCount(0);
 		await sam.context().setOffline(false);
 	});
 

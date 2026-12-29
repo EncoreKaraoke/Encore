@@ -4,6 +4,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { roomPageNamed } from '../../world/room-page';
+import { toastSaying } from '../../world/toast';
 import { en } from '$lib/copy/en';
 
 const TOAST = '[data-sonner-toast][data-removed="false"]';
@@ -236,7 +237,14 @@ test.describe('previewed', () => {
 		await sam.context().setOffline(true);
 		await expect(pick(sam, 'Skip', 'Host')).toBeDisabled({ timeout: 15_000 });
 		for (const name of ROWS) await expect(pick(sam, name, 'Host')).toBeDisabled();
-		await expect(stopRow(sam).getByRole('button', { name: en.confirm.stopHost.yes })).toBeDisabled();
+		// #6335: Stop stays in the Tab order, says why, and a tap toasts it and asks nothing.
+		const stop = stopRow(sam).getByRole('button', { name: en.confirm.stopHost.yes });
+		await expect(stop).toHaveAttribute('aria-disabled', 'true');
+		await expect(stop).not.toHaveAttribute('disabled');
+		await expect(stop).toHaveAccessibleDescription(new RegExp(`^${en.state.conn.tapToast}$`));
+		await stop.click({ force: true });
+		await expect(toastSaying(sam, en.state.conn.tapToast)).toBeVisible();
+		await expect(stopRow(sam).locator('[data-confirm-row="open"]')).toHaveCount(0);
 		// Nothing here is queued, so the reason is the connection alone (#5127).
 		await expect(sam.locator(LOCKS)).toContainText('Reconnecting…');
 		await expect(sam.locator(LOCKS)).not.toContainText('Changes wait');

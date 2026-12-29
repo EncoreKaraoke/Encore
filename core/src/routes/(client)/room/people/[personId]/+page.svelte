@@ -168,9 +168,11 @@
 		}
 	}
 	const holds = (c: GrantableControl) => (sentGrants ?? granted).includes(c);
+	// #6335: each row waits offline itself (S-01 §6), so the shell leaves the page enabled.
+	const offline = $derived(party.connection !== 'online');
 </script>
 
-<RoomShell title={person?.name ?? ''} back={PEOPLE} control="people" screen="C-11">
+<RoomShell title={person?.name ?? ''} back={PEOPLE} control="people" screen="C-11" ownOffline>
 	{#if person}
 		<div class="person">
 			{#if turns.length}
@@ -207,6 +209,7 @@
 							{#each GRANTABLE_CONTROLS as c (c)}
 								<SettingsRow
 									label={t.host.control[c].label}
+									offline={offline}
 									control={{ kind: 'toggle', checked: holds(c), onchange: (v) => setGrant(c, v) }}
 								/>
 							{/each}
@@ -219,17 +222,18 @@
 							<SettingsPendingRow
 								label={ask.askedHost(person.firstName)}
 								action={t.toast.undo}
+								offline={offline}
 								onaction={() => void undoInvite()}
 							/>
 						{:else if iAmHost}
-							<SettingsRow label={k.makeHost} control={{ kind: 'action', onselect: makeHost }} />
+							<SettingsRow label={k.makeHost} offline={offline} control={{ kind: 'action', onselect: makeHost }} />
 						{/if}
 						<SettingsConfirmRow
 							label={k.remove}
 							question={ask.remove(person.firstName).ask}
 							keep={t.state.cancel}
 							act={ask.remove(person.firstName).act}
-							offline={party.connection !== 'online'}
+							offline={offline}
 							onconfirm={remove}
 						/>
 					</SettingsGroup>
