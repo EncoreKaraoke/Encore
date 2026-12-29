@@ -2,21 +2,26 @@
 // build, previewed (DL-BLD-58), in a real room: Zed's turn first, then Ana's.
 // shortcut: no fixtures run in this build, so the §5 rows that need `?at=` or `?state=` (AT-05's parity pairs,
 // AT-06's full table, AT-13, AT-14, AT-17) are unit-tested on the pure parts (nowbar-from-party.test.ts) and land as
-// probes with the fixture-backed screens. The drawer's song card and playback row are H-05's (AT-08, and #1916).
+// probes with the fixture-backed screens. The song card and playback row are H-05's (AT-08, and #1916). On a phone
+// the bar pushes Now, not the drawer (ENC-NGBE-090).
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { withTurn } from '../../world/turns';
 import { queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { sendPlayerCommand, serverPlayback } from './audio-probe-support';
+import { en } from '$lib/copy/en';
 
 const BAR = '[data-region="nowbar"]';
 const BANNER = '[data-region="conn-banner"]';
 const handle = (page: Page) => page.locator(BAR).getByRole('button', { name: /^Pull up:/ });
 const body = (page: Page) => page.locator(`${BAR} .open`);
+// ENC-NGBE-090: the phone has no drawer; the handle pushes Now, a page whose ⌄ Close goes back.
+const NOW = '[data-region="now-page"]';
+const closeNow = (page: Page) => page.locator(NOW).getByRole('button', { name: en.state.close }).click();
 
 test.describe('previewed', () => {
-	test('G-18-AT-03, AT-06 (live), AT-07: the pill reads your place; tap opens the line at /line; Back, Forward; ↑ and Escape', async ({
+	test('G-18-AT-03, AT-06 (live), AT-07: the pill reads your place; tap pushes Now; Back, Forward; ↑ and Close', async ({
 		world
 	}) => {
 		test.setTimeout(120_000);
@@ -30,29 +35,26 @@ test.describe('previewed', () => {
 		await expect(page.locator(BAR)).toContainText(/You're (2nd|next|up after this)/);
 		await expect(body(page)).toHaveAccessibleName(/Open Now$/);
 		await handle(page).click();
-		await expect(page).toHaveURL(/\/line$/);
-		await expect(page.getByRole('dialog')).toBeVisible();
-		// The drawer covers the bar on a phone (G-19 §5) and the nav stays lit on the page beneath: Playlists lives
-		// under You (ENC-NGSH-001).
-		await expect(page.locator('nav[aria-label="Main"] [aria-current="page"]')).toHaveText('You');
+		await expect(page).toHaveURL(/\/now$/);
+		await expect(page.locator(NOW)).toBeVisible();
+		// Now is a page of its own: no bar and no tabs over it.
+		await expect(page.locator('nav[aria-label="Main"]')).toHaveCount(0);
 		await page.goBack();
 		await expect(page).toHaveURL(/\/playlists$/);
-		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await expect(page.locator(NOW)).toHaveCount(0);
 		await page.goForward();
-		await expect(page).toHaveURL(/\/line$/);
-		await expect(page.getByRole('dialog')).toBeVisible();
+		await expect(page).toHaveURL(/\/now$/);
+		await expect(page.locator(NOW)).toBeVisible();
 		await page.goBack();
-		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await expect(page.locator(NOW)).toHaveCount(0);
 
-		// AT-07: ↑ on the handle opens at the line, focus on its heading; Escape puts focus back on the handle.
+		// AT-07: ↑ on the handle opens it too; Now's ⌄ Close goes back to the page.
 		await handle(page).focus();
 		await page.keyboard.press('ArrowUp');
-		await expect(page).toHaveURL(/\/line$/);
-		await expect(page.locator('#ds-line')).toBeFocused();
-		await page.keyboard.press('Escape');
-		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await expect(page).toHaveURL(/\/now$/);
+		await closeNow(page);
+		await expect(page.locator(NOW)).toHaveCount(0);
 		await expect(page).toHaveURL(/\/playlists$/);
-		await expect(handle(page)).toBeFocused();
 		await worker.stop();
 	});
 
@@ -77,7 +79,7 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
-	test('G-18-AT-04: a cold /line opens the drawer at the line; closing replaces it with home, no extra Back entry', async ({
+	test('G-18-AT-04: a cold /line is Now with the line; closing replaces it with home, no extra Back entry', async ({
 		world
 	}) => {
 		test.setTimeout(120_000);
@@ -85,15 +87,15 @@ test.describe('previewed', () => {
 		await page.setViewportSize({ width: 390, height: 760 });
 		await page.goto('/playlists');
 		await page.goto('/line');
-		await expect(page.getByRole('dialog')).toBeVisible();
-		await expect(page.locator('#ds-line')).toBeVisible();
-		await page.keyboard.press('Escape');
-		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await expect(page.locator(NOW)).toBeVisible();
+		await expect(page.locator(`${NOW} [data-region="line"]`)).toBeVisible();
+		await closeNow(page);
+		await expect(page.locator(NOW)).toHaveCount(0);
 		await expect(page).toHaveURL(/:\d+\/$/);
-		// The cold /line entry was replaced: Back goes to the page before it, not to the drawer.
+		// The cold /line entry was replaced: Back goes to the page before it, not to Now.
 		await page.goBack();
 		await expect(page).toHaveURL(/\/playlists$/);
-		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await expect(page.locator(NOW)).toHaveCount(0);
 		await worker.stop();
 	});
 
@@ -189,7 +191,7 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
-	test('G-18-AT-09, AT-10, AT-11: the keyboard hides the bar; drawer motion ≤ 400 ms, none under reduced motion', async ({
+	test('G-18-AT-09, AT-10, AT-11: the keyboard hides the bar; opening Now moves ≤ 400 ms, none under reduced motion', async ({
 		world
 	}) => {
 		const page = await world.openPhone('Cy');
@@ -222,17 +224,19 @@ test.describe('previewed', () => {
 					.map((x) => Number(x!.duration) + Number(x!.delay ?? 0))
 			);
 		};
+		// From home, where no field takes focus on the way back, so the handle is there each time.
+		await page.goto('/');
 		const open = await motion(() => handle(page).click());
-		await expect(page.getByRole('dialog')).toBeVisible();
-		const close = await motion(() => page.keyboard.press('Escape'));
-		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await expect(page.locator(NOW)).toBeVisible();
+		const close = await motion(() => closeNow(page));
+		await expect(page.locator(NOW)).toHaveCount(0);
 		for (const ms of [...open, ...close]) expect(ms).toBeLessThanOrEqual(400);
 
 		await page.emulateMedia({ reducedMotion: 'reduce' });
-		const still = [
-			...(await motion(() => handle(page).click())),
-			...(await motion(() => page.keyboard.press('Escape')))
-		];
+		const still = [...(await motion(() => handle(page).click()))];
+		await expect(page.locator(NOW)).toBeVisible();
+		still.push(...(await motion(() => closeNow(page))));
+		await expect(page.locator(NOW)).toHaveCount(0);
 		expect(still.filter((ms) => ms > 1)).toEqual([]);
 	});
 
@@ -268,22 +272,22 @@ test.describe('previewed', () => {
 		await rec.setViewportSize({ width: 390, height: 760 });
 		await rec.waitForTimeout(500);
 		await hint.click();
-		await expect(rec.getByRole('dialog')).toBeVisible();
+		await expect(rec.locator(NOW)).toBeVisible();
 		await rec.waitForTimeout(700);
-		await rec.keyboard.press('Escape');
+		await closeNow(rec);
 		await rec.waitForTimeout(600);
 		await rec.goto('/line');
-		await expect(rec.getByRole('dialog')).toBeVisible();
+		await expect(rec.locator(NOW)).toBeVisible();
 		await rec.waitForTimeout(700);
 		await rec.screenshot({ path: `${dir}/cold-line-390.png` });
-		await rec.keyboard.press('Escape');
+		await closeNow(rec);
 		await rec.waitForTimeout(700);
 		await ctx.close();
 		await worker.stop();
 	});
 
 	// The PR's frames: BAR_SHOTS=<dir> writes them; any other run skips this.
-	test('frames: the pill in the line, the drawer open, and offline, at 390 and 320', async ({ world }) => {
+	test('frames: the pill in the line, Now open, and offline, at 390 and 320', async ({ world }) => {
 		const dir = process.env.BAR_SHOTS;
 		test.skip(!dir, 'BAR_SHOTS not set');
 		test.setTimeout(120_000);
@@ -296,12 +300,12 @@ test.describe('previewed', () => {
 			await page.waitForLoadState('networkidle');
 			await page.screenshot({ path: `${dir}/in-line-${width}.png` });
 			await handle(page).click();
-			await expect(page.getByRole('dialog')).toBeVisible();
+			await expect(page.locator(NOW)).toBeVisible();
 			await page.waitForTimeout(500);
-			await page.screenshot({ path: `${dir}/drawer-${width}.png` });
-			await page.keyboard.press('Escape');
-			await expect(page.getByRole('dialog')).toHaveCount(0);
-			// Escape put focus back on the handle; the frame is of the pill, not its focus ring.
+			await page.screenshot({ path: `${dir}/now-${width}.png` });
+			await closeNow(page);
+			await expect(page.locator(NOW)).toHaveCount(0);
+			// The frame is of the pill, not a focus ring.
 			await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 			await page.context().setOffline(true);
 			await expect(page.locator(BAR)).toContainText('Reconnecting…', { timeout: 6_000 });

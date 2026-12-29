@@ -249,9 +249,10 @@ test('CLAIM 4 a control on every screen draws the 3px / 3px cyan ring', async ({
 	await world.becomeHost(page);
 	for (const where of RING_SCREENS) {
 		await page.goto(where, { waitUntil: 'networkidle' });
-		// A screen that is an open sheet (/line's drawer) traps focus inside it, so the probes go in the sheet.
+		// A screen that is an open sheet traps focus inside it, so the probes go in the sheet. On a phone /line is Now,
+		// a page (ENC-NGBE-090).
 		const modal = '[aria-modal="true"]';
-		if (where === '/line') await expect(page.locator(modal)).toBeVisible();
+		if (where === '/line') await expect(page.locator('[data-region="now-page"]')).toBeVisible();
 		const m = await measureEncRings(page, PHONE_RING, (await page.locator(modal).count()) ? modal : 'body');
 
 		expect([m.phonePx.width, m.phonePx.offset], `${where}: the ring tokens resolve to 3px / 3px`).toEqual([

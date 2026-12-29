@@ -173,9 +173,7 @@ test.describe('previewed', () => {
 		await expect(rowLink(page, en.you.account.title)).toBeFocused();
 	});
 
-	test('Reduce motion sets data-motion="reduce"; Discover and the drawer then run no finite animation', async ({
-		world
-	}) => {
+	test('Reduce motion sets data-motion="reduce"; Discover and Now then run no finite animation', async ({ world }) => {
 		const page = await world.openPhone('Sam');
 		await page.goto('/profile');
 		await sw(page, p.rmLabel).click();
@@ -195,8 +193,9 @@ test.describe('previewed', () => {
 		await page.goto('/');
 		await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduce');
 		expect(await running()).toBe(0);
+		// On a phone /line is Now (ENC-NGBE-090), a page with no bar.
 		await page.goto('/line');
-		await expect(page.locator('[data-region="nowbar"]')).toBeVisible();
+		await expect(page.locator('[data-region="now-page"]')).toBeVisible();
 		expect(await running()).toBe(0);
 	});
 

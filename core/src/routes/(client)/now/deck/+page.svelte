@@ -20,3 +20,13 @@
 {:else}
 	<NowPage />
 {/if}
+
+<style>
+	/* The phone page's own insets, as Waiting's (G-22): the drawer gave On deck its box before (ENC-NGBE-090). */
+	.enc-deck-page {
+		display: grid;
+		align-content: start;
+		min-width: 0;
+		padding: var(--enc-space-xs) var(--enc-space-base) calc(var(--enc-space-xl) + var(--dock-h, 0rem));
+	}
+</style>
