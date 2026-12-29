@@ -283,6 +283,7 @@
 								question={one.forgetAsk(nm(s))}
 								keep={one.keep}
 								act={one.forgetAct}
+								offline={!online}
 								onconfirm={() => forget(s)}
 							/>
 						{/if}

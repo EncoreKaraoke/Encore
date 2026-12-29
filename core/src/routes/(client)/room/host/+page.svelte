@@ -128,6 +128,7 @@
 					question={t.confirm.stopHost.title}
 					keep={t.state.cancel}
 					act={t.confirm.inRow.stopAct}
+					offline={offline}
 					onconfirm={stop}
 				/>
 			</SettingsGroup>

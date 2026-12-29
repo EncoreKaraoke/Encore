@@ -3042,7 +3042,9 @@ sheet, its `…/add-all` routes and its fixture state; G-16's parity pairs are t
   sent; taken, a wrong password (cleared and focused) and Too many tries are said in the row, which stays open.
 - **Sign out other phones** asks "Sign out your other phones?" with Sign them out, then
   `DELETE /api/me/sessions/others` and "Other phones signed out."; a refusal toasts Too many tries or Couldn't save.
-- **Offline:** nothing is sent or queued; each tap toasts "Reconnecting… try again in a moment".
+- **Offline:** nothing is sent or queued; each tap toasts "Reconnecting… try again in a moment". Keep, Sign out other
+  phones, Log out and Delete your history say so before asking: their rows are aria-disabled with that line as their
+  description, and a tap opens no ask (#6322; see [Leave, log out, delete history](#leave-log-out-delete-history-g-37)).
 
 ### Password (G-32)
 
@@ -3192,8 +3194,11 @@ actions are `exits.ts`'s.
   "Logged out on this phone."
 - **Delete your history:** `DELETE /api/me/history`; You's Your nights reads 0. "Your history is deleted." Either one
   refused with `not_joined` goes to `/join` as Leave does (#5369, nit 11).
-- **Refused:** the row closes and a toast says Couldn't save, or Too many tries; never queued offline, where the rows
-  are disabled (AR-23).
+- **Refused:** the row closes and a toast says Couldn't save, or Too many tries; never queued offline (AR-23).
+- **Offline** (S-01 §6, #6267): `SettingsConfirmRow`'s `offline` makes the row, and its act if the ask is already
+  open, aria-disabled with "Reconnecting… try again in a moment" as its description; a tap toasts that and asks
+  nothing. It stays in the Tab order, as `SettingsRow`'s `offline` does. On a room page (`RoomShell`'s fieldset, and
+  Room settings' own) the row is still natively disabled with the page; there `offline` adds only the description.
 - Account's `?state=confirm-logout|confirm-delhist` (D-32) opens that ask on load once its row can be pressed.
   `pairs.spec.ts` lists S-06's three `/you` pairs in `REMOVED`: no confirm sheet opens there now.
 
