@@ -197,17 +197,18 @@
 		{/each}
 	</SettingsGroup>
 
-	<fieldset class="contents" disabled={offline} data-region="profile-leave">
+	<div class="contents" data-region="profile-leave">
 		<SettingsGroup flat>
 			<SettingsConfirmRow
 				label={leave.row}
 				question={leave.ask}
 				keep={leave.keep}
 				act={leave.act}
+				offline={offline}
 				onconfirm={onleave}
 			/>
 		</SettingsGroup>
-	</fieldset>
+	</div>
 {/snippet}
 
 <EncPushPage title={t.nav.profile} parent={resolve('/')}>
