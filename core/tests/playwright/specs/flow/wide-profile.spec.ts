@@ -21,16 +21,18 @@ for (const size of [
 		await expect(split.getByRole('link', { name: new RegExp(`^${en.wide.shelves.title}`) })).toBeVisible();
 		await jo.evaluate(() => document.fonts.ready.then(() => undefined));
 		// The centre column as it is on screen. The version is the build's and the Now bar is its own, so both are
-		// masked; the pointer leaves the rows so no hover is drawn.
+		// masked; the version's text is fixed first, as the mask takes its box (a CI build's is longer). The pointer
+		// leaves the rows so no hover is drawn.
 		const column = jo.locator('.enc-shell-page');
-		const shot = {
-			animations: 'disabled' as const,
-			mask: [split.locator('a[href="/you/help"] .val'), jo.locator('[data-region="nowbar"]')]
-		};
+		const version = split.locator('a[href="/you/help"] .val');
+		const fixVersion = () => version.evaluate((el) => void (el.textContent = '0.0.0'));
+		const shot = { animations: 'disabled' as const, mask: [version, jo.locator('[data-region="nowbar"]')] };
+		await fixVersion();
 		await jo.mouse.move(0, 0);
 		await expect(column).toHaveScreenshot(`profile-${size.width}.png`, shot);
 		await split.getByRole('link', { name: new RegExp(`^${en.wide.shelves.title}`) }).click();
 		await expect(split.locator('[data-screen="home-shelves"]')).toBeVisible();
+		if (await version.isVisible()) await fixVersion();
 		await jo.mouse.move(0, 0);
 		await expect(column).toHaveScreenshot(`profile-shelves-${size.width}.png`, shot);
 	});
