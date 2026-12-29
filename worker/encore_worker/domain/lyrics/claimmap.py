@@ -46,6 +46,11 @@ MIN_ENVELOPE_CORRELATION = 0.25
 MAX_PIECES = 4
 MIN_PIECE_PAIRS = MIN_PAIRS
 
+#: A leg that moves the claims' ORIGIN past a wrong line AND rescales them: two corrections fitted on our own
+#: decode at once, which no single cause predicts (docs/arch/04-alignment.md §7, "A compound map").
+COMPOUND_OFFSET_SEC = 2.0
+COMPOUND_SCALE = 0.005
+
 #: Which candidate a `ClaimMap` came from, for the trail.
 NO_SHIFT = "no-shift"
 ENVELOPE_LAG = "envelope-lag"
@@ -111,6 +116,12 @@ class ClaimMap:
                 break
             leg = nxt
         return max(0.0, leg.at(claimed))
+
+    @property
+    def compound(self) -> bool:
+        """Does an applied leg both shift and rescale the claims? Lines it explains then corroborate only a
+        map fitted to them, so none grades `high` (docs/arch/04-alignment.md §7)."""
+        return self.applied and _compound(self.pieces)
 
     def starts(self, claimed: Mapping[int, float]) -> dict[int, float]:
         """Every claimed line start on our clock, keyed as it came in (`Line.index`)."""
@@ -205,6 +216,8 @@ def consensus(
             f"claims mapped onto our clock by {name} {shape}: {explained} of {len(pairs)} paired lines "
             f"explained within {tolerance_sec:.2f}s against no-shift's {baseline} (margin {margin})"
         )
+        if _compound(legs):
+            why += "; a shift AND a tempo at once, fitted on our own decode: no line it explains grades high"
     elif gained and not good:
         why = (
             f"claims left on their own clock: the best of {len(candidates)} candidate maps ({name} "
@@ -233,6 +246,10 @@ def consensus(
         margin=margin,
         why=why,
     )
+
+
+def _compound(legs: Sequence[Piece]) -> bool:
+    return any(abs(p.offset_sec) > COMPOUND_OFFSET_SEC and abs(p.scale - 1.0) > COMPOUND_SCALE for p in legs)
 
 
 def _inliers(pairs: Sequence[tuple[float, float]], offset: float, scale: float, tolerance_sec: float) -> int:

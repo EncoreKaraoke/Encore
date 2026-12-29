@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "faf757f3-579f-43fd-80f3-1b8fbb967132",
+  "id": "2b1895d3-4bf4-4d68-80e2-0daf384fc797",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -4159,6 +4159,14 @@
           "notNull": true,
           "autoincrement": false,
           "default": 1470
+        },
+        "list_shelves": {
+          "name": "list_shelves",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'{\"kinds\":[\"editorial\",\"chart\"],\"regions\":[],\"tags\":[]}'"
         }
       },
       "indexes": {},

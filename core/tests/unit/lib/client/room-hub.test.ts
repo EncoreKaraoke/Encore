@@ -1,7 +1,7 @@
-// C-01 §4: the host card's three variants and the area rows' values, as hub.ts reads them off the party.
+// C-01 §4: the host card's three variants, as hub.ts reads them off the party.
 import { describe, expect, test } from 'bun:test';
-import type { HostState, RoomView } from '$lib/contract';
-import { areaValues, hostCardOf, hostNow, hostRowOf, locksOf } from '$lib/client/room/hub';
+import type { HostState } from '$lib/contract';
+import { hostCardOf, hostNow, hostRowOf, locksOf } from '$lib/client/room/hub';
 import { hostStateOf } from '$lib/client/drawer/controls';
 import { SEP } from '$lib/copy/sep';
 
@@ -126,61 +126,5 @@ describe('hostNow (#5018: the Host row and card read the host as it stands now)'
 		);
 		expect(row.helper).not.toContain('quiet');
 		expect(row.helper).toBe(hostRowOf({ kind: 'other', name: 'Alex', quiet: false }, 0).helper);
-	});
-});
-
-describe('areaValues', () => {
-	const room = (o: Partial<RoomView> = {}) =>
-		({
-			settings: { whoCanSkip: 'singer', tvBehind: 'viz', audioOutput: 'soundbar' },
-			phase: 'peak',
-			phaseMode: 'manual',
-			checks: [],
-			screens: [
-				{ id: 'tv', status: 'ok', sync: 'ok' },
-				{ id: 's2', status: 'ok', sync: 'ok' }
-			],
-			...o
-		}) as unknown as RoomView;
-
-	test('values from the settings, the phase and the people', () => {
-		const v = areaValues(
-			room(),
-			[
-				{ here: true, away: false },
-				{ here: true, away: true }
-			],
-			0
-		);
-		// Lean: no helper lines on the hub's rows, but for a paused phase.
-		expect(v['/room']).toEqual({ tag: { variant: 'ok', label: 'Ready' } });
-		expect(v['/room/turns']!.value).toBe('Only the singer');
-		expect(v['/room/phases']).toEqual({ helper: 'Auto paused', value: 'Peak' });
-		expect(v['/room/people']!.value).toBe('1 here, 1 away');
-		expect(v['/room/tv/behind']!.value).toBe('Visualizer');
-		expect(v['/room/sound']!.value).toBe('Soundbar');
-		expect(v['/room/screens']!.value).toBe('2');
-	});
-
-	test('a check not ready, or a screen behind, shows as a tag instead of the value', () => {
-		const v = areaValues(
-			room({
-				checks: [{ id: 'sound', state: 'needs-you' }] as RoomView['checks'],
-				screens: [{ id: 's2', status: 'ok', sync: 'behind' }] as RoomView['screens']
-			}),
-			[],
-			2
-		);
-		expect(v['/room']!.tag).toEqual({ variant: 'warn', label: '2 to fix' });
-		expect(v['/room/sound']).toEqual({ tag: { variant: 'warn', label: 'Needs you' } });
-		expect(v['/room/screens']!.tag).toEqual({ variant: 'warn', label: '1 out of sync' });
-		const down = areaValues(room({ checks: [{ id: 'tv', state: 'not-ready' }] as RoomView['checks'] }), [], 1);
-		expect(down['/room/screens']!.tag).toEqual({ variant: 'warn', label: 'Not ready' });
-	});
-
-	test('#3528: Crates shows the room’s crate count once it is known, a 0 included', () => {
-		expect(areaValues(room(), [], 0, 4)['/room/crates']).toEqual({ value: '4' });
-		expect(areaValues(room(), [], 0, 0)['/room/crates']).toEqual({ value: '0' });
-		expect(areaValues(room(), [], 0, null)['/room/crates']).toEqual({});
 	});
 });

@@ -87,6 +87,61 @@ test('AT-W-21: the swap plate sits under the search row, above Yours', async ({ 
 	expect(await topOf(page, YOURS)).toBeGreaterThan(await bottomOf(page, plate));
 });
 
+// ENC-NGW-006 (r6 `spot-shelf`): See all is a centre page. Under Back and the title: "Shelf", its count and Search,
+// then one column of rows; the top band gives way.
+test('#6043: See all is a centre page with Shelf, its count and Search, then one column of rows', async ({ world }) => {
+	const page = await world.openPhone('Sam');
+	await page.setViewportSize({ width: 1180, height: 820 });
+	await page.goto('/?at=arrive&state=joined');
+	await page.locator('[data-shelf="room-loves"]').getByRole('link', { name: 'See all' }).click({ timeout: 15_000 });
+	await expect(page).toHaveURL(/\/browse\/room/);
+	const hero = page.locator('[data-region="list-hero"]');
+	await expect(hero).toContainText('Shelf');
+	await expect(hero).toContainText(/\d+ songs?/);
+	await expect(page.locator(SEARCH)).toHaveCount(0);
+	await expect(page.locator('[data-region="list-actions"]').getByRole('link', { name: 'Search' })).toBeVisible();
+	const xs = await page
+		.locator('[data-region="browse-list"] > li')
+		.evaluateAll((lis) => lis.map((li) => Math.round(li.getBoundingClientRect().x)));
+	expect(xs.length).toBeGreaterThan(1);
+	expect(new Set(xs).size, 'one column').toBe(1);
+});
+
+// ENC-NGW-006 (r6 `spot-list-crate`): a crate is a centre page too, its by line "Crate · from Alex" with Edit crate's
+// place, its count, and Add a random one, which adds one of its ready songs.
+test('#6043: a crate is a centre page; Add a random one adds one of its songs', async ({ world }) => {
+	const page = await world.openPhone('Sam');
+	await page.setViewportSize({ width: 1180, height: 820 });
+	await page.goto('/crates/belters?at=arrive&state=joined');
+	const hero = page.locator('[data-region="list-hero"]');
+	await expect(hero.locator('[data-region="crate-by"]')).toHaveText('Crate · from Alex', { timeout: 15_000 });
+	await expect(hero).toContainText(/\d+ songs?/);
+	await expect(page.locator('[data-centre-page]')).toBeVisible();
+	await expect(page.locator(SEARCH)).toHaveCount(0);
+	await page.locator('[data-region="list-actions"]').getByRole('button', { name: 'Add a random one' }).click();
+	await expect(page.locator('[data-sonner-toast]').first()).toBeVisible();
+});
+
+// The two centre pages against committed baselines at r6's sizes.
+for (const [name, path] of [
+	// Sung tonight, as r6's: "Newest first" leads its count.
+	['list-shelf', '/browse/tonight?at=arrive&state=joined'],
+	['list-crate', '/crates/belters?at=arrive&state=joined']
+] as const)
+	test(`#6043: ${name} matches its baselines at 1180 × 820 and 820 × 1180`, async ({ world }) => {
+		const page = await world.openPhone('Sam');
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		for (const [w, h] of [
+			[1180, 820],
+			[820, 1180]
+		] as const) {
+			await page.setViewportSize({ width: w, height: h });
+			await page.goto(path);
+			await expect(page.locator('[data-region="browse-list"] > li').first()).toBeVisible({ timeout: 15_000 });
+			await expect(page).toHaveScreenshot(`${name}-${w}x${h}.png`, { animations: 'disabled' });
+		}
+	});
+
 // #6090 (ENC-NGW-006): the top band asks "What'll you sing, Sam?" and holds Surprise me, so Discover's own title row
 // gives way on the canvas, from 600 px (AT-W-35). The h1 stays, out of sight, for screen readers and focus.
 for (const width of [600, 1280]) {
@@ -99,13 +154,10 @@ for (const width of [600, 1280]) {
 		await expect(page.getByRole('button', { name: 'No idea? Surprise me' })).toHaveCount(0);
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText('What’ll you sing, Sam?');
 		await expect(page.locator('[data-region="discover-title"]')).toHaveCSS('clip-path', 'inset(50%)');
-		// #6090 (AT-W-35, NG-068): 600 is the canvas, so the page takes the tablet gutter (`xl`), not the phone's `base`.
-		if (width === 600) {
-			const pad = await page.locator('[data-region="discover"] .bd').evaluate((el) => {
-				const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-				return parseFloat(getComputedStyle(el).paddingLeft) / rem;
-			});
-			expect(pad, 'the gutter in rem').toBeCloseTo(1.4, 1);
-		}
+		// #6090 (AT-W-35, NG-068): 600 is the canvas, so the page takes the canvas's edges, not the phone's `base` gutter:
+		// the shelves start where the search row does (r6 `spot-rest`, ENC-NGW-006), at every canvas width.
+		const field = (await page.locator('[data-region="search-bar"]').boundingBox())!;
+		const shelf = (await page.locator('[data-shelf] h2').first().boundingBox())!;
+		expect(Math.abs(shelf.x - field.x), 'the shelf heading against the search row').toBeLessThan(2);
 	});
 }

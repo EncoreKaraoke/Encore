@@ -9,6 +9,7 @@ import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { openBrowseFromHome, queueReady, readySong, transportTap } from '../../world/actors';
 import { UP_BUZZ } from '$lib/client/turn/buzz';
+import { UP_AFTER_SEC } from '$lib/client/now/now-turn';
 import { en } from '$lib/copy/en';
 import type { Page } from '@playwright/test';
 
@@ -151,13 +152,15 @@ test('a failed song ahead picked again takes On deck, and Theo is told once, on 
 		await expect(key).toContainText(MINUS_ONE);
 		await expect(theo.locator(TOAST, { hasText: BUMP })).toHaveCount(0, { timeout: 10_000 });
 		await shoot('after', { tv, maya, theo, ana });
-		// Ana's song ends and Theo's starts: his phone buzzes You're up once, and his -1 came with him.
+		// Ana's song nears its end and Theo's turn is told up after it: his phone buzzes You're up once, UP_AFTER_SEC
+		// before Ana's song ends (#5906), and his -1 came with him.
 		const up = JSON.stringify(UP_BUZZ);
 		await expect
 			.poll(async () => (await buzzes()).filter((p) => p === up).length, { timeout: (SECS + 30) * 1000 })
 			.toBe(1);
-		// You're up passes in seconds, so read the key where his turn lands: Singing's Key and guide (G-26).
-		await expect(theo.locator('[data-turn-screen="singing"]')).toBeVisible({ timeout: 30_000 });
+		// Read the key where his turn lands: Singing's Key and guide (G-26). That is the rest of Ana's song after the
+		// buzz, then his intro, so UP_AFTER_SEC more than the 30 s it had.
+		await expect(theo.locator('[data-turn-screen="singing"]')).toBeVisible({ timeout: (UP_AFTER_SEC + 30) * 1000 });
 		await theo.getByRole('button', { name: 'Key and guide' }).click();
 		await expect(theo.getByRole('dialog').getByRole('group', { name: 'Key' })).toContainText(MINUS_ONE);
 		testInfo.annotations.push({ type: 'buzzes', description: JSON.stringify(await buzzes()) });

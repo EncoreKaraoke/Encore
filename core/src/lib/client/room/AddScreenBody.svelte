@@ -1,7 +1,7 @@
 <!-- C-09 Add a screen's body (C14 QrBlock): the code another TV or tablet scans to join this room's screens, waiting
   until one does. Copy link flashes "Link copied" for 2 s; a new screen turns the plate green with "{name} is on". A
-  box that phones can't reach shows the join check's sentence and Ask {admin} (D-14). Drawn in C-09's sheet
-  (AddScreenSheet) and in Screens' own row (ENC-NGSET-005). See docs/FRONTEND.md#c-09-add-a-screen. -->
+  box that phones can't reach shows the join check's sentence and Ask {admin} (D-14). Drawn in Screens' own row
+  (ENC-NGSET-005; the sheet went in ENC-NGSET-090). See docs/FRONTEND.md#c-09-add-a-screen. -->
 <script lang="ts">
 	import { t } from '$lib/copy';
 	import { QR_WORDS } from '$lib/copy/kit';

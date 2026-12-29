@@ -2,7 +2,10 @@
   sub line: the top row (Back, the crate's name, Search), "Alex's crate" and Edit crate, All / Ready now, then the rows. Edit crate is the page's one room control (`crates`, D-02): locked, it keeps
   its place with a lock that opens C-24's sheet; offline, it waits. Add is G-05's; a row's body opens G-10's sheet.
   Back with no in-app entry goes to Discover. On the phone (ENC-NGRM-002, list-crate) the head is ListHead's, its
-  kicker naming who made the crate, and the rows are flat with ⋯. shortcut: a banned song's popup is G-06's. -->
+  kicker naming who made the crate, and the rows are flat with ⋯. On the canvas (ENC-NGW-006) a centre page: ListHero
+  with "Crate · from Alex", Edit crate and Add a random one; one column of rows. shortcut: a banned song's popup is
+  G-06's. -->
+
 <script lang="ts">
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { firstChip, focusOnArrival, keepRowFocus } from '$lib/client/shell/focus';
@@ -25,7 +28,6 @@
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Lock from '$lib/components/enc/icons/Lock.svelte';
 	import Music from '$lib/components/enc/icons/Music.svelte';
-	import Search from '$lib/components/enc/icons/Search.svelte';
 	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
 	import { filterOf } from '$lib/client/discover/see-all';
 	import { songViewOf } from '$lib/party/song-view';
@@ -35,6 +37,9 @@
 	import { SEP } from '$lib/text/dots';
 	import ListHead from '$lib/client/discover/ListHead.svelte';
 	import PhoneSongRows from '$lib/client/discover/PhoneSongRows.svelte';
+	import ListHero from '$lib/client/wide/ListHero.svelte';
+	import NoneReadyPlate from '$lib/client/wide/NoneReadyPlate.svelte';
+	import Plus from '$lib/components/enc/icons/Plus.svelte';
 
 	let { crate }: { crate: Promise<CrateLoad> } = $props();
 
@@ -105,7 +110,26 @@
 	// G-05 §7's Add, with C2 `mine` and `added`. A banned song's popup names it; the crate still lists it (D-49).
 	const adder = new AddSong();
 	const heading = $derived(data === null ? t.browse.error : (data?.name ?? ''));
+
+	// ENC-NGW-006 (r6 `spot-list-crate`): on the canvas a centre page, ListHero under the title, with Add a random one:
+	// a ready song of the crate's not already yours in the line, as the artist list's.
+	const canvas = $derived(layout.canvas);
+	const pickable = $derived(
+		views.filter((s) => s.state === 'ready' && !adder.mine.has(s.id) && !adder.added.has(s.id))
+	);
+	function random(): void {
+		const song = pickable[Math.floor(Math.random() * pickable.length)];
+		if (song) adder.add(song);
+	}
+	function showAll(): void {
+		firstChip()?.focus();
+		show('all');
+	}
 </script>
+
+{#snippet randomOne()}
+	<Button variant="primary" size="tap" onclick={random}><Plus aria-hidden="true" />{t.song.artistList.random}</Button>
+{/snippet}
 
 {#snippet editCrate(id: string)}
 	{#if edit === 'link'}
@@ -120,22 +144,19 @@
 	{/if}
 {/snippet}
 
-<main data-region="crate" class="crate" class:phone={!layout.canvas}>
+<main data-region="crate" class="crate" class:phone={!canvas}>
 	<!-- A crate that didn't load names that, so arrival's focus never lands on a nameless heading (#5001). -->
-	{#if layout.canvas}
+	{#if canvas}
 		<div class="top" data-region="crate-head">
 			<Button variant="secondary" size="icon" aria-label={t.browse.back} onclick={back}
 				><Back aria-hidden="true" /></Button
 			>
 			<h1 class="big" tabindex="-1">{heading}</h1>
-			<Button variant="secondary" size="icon" href={resolve('/search')} aria-label={t.browse.search}
-				><Search aria-hidden="true" /></Button
-			>
 		</div>
 	{:else}
 		<!-- ENC-NGRM-002 (list-crate): the kicker names who made it; Edit crate sits under the meta. -->
 		<ListHead
-			kicker={maker ? t.browse.crateKicker(maker.firstName) : t.room.crateEdit.title}
+			kicker={maker ? t.crate.from(maker.firstName) : t.room.crateEdit.title}
 			title={heading}
 			meta={data ? [t.search.scope.songs(all.length), t.discover.crateReady(readyCount)].join(SEP) : undefined}
 			backLabel={t.browse.back}
@@ -166,11 +187,18 @@
 				>
 			</div>
 		{:else if data}
-			{#if layout.canvas}
-				<div class="by" data-region="crate-by">
-					{#if maker}<span class="sub">{t.crate.byline(maker.firstName)}</span>{/if}
-					{@render editCrate(data.id)}
-				</div>
+			{#if canvas}
+				{@const id = data.id}
+				<ListHero
+					art={views[0]}
+					meta={t.song.artistList.count(all.length, readyCount)}
+					actions={pickable.length ? randomOne : undefined}
+				>
+					{#snippet kind()}
+						<span data-region="crate-by">{maker ? t.crate.from(maker.firstName) : t.crate.kind}</span>
+						{@render editCrate(id)}
+					{/snippet}
+				</ListHero>
 			{/if}
 
 			<div data-region="browse-filters">
@@ -213,34 +241,14 @@
 						{/snippet}
 					</EmptyCard>
 				</div>
-			{:else if !layout.canvas}
+			{:else if canvas}
+				<NoneReadyPlate onshowall={showAll} />
+			{:else}
 				<!-- list-none's plate, as See all's. -->
 				<p class="plate" data-region="browse-empty">
 					<b>{t.browse.noneReady.title}</b>
-					<button
-						type="button"
-						class="lnk"
-						onclick={() => {
-							firstChip()?.focus();
-							show('all');
-						}}>{t.browse.noneReady.action}</button
-					>
+					<button type="button" class="lnk" onclick={showAll}>{t.browse.noneReady.action}</button>
 				</p>
-			{:else}
-				<div data-region="browse-empty">
-					<EmptyCard icon={Music} title={t.browse.noneReady.title}>
-						{#snippet actions()}
-							<Button
-								variant="primary"
-								size="tap"
-								onclick={() => {
-									firstChip()?.focus();
-									show('all');
-								}}>{t.browse.noneReady.action}</Button
-							>
-						{/snippet}
-					</EmptyCard>
-				</div>
 			{/if}
 		{/if}
 	</Loading>
@@ -378,5 +386,12 @@
 		.rows > li {
 			display: grid;
 		}
+	}
+	/* ENC-NGW-006: a centre page takes the centre column's own edges (r6 `spot-list-crate`), its rows one column. */
+	:global(.enc-canvas) .crate {
+		padding: 0;
+	}
+	:global(.enc-canvas) .rows {
+		grid-template-columns: minmax(0, 1fr);
 	}
 </style>

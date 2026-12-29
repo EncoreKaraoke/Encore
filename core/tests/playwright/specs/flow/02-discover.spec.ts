@@ -137,7 +137,7 @@ test('flow 02, a crate: its tile is G-08 with who made it, and Add on a row; See
 	await tiles.getByRole('link', { name: /Belters/ }).click();
 	await expectScreen(sam, 'G-08');
 	await expect(sam.getByRole('heading', { level: 1 })).toHaveText('Belters');
-	await expect(sam.locator('[data-region="crate-head"]')).toContainText(en.browse.crateKicker('Sam'));
+	await expect(sam.locator('[data-region="crate-head"]')).toContainText(en.crate.from('Sam'));
 	// A flat row's Add is the keyboard's (a tap swipes or taps +).
 	await row(sam, titles[2]!).getByRole('button', { name: /^Add / }).press('Enter');
 	await expect(toast(sam).getByText(added(titles[2]!))).toBeVisible({ timeout: 10_000 });

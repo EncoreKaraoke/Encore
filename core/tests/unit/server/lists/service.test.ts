@@ -291,6 +291,16 @@ test('a fourth provider is one module: found by the registry, switched by admin,
 		['fourth', false]
 	]);
 	lists.setOn('fourth', true);
+	// The party setting offers what it can make, read off its ProviderInfo alone.
+	expect(lists.options()).toEqual({
+		kinds: ['generated'],
+		byRegion: false,
+		byTag: false,
+		providers: [{ id: 'fourth', name: 'Fourth', kinds: ['generated'], byRegion: false, byTag: false }]
+	});
+	expect(
+		(await lists.shelves({ kinds: ['generated'], regions: [], tags: [] }, 10)).map((s) => s.lists.map((l) => l.id))
+	).toEqual([['fourth:mix:1']]);
 	const refs = await lists.browse({ limit: 10 });
 	expect(refs).toEqual([
 		{
@@ -310,6 +320,76 @@ test('a fourth provider is one module: found by the registry, switched by admin,
 		'two providers'
 	);
 	expect(() => providersFrom({ a: {} })).toThrow('exports no provider');
+});
+
+test('a persist: false list never reaches disk: its titles and artists are in no table, only the lookup hash', async () => {
+	// No library song and no top hit: the lookup is a miss, which is still kept (by hash) 30 days.
+	const { app, lists, looked } = box({ providers: [fourth.provider] });
+	lists.setOn('fourth', true);
+	await lists.detail('fourth:mix:1', 'maya');
+	await lists.matched();
+	const d = await lists.detail('fourth:mix:1', 'maya');
+	if (!d || d === 'down') throw new Error('no detail');
+	expect(d.tracks.map((t) => t.state)).toEqual(['miss']);
+	expect(looked).toHaveLength(1);
+	const sqlite = (app.db as unknown as { $client: { query(s: string): { all(): Record<string, unknown>[] } } }).$client;
+	const tables = sqlite.query("SELECT name FROM sqlite_master WHERE type = 'table'").all();
+	const disk = JSON.stringify(tables.map((t) => sqlite.query(`SELECT * FROM "${String(t.name)}"`).all()));
+	for (const s of ['Fourth mix', 'Plastic Love', 'Mariya Takeuchi', 'fourth.test']) expect(disk).not.toContain(s);
+	expect(app.db.select().from(trackMatches).all()).toHaveLength(1);
+});
+
+test("one provider's 429 leaves the others answering while it backs off, not asked again", async () => {
+	const { lists, asked } = box({
+		providers: [deezer, fourth.provider],
+		fetchReply: (u) =>
+			u.hostname === 'api.deezer.com' ? new Response('', { status: 429, headers: { 'retry-after': '60' } }) : replies(u)
+	});
+	lists.setOn('deezer', true);
+	lists.setOn('fourth', true);
+	expect((await lists.browse({ limit: 10 })).map((l) => l.provider)).toEqual(['fourth']);
+	expect(lists.admin().find((p) => p.id === 'deezer')).toMatchObject({ health: 'rate_limited' });
+	expect(lists.admin().find((p) => p.id === 'fourth')?.health).toBeUndefined();
+	const deezerAsked = () => asked.filter((u) => new URL(u).hostname === 'api.deezer.com').length;
+	const before = deezerAsked();
+	// While Deezer backs off it is not asked again, and Fourth's list still comes in full.
+	const d = await lists.detail('fourth:mix:1', 'maya');
+	if (!d || d === 'down') throw new Error('no detail');
+	expect(d.tracks).toHaveLength(1);
+	await lists.browse({ limit: 10 });
+	expect(deezerAsked()).toBe(before);
+});
+
+test('options come from the providers that are on, a kind an unset optional key unlocks left out', () => {
+	const { lists } = box({ env: { LASTFM_API_KEY: 'k' } });
+	expect(lists.options()).toEqual({ kinds: [], byRegion: false, byTag: false, providers: [] });
+	lists.setOn('deezer', true);
+	lists.setOn('listenbrainz', true);
+	expect(lists.options()).toMatchObject({ kinds: ['editorial', 'chart'], byRegion: false, byTag: false });
+	expect(lists.options().providers.find((p) => p.id === 'listenbrainz')).toMatchObject({ kinds: ['chart'] });
+	lists.setOn('lastfm', true);
+	expect(lists.options()).toMatchObject({ kinds: ['editorial', 'chart', 'tag'], byRegion: true, byTag: true });
+});
+
+test('shelves: each pick a usable provider answers, holding only its own kind, country or tag; the rest left out', async () => {
+	const { lists, asked } = box({ env: { LASTFM_API_KEY: 'k' } });
+	const picked = { kinds: ['editorial' as const, 'community' as const], regions: ['JP'], tags: ['anime'] };
+	expect(await lists.shelves(picked, 10)).toEqual([]);
+	expect(asked).toEqual([]);
+	lists.setOn('deezer', true);
+	// Deezer makes no lists by country or tag, so only the editorial shelf is asked of it.
+	const deezerOnly = await lists.shelves(picked, 10);
+	expect(deezerOnly.map((s) => [s.by, s.value])).toEqual([['kind', 'editorial']]);
+	expect(deezerOnly[0]!.lists.every((l) => l.kind === 'editorial' && l.provider === 'deezer')).toBe(true);
+	lists.setOn('lastfm', true);
+	const both = await lists.shelves(picked, 10);
+	expect(both.map((s) => [s.by, s.value, s.lists.map((l) => l.id)])).toEqual([
+		['kind', 'editorial', deezerOnly[0]!.lists.map((l) => l.id)],
+		['region', 'JP', ['lastfm:geo:JP']],
+		['tag', 'anime', ['lastfm:tag:anime']]
+	]);
+	// A country asks only a provider that makes lists by country.
+	expect((await lists.browse({ region: 'JP', limit: 10 })).map((l) => l.provider)).toEqual(['lastfm']);
 });
 
 test('the registry finds providers by one glob over providers/, and listsOf builds one service per app', () => {

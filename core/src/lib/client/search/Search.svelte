@@ -2,7 +2,7 @@
   in three groups: Ready tonight, Not ready yet (the online part, from 3 characters) and Can't make tonight, or the
   no-match card with the crates. Each settled query replaces the entry's URL (`?q=`), so typing adds no history and Back
   leaves Search. Add is G-05's (the tick, the toast with your place, Undo).
-  A row's body opens G-10's sheet. A query settled on a banned top row opens the banned-song popup once (D-49, §12).
+  A row's body pushes the Song page. A query settled on a banned top row opens the banned-song popup once (D-49, §12).
   ENC-NGSR-001 (NG-040): on a phone the header and field sit in Room's hero with the crates as scopes under the field,
   and Keywords follow Searched tonight. A scope (a crate, a keyword, Sung before) lists its songs, and a query narrows
   them.
@@ -27,7 +27,7 @@
 	import { request } from '$lib/party/api';
 	import type { SongView } from '$lib/party/types';
 	import { AddSong } from '$lib/client/songs/add.svelte';
-	import { openDuetSheet, openReportHere, openSaveSheet, openSongSheet } from '$lib/client/shell/history.svelte';
+	import { openDuetSheet, openReportHere, openSaveSheet } from '$lib/client/shell/history.svelte';
 	import { pushTo } from '$lib/client/shell/push/push';
 	import SongRow from '$lib/components/enc/song-row/SongRow.svelte';
 	import EncPopover from '$lib/components/enc/popover/EncPopover.svelte';
@@ -139,11 +139,8 @@
 		if (hasAppEntryBefore()) history.back();
 		else void goto(resolve('/'), { replaceState: true });
 	}
-	// ENC-NGSR-003 (AT-SR-07): a phone pushes the Song page in Search; the canvas keeps G-10's sheet.
-	function open(id: string): void {
-		if (canvas) openSongSheet(id);
-		else pushTo(resolve('/(client)/search/song/[mediaId]', { mediaId: id }));
-	}
+	// ENC-NGSR-003 (AT-SR-07): a result pushes the Song page in Search; on the canvas it is a centre page (ENC-NGW-008).
+	const open = (id: string): void => pushTo(resolve('/(client)/search/song/[mediaId]', { mediaId: id }));
 
 	// G-06 §12: a query counts as settled for the banned-song popup 600 ms after the last key (the field reports 150 ms
 	// after it), or at once on Enter or from the URL. Once per query; the banned row then leaves this query's results.

@@ -98,6 +98,22 @@ export function youUpMissedOf(
 	return youUpPeople(turn).includes(sock.singerId) ? turn : undefined;
 }
 
+/** #6237: the turn that starts once the song on stage ends (`nextId`, the room's next playable turn), told to its
+ *  singer and joined partner (`to`) before that song ends. None in an idle room, when the song on stage is the night's
+ *  last (`lastTurnId`, D-39) or the night is ending (D-23), and none to whoever sings the song on stage now. */
+export function upAfterOf(
+	entries: readonly QueueEntry[],
+	playback: PlaybackState,
+	nextId: string | null,
+	night: { lastTurnId: string | null; ending: boolean }
+): { turnId: string; afterTurnId: string; to: string[] } | null {
+	const stage = onStageOf(entries, playback);
+	const next = nextId ? entries.find((e) => e.id === nextId) : undefined;
+	if (!stage || !next || next.id === stage.turnId || night.ending || night.lastTurnId === stage.turnId) return null;
+	const to = youUpPeople(next).filter((id) => !stage.singerIds.includes(id));
+	return to.length ? { turnId: next.id, afterTurnId: stage.turnId, to } : null;
+}
+
 /** D-37's "remembered per song": the newest finished performance of the song, its key and guide; undefined: none. */
 export const lastFinishedOf = <T extends { mediaId: string; end: string | null }>(
 	turns: readonly T[],

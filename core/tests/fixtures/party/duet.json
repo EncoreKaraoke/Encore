@@ -34,6 +34,7 @@
 			"capabilities": {
 				"playback": "yes",
 				"skip": "locked",
+				"sound": "yes",
 				"line": "yes",
 				"people": "yes",
 				"screens": "yes",
