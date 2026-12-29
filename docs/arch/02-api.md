@@ -216,7 +216,7 @@ Recorded because each was expected to go the other way.
 
 > **Recommendation (not decided).** Do not fit a general idempotency layer. Write the contract down in
 > `docs/SERVER.md`: join and playlist item ops are keyed; process, leave, the lyrics save and the library DELETE are
-> safe by construction; add-all is not retryable.
+> safe by construction (add-all, which was not retryable, is cut).
 
 ---
 

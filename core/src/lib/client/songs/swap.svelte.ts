@@ -27,7 +27,8 @@ export async function startSwap(turnId: string, title: string): Promise<void> {
 	await goto(resolve('/'), { replaceState: true });
 	// Set once the drawer is gone: opening the drawer over Discover ends swap mode.
 	current = { turnId, title };
-	toast.info(t.toast.mineSwapPick, { icon: Restart });
+	// On the phone the hero's swap line says it (ENC-NGRM-003), so no toast repeats it.
+	if (layout.canvas) toast.info(t.toast.mineSwapPick, { icon: Restart });
 }
 
 /** G-25 §6: from Song didn't play, Discover is pushed (Back returns to `/turn`), in swap mode for that turn. No

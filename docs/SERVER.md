@@ -1057,8 +1057,7 @@ queue and playback state was actually lost.
       the command makes: a sung record, a job, the cheers. The line and playback rows are written once, at its end, as
       a row diff (`state/persistence-repository.ts`).
     - A change outside a command (an HTTP route, a job's event) is written at once. Only the TV's position reports,
-      about 4 a second, wait `flushDelayMs` (250 ms) and go out as one write. The add-all Undo (`undoAddAll`) is one
-      transaction too, so its batch leaves the line in one write or not at all (slice 5).
+      about 4 a second, wait `flushDelayMs` (250 ms) and go out as one write.
     - A command that throws rolls all of it back: its writes, and the line and playback in memory. Its sender is
       rejected `internal`, and no screen is sent anything, so there is no resync (slice 6).
     - <a id="one-publish-per-command"></a>One publish per command (slice 6): inside a command, a broadcast waits for
@@ -1330,8 +1329,8 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
     A gone seat whose phone comes back takes a place only while one is free: at its socket's join, in a room that
     filled meanwhile, its session ends and the socket closes with `4001`, so the phone joins again and the room never
     holds more phones than the cap (`keepSeatOrEnd`, #5377). Presence comes only from sockets, so that is where a seat
-    comes back; its next request then finds no session. A turn in the line also keeps a seat, so Add all (the one
-    HTTP route that books turns) asks `keepSeatOrEnd` first and answers `401 not_joined` when the seat no longer fits.
+    comes back; its next request then finds no session. A turn in the line also keeps a seat; no HTTP route books
+    turns (Add all, the one that did, is cut: NG-059).
     `409 room_full` carries `detail.cap`; `404 not_found`, `410 code_expired`, `410 room_ended`.
   - **Idempotent by `opId` for 10 minutes** (D-20): a repeat returns the first answer and its session cookie, and
     makes no second singer, unless that answer's session has ended since (Leave, Remove): then the join runs again. A
@@ -2672,14 +2671,14 @@ and serves nothing, so the worst case is a byte count in the admin library total
 
 03 D-08 (ENC-API-040). Playlists replaced `saved_songs` in place: that table and every `/api/me/songs*` route are
 gone, and no "Saved songs" playlist is made, so a playlist exists only once someone makes one.
-`src/lib/server/playlists/` owns it; the item ops and Add all are ENC-API-041's (below).
+`src/lib/server/playlists/` owns it; the item ops are ENC-API-041's (below). Add all is cut (NG-059, ENC-NGBE-090).
 
 - **Two tables.** `playlists` (an owner: `singer_id` for a guest, `person_id` once kept; a name; created and updated
   times) and `playlist_items` (the song's origin, `media_ref_source` and `media_ref`, a title and artist snapshot,
   a position, unique per playlist and song). Keyed on the origin, an item outlives the song's library row: it then
   shows as `gone` with its stored title and artist, `count` still includes it and `readyCount` does not.
 - **The routes.** `GET /api/me/playlists?songId=` lists yours, last used first (NEW-07, ENC-NGBE-007:
-  `last_used_at`, set when a song from the list is added to the line, from its page or by Add all; a list never used
+  `last_used_at`, set when a song from the list is added to the line from its page; a list never used
   sorts after, newest change first), each as a `PlaylistSummary`
   (with `containsItemId` when `songId` is given). `POST` makes one, `GET`, `PATCH` (rename) and `DELETE …/{id}` act
   on one, and `POST …/{id}/restore { undo }` undoes a delete. A name is 1–24 UTF-16 code units after trimming;
@@ -2700,21 +2699,6 @@ gone, and no "Saved songs" playlist is made, so a playlist exists only once some
   a replay after a restart is judged afresh (#5277): a `remove` of an item already gone answers `{ items }` with no
   `undo`, as asked, not `404`; an `add` of a song the list has is still `409 duplicate`, which the phone's replay
   reads as landed and drops with no word, as the save sheet reads another phone's add (`party/ops.ts`).
-- **Add all (`add-all.ts`, G-16).** `POST …/{id}/add-all/preview` sorts every item into the five counts: `ready`,
-  `needPrep`, `cantMake` (a song gone from the library, or one no source can fetch), `already` (a waiting turn of yours)
-  and `dontFit`. With `needPrep`, `prepMin` is the longest of their make times (`makeMinOf`, the box's measured rate
-  times the song's length; the make alone, not the wait behind other jobs), absent once any can't be told (#5160).
-  The summary reads it as "3 to make, up to 7 min each". Every song that fits takes one of the room's `songsPerGuest` (D-43), counted from your waiting turns
-  as the line add counts them. A song already being made takes nothing more; one that needs a new process also takes
-  a slot of the singer's `max_processes_per_singer`; what is left over is `dontFit`. While the room has no maker
-  (D-12), a song still to be made is held, so it counts as `ready` and takes no process slot, as the line add books it
-  (see Held songs). `POST …/{id}/add-all { confirm: true }` counts again
-  and adds what fits, in list order, each through the line's own gate (`handleQueueCommand`), so the line's deltas go
-  out and fair order decides when each plays; a song the line refuses then counts as `dontFit`, `added` lists the
-  new turns and `place` is your place in the line after (D-25). `POST …/{id}/add-all/undo { turnIds }` is the toast's
-  Undo, all or nothing (#5456): a turn gone, on stage or sung stays; one that isn't yours is `403 not_yours` and nothing
-  is taken out. All three are the owner's only: anyone else's playlist is `404 not_found` (DL-OWN-07). A song not ready whose
-  making failed tonight (`songFailed`, D-11) counts as `cantMake` and is never added, as the list tags it (#5296).
 - **Limits.** Writes share 03's cap, 10 a minute per singer with one back every 6 s (a kept phone also charges its
   person's bucket, as `/api/me`'s writes do, #4000); past it, `429 rate_limited`
   with `Retry-After`. A failure inside is `500 internal` with no detail; the log names only the error's kind.
@@ -2941,7 +2925,7 @@ limits are `src/lib/contract/banned.ts`, the list `src/lib/server/banned.ts`, th
 - **Queueing is refused everywhere** by one guard in the hub, `assertNotBanned`: a NEW `line.add` (search, shelves,
   crates, the song sheet, playlists, an offline replay) and a `line.swap` TO a banned song reject `song_banned` with
   `detail.shame`. A swap away from one, or a Try again of the same song, is allowed, and a turn already in the line
-  when its song is banned stays. Add all counts a banned song in `cantMake` and adds the rest. Surprise never picks one.
+  when its song is banned stays. Surprise never picks one.
 - **Private.** The refusal goes to the asking socket only: no notice, no event, no TV delta, no admin Needs-you item,
   and no log line.
 - **Admin endpoints**, each also checked in its handler behind the hooks' prefix rule. A joined guest or the room's
@@ -4007,7 +3991,7 @@ and its `fetch` job dying 120 s later for want of a connected worker.
   are rebuilt so the `maker` box warning clears, and dispatch orders jobs by their turns' places in the line as
   it stands then, not as it stood when the jobs were filed. With a maker present nothing is held: a job whose
   capability is missing still fails at the TTL, as before. While no maker is in the room, an add of a song still to
-  be made (a phone's, or Add all's) is booked held even past the singer's `max_processes_per_singer`: its job is
+  be made is booked held even past the singer's `max_processes_per_singer`: its job is
   filed for them and waits, and once a maker is back dispatch takes all of them in line order. The room's
   `songsPerGuest` still bounds them, as it bounds every add (Songs per guest). shortcut: whether the cap applies when
   held songs are dispatched is open with design.

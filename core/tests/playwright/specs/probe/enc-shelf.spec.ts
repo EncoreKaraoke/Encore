@@ -135,14 +135,16 @@ test('C-SHELF-03, R2-11: on wide a shelf shows one row, and a song shown higher 
 	expect(await cap.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
 });
 
-test('C3: the shelf is a labelled section with a list rail; captions, See all and ⋯ as declared', async ({ page }) => {
+test('C3: the shelf is a labelled section with a list rail; captions, See all and the cog as declared', async ({
+	page
+}) => {
 	await open(page, at({}));
 	const lead = page.locator('[data-state="lead-crate"] section[data-shelf="featured-crate"]');
 	await expect(lead).toHaveAccessibleName('Belters');
 	await expect(lead.locator('ul[role="list"] > li')).toHaveCount(8);
 	await expect(lead.locator('.cap .tag')).toHaveAttribute('data-variant', 'host');
 	await expect(lead.getByRole('link', { name: 'See all' })).toHaveAttribute('href', '#C3');
-	await expect(lead.getByRole('button', { name: 'More for Belters' })).toHaveAttribute('aria-haspopup', 'menu');
+	await expect(lead.getByRole('link', { name: 'Belters: shelf options' })).toHaveAttribute('href', '#C3');
 	await expect(page.locator('[data-state="neutral-caption"] .cap .tag')).toHaveAttribute('data-variant', 'neutral');
 	const bare = page.locator('[data-state="bare"] section[data-shelf]');
 	await expect(bare.locator('.cap, .head a')).toHaveCount(0);

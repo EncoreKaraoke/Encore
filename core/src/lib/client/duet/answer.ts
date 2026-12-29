@@ -42,12 +42,25 @@ export function acceptInvite(
 /** Not this time: held on this phone while its toast shows, so Undo takes it back before the inviter hears it; then
  *  `duet.decline` goes (§6), unless the invite is gone by then (a yes since, or it ran out), which needs no answer. A
  *  phone closed in that window leaves it to run out, which reads the same. */
-export function declineInvite(turnId: string, name: string): void {
+export function declineInvite(
+	turnId: string,
+	name: string,
+	on: { undone?: () => void; settled?: (ok: boolean) => void } = {}
+): void {
 	release(turnId);
 	held[turnId] = setTimeout(() => {
 		delete held[turnId];
-		if (inviteFor(party.turns, turnId, party.me?.singerId, party.serverNow(), party.now))
-			ops()?.run({ op: 'duet.decline', turnId });
+		// Gone already (a yes since, or it ran out): nothing to say no to.
+		if (!inviteFor(party.turns, turnId, party.me?.singerId, party.serverNow(), party.now)) return on.settled?.(true);
+		const sent = ops()?.run({ op: 'duet.decline', turnId }, { onSettled: (ok) => on.settled?.(ok) });
+		if (!sent) on.settled?.(false);
 	}, durations.toast);
-	toast.undo(t.toast.duet.toldNo(name), { kind: 'local', run: () => release(turnId), offline: true });
+	toast.undo(t.toast.duet.toldNo(name), {
+		kind: 'local',
+		run: () => {
+			release(turnId);
+			on.undone?.();
+		},
+		offline: true
+	});
 }

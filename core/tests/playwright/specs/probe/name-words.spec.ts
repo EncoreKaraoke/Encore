@@ -14,7 +14,7 @@ const SCREENS: [string, string, string][] = [
 	['C-14 add songs', '/room/crates/belters/add?at=theo', 'Brightside'],
 	['C-13 crate', '/room/crates/belters?at=theo', 'Somebody'],
 	['G-20 packed line', '/line?at=packed', 'Everybody'],
-	['G-16 playlist', '/playlists/pl-road?at=theo&state=add-all', 'Wonderwall'],
+	['G-13 playlist', '/playlists/pl-road?at=theo', 'Wonderwall'],
 	['G-28 duet invite', '/duet/islands?at=theo&invite=t-priya&state=invite', 'Islands'],
 	['S-07 ended', '/ended?at=finale&state=ended', 'Brightside'],
 	['G-34 night', '/you/nights/tonight?at=late', 'Brightside']

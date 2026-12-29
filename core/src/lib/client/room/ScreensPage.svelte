@@ -128,9 +128,9 @@
 	}
 
 	// AT-SET-16: one row open at a time, kept on the entry's state (`openScreenRow`), so it outlives the shell's swap at
-	// a breakpoint. A cold `/room/screens/{id}` starts with it open.
+	// a breakpoint.
 	const openId = $derived(page.state.screen ?? null);
-	// AT-SET-17: Add a screen open in its row (`openAddScreenRow`; a cold `/room/screens/add` too), with its invite.
+	// AT-SET-17: Add a screen open in its row (`openAddScreenRow`; People's Show the join code too), with its invite.
 	const adding = $derived(!!page.state.addScreen);
 	const inv = new AddScreenInvite(() => adding && !locked);
 	// A lock arriving with a row open (or a cold load while locked) closes it and toasts who locked it, so a locked guest never
@@ -196,7 +196,7 @@
 	});
 </script>
 
-<RoomShell title={t.host.control.screens.label} back="/room" control="screens" screen="C-08" ownLocked>
+<RoomShell title={t.host.control.screens.label} back="/room" control="screens" screen="C-08" ownLocked ownOffline>
 	<div class="list" data-region="screen-list">
 		{#each live as s (s.id)}
 			{@const c = card(s)}
@@ -241,6 +241,7 @@
 							size="mini"
 							disabled={locked}
 							disabledReason={lockReason}
+							offline={!online}
 							onclick={() => void runFix(s, fix)}
 							>{#if fix.kind !== 'pair'}<Restart aria-hidden="true" />{/if}{fix.label}</Button
 						>
@@ -260,6 +261,7 @@
 							value={nm(s)}
 							button={t.you.name.save}
 							maxlength={SCREEN_NAME_MAX}
+							offline={!online}
 							onsave={(v) => rename(s, v)}
 						/>
 						{#if s.main}
@@ -283,6 +285,7 @@
 								question={one.forgetAsk(nm(s))}
 								keep={one.keep}
 								act={one.forgetAct}
+								offline={!online}
 								onconfirm={() => forget(s)}
 							/>
 						{/if}
@@ -352,6 +355,7 @@
 							size="mini"
 							disabled={locked}
 							disabledReason={lockReason}
+							offline={!online}
 							onclick={() => void letBack(s)}>{k.letBack}</Button
 						>
 					</div>

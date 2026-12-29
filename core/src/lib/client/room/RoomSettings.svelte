@@ -179,7 +179,8 @@
 </script>
 
 {#snippet groups()}
-	<fieldset class="contents" disabled={offline}>
+	<!-- #6335: each row waits offline itself (S-01 §6): aria-disabled with the reason, and a tap says it. -->
+	<div class="contents">
 		<div class="page" data-region="room-settings">
 			<SettingsGroup flat>
 				{#if card.kind === 'other' && asked}
@@ -193,10 +194,11 @@
 						label={card.title}
 						sub={() => hostLine}
 						action={t.host.take.yes}
+						offline={offline}
 						onaction={() => void take()}
 					/>
 				{:else if card.kind === 'none'}
-					<SettingsRow label={t.host.take.yes} control={{ kind: 'action', onselect: take }} />
+					<SettingsRow label={t.host.take.yes} offline={offline} control={{ kind: 'action', onselect: take }} />
 				{/if}
 				{#if room}
 					<div class="code-row" data-region="room-code">
@@ -208,22 +210,26 @@
 					{#if !room.started}
 						<SettingsRow
 							label={starting ? t.room.next.starting : t.room.next.start}
+							offline={offline}
 							control={{ kind: 'action', onselect: start }}
 						/>
 					{/if}
 					<SettingsRow
 						label={t.room.phases.lastCall}
+						offline={offline}
 						control={{ kind: 'toggle', checked: room.lastCall, onchange: lastCall }}
 					/>
 					{#if isHost && room.host}
 						<SettingsRow
 							label={t.host.ctl.allLabel}
+							offline={offline}
 							control={{ kind: 'toggle', checked: room.host.all, onchange: lockAll }}
 						/>
 					{/if}
 					<SettingsRow
 						label={limit.label}
 						helper={limit.hint}
+						offline={offline}
 						control={{
 							kind: 'stepper',
 							...queueSteps(room.settings.songsPerGuest, room.settings.processCap),
@@ -238,6 +244,7 @@
 						label={a.showNight}
 						helper={a.showNightHint}
 						disabledReason={showNightWhy}
+						offline={offline}
 						control={{ kind: 'action', onselect: showNight }}
 					/>
 					<SettingsConfirmRow
@@ -245,6 +252,7 @@
 						question={t.confirm.endNight.title}
 						keep={t.turn.singing.keepGoing}
 						act={t.confirm.inRow.endAct}
+						offline={offline}
 						onconfirm={end}
 					/>
 				{/if}
@@ -274,7 +282,7 @@
 				</div>
 			{/each}
 		</div>
-	</fieldset>
+	</div>
 {/snippet}
 
 <RoomShell title={h.title} back="/" control={null} screen="C-01" ownOffline full={split}>

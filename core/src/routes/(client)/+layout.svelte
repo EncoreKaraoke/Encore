@@ -22,7 +22,6 @@
 	import { partShown, type DrawerPart } from '$lib/client/drawer/snaps';
 	import PartyBecomeHost from '$lib/client/host/PartyBecomeHost.svelte';
 	import PartyTakeHost from '$lib/client/host/PartyTakeHost.svelte';
-	import PartyAddScreen from '$lib/client/room/PartyAddScreen.svelte';
 	import { untrack } from 'svelte';
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -71,13 +70,6 @@
 	$effect(() => {
 		if (saving) void saveSheet.load();
 	});
-	// G-16: Add all, a sheet on G-13's own URL, loaded the first time it opens (AR-08).
-	const addAllSheet = lazySheet('add-all', () => import('$lib/client/playlists/AddAllSheet.svelte'));
-	const addingAll = $derived(page.state.sheet === 'add-all' ? page.state.playlist : undefined);
-	$effect(() => {
-		if (addingAll) void addAllSheet.load();
-	});
-
 	// G-28: Sing together, and an invite's answer, loaded the first time either opens (AR-08). A cold `/duet/…` renders
 	// Discover with the sheet over it (AR-32).
 	const duetSheet = lazySheet('duet', () => import('$lib/client/duet/DuetSheet.svelte'));
@@ -121,12 +113,11 @@
 		const q = page.url.searchParams;
 		const states = q.getAll('state').flatMap((s) => s.split(','));
 		if (states.includes('cantmake')) openSheetCold('cantmake');
-		// D-32: G-14 and G-16 have no URL of their own, so their fixture states open them on load.
+		// D-32: G-14 has no URL of its own, so its fixture state opens it on load.
 		const list = q.get('list') ?? undefined;
 		const song = q.get('song') ?? undefined;
 		if (states.includes('new-list'))
 			openSheetCold('playlist-name', { ...(list && { playlist: list }), ...(song && { song }) });
-		if (states.includes('add-all') && page.params.id) openSheetCold('add-all', { playlist: page.params.id });
 	});
 
 	// ENC-NGSH-001 (AT-SH-02): Profile and its pages keep the tab that was lit when they were pushed.
@@ -264,7 +255,6 @@
 		{/if}
 		<PartyBecomeHost />
 		<PartyTakeHost />
-		<PartyAddScreen />
 		{#if cantMake.component && cantMakeOpen}<cantMake.component onclose={closeOverlay} />{/if}
 		<SingingOverlay />
 	{/if}
@@ -282,8 +272,5 @@
 	{/if}
 	{#if saveSheet.component && saving}
 		{#key saving}<saveSheet.component id={saving} onclose={closeOverlay} />{/key}
-	{/if}
-	{#if addAllSheet.component && addingAll}
-		{#key addingAll}<addAllSheet.component id={addingAll} onclose={closeOverlay} />{/key}
 	{/if}
 </EncShell>

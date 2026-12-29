@@ -23,23 +23,32 @@ export interface Combo {
 
 export class CheerStream {
 	combo = $state<Combo | null>(null);
+	/** While a batch is being sent, the song (turn id) its cheers were pressed for; else null (#6285). */
+	sendingFor: string | null = null;
 	#tick: (n: number) => void;
+	#songOf: () => string | null;
+	#song: string | null = null;
 	#send: CheerSend | null = null;
 	#pending = 0;
 	#gate: ReturnType<typeof setTimeout> | null = null;
 	#hold: ReturnType<typeof setInterval> | null = null;
 	#end: ReturnType<typeof setTimeout> | null = null;
 
-	/** `tick` buzzes each cheer, the `n`th of its combo. */
-	constructor(tick: (n: number) => void = () => {}) {
+	/** `tick` buzzes each cheer, the `n`th of its combo; `song` is the song on stage, read as each cheer is pressed. */
+	constructor(tick: (n: number) => void = () => {}, song: () => string | null = () => null) {
 		this.#tick = tick;
+		this.#songOf = song;
 	}
 
-	/** One cheer of `key`. Another kind first sends what is left of the one before and starts its own combo. */
+	/** One cheer of `key`. Another kind, or another song on stage, first sends what is left of the one before (to the
+	 *  song it was pressed for) and starts its own combo. */
 	cheer(key: string, send: CheerSend): void {
-		if (this.combo?.key !== key) this.#drain();
-		const n = (this.combo?.key === key ? this.combo.n : 0) + 1;
+		const song = this.#songOf();
+		const same = this.combo?.key === key && this.#song === song;
+		if (!same) this.#drain();
+		const n = (same ? this.combo!.n : 0) + 1;
 		this.combo = { key, n };
+		this.#song = song;
 		this.#send = send;
 		this.#pending++;
 		this.#tick(n);
@@ -68,21 +77,31 @@ export class CheerStream {
 		if (this.#gate || !this.#pending || !this.#send) return;
 		const n = Math.min(this.#pending, MAX_N);
 		this.#pending -= n;
-		this.#send(n);
+		this.#emit(n);
 		this.#gate = setTimeout(() => {
 			this.#gate = null;
 			this.#flush();
 		}, FLUSH_MS);
 	}
 
-	/** The kind changed: what is left of the one before goes now, ahead of the new one. */
+	/** The kind or the song changed: what is left of the one before goes now, ahead of the new one. */
 	#drain(): void {
 		while (this.#pending && this.#send) {
 			const n = Math.min(this.#pending, MAX_N);
 			this.#pending -= n;
-			this.#send(n);
+			this.#emit(n);
 		}
 		this.#pending = 0;
+	}
+
+	/** One batch, sent for the song its cheers were pressed for: `send` reads `sendingFor` while it runs. */
+	#emit(n: number): void {
+		this.sendingFor = this.#song;
+		try {
+			this.#send!(n);
+		} finally {
+			this.sendingFor = null;
+		}
 	}
 }
 

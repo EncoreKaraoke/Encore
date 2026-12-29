@@ -209,17 +209,8 @@ export const openScreenRow = (id: string | null): void =>
 export const openAddScreenRow = (on: boolean): void =>
 	replaceState('', { ...page.state, screen: undefined, addScreen: on || undefined });
 
-/** A cold load of `/room/screens/{id}` (AR-32): Screens with that row open, on the load's own entry. */
-export const openScreenRowCold = (id: string): void => writeOnLoad({ screen: id });
-
-/** A cold load of `/room/screens/add`: Screens with Add a screen open in its row. */
-export const openAddScreenRowCold = (): void => writeOnLoad({ addScreen: true });
-
-/** C-09: Add a screen's sheet at its shallow `/room/screens/add` (AR-32), opened from People; Screens adds in its row. */
-export const openAddScreen = (): void => openSheet('/room/screens/add', 'add-screen');
-
-/** G-31 → G-32: the password sheet over Account, a shallow `/you/account/password` entry (AR-32). */
-export const openPasswordSheet = (): void => pushState('/you/account/password', { sheet: 'password' });
+/** C-09 from People (ENC-NGSET-090): Screens, pushed, with Add a screen open in its row; Back returns to People. */
+export const openAddScreen = (): void => void goto('/room/screens', { state: { addScreen: true } });
 
 /** The drawer part's own URL: `/now`, `/line`, or G-23's `/now/deck` (DL-BLD-205). */
 const drawerPath = (at: DrawerPart): string => (at === 'line' ? '/line' : at === 'deck' ? '/now/deck' : '/now');

@@ -18,7 +18,6 @@ export const playlist = {
 		// R5-23 (P1): the count, with an (i) that says who sees the list.
 		whoSees: 'Only you see this list.',
 		whoSeesName: 'Who sees this list',
-		addAll: 'Add all',
 		songs: 'Songs',
 		rename: 'Rename',
 		delete: 'Delete playlist',
@@ -64,25 +63,6 @@ export const playlist = {
 		sub: (title: string, artist: string) => (artist ? `${title} · ${artist}` : title),
 		emptyBody: (title: string) => `Make one and ${title} goes straight in.`
 	},
-	addAll: {
-		label: 'Add all to the line',
-		title: (name: string) => `Add all of ${name}?`,
-		// The summary's rows: [the count's words, in bold; the rest].
-		ready: (n: number) => [`${n} ready`, ''] as const,
-		// #5160: the box's own figure for the longest of them (`prepMin`), or no number while it can't tell.
-		prep: (n: number, min?: number) =>
-			(min ? [`${n} to make`, `, up to ${min} min each`] : [`${n} need`, ' getting ready first']) as readonly [
-				string,
-				string
-			],
-		cant: (n: number) => [`${n} can't be made tonight`, ''] as const,
-		already: (n: number) => [`${n} already`, ' in your songs'] as const,
-		dontFit: (n: number) => ['', `Only ${n} fit your picks right now`] as const,
-		go: (n: number) => `Add ${plural(n, 'song', 'songs')}`,
-		nothing: 'Nothing to add',
-		nothingWhy: "Every song is already in your songs or can't be made tonight.",
-		previewFailed: "Couldn't check this playlist"
-	},
 	delete: {
 		title: (name: string) => `Delete ${name}?`,
 		titleGeneric: 'Delete this playlist?',
@@ -97,13 +77,6 @@ export const playlist = {
 		renamed: (name: string) => `Renamed to ${name}`,
 		savedTo: (name: string) => `Saved to ${name}`,
 		removedFrom: (name: string) => `Removed from ${name}`,
-		added: (n: number, name: string, cantPart = '', placePart = '') => `${n} added from ${name}${cantPart}${placePart}`,
-		// G-16 §6's two parts of `added` (app.js:2317).
-		addedCant: (n: number) => ` · ${n} can't be made tonight`,
-		addedPlace: (place: number) => `. You're ${ord(place)}.`,
-		allIn: (name: string) => `All of ${name} is already in your songs`,
-		yourPlaylist: 'your playlist',
-		noneMade: 'Nothing here can be made tonight',
 		deleted: (name: string) => `Deleted ${name}`
 	}
 } as const;
@@ -116,12 +89,29 @@ export const you = {
 		// NEW-06 (ENC-NGBE-006): the hero's stats line.
 		stats: (songs: number, nights: number, cheers: number) =>
 			`${plural(songs, 'song', 'songs')} · ${plural(nights, 'night', 'nights')} · ${plural(cheers, 'cheer', 'cheers')}`,
+		// ENC-NGYOU-001: the hero's line with no history to count: a guest's songs tonight, else new here.
+		tonightCount: (n: number) => `${plural(n, 'song', 'songs')} tonight`,
+		newHere: 'New here',
 		groupAbout: 'About you',
 		accountKept: 'Kept',
 		accountLogin: 'Login set',
 		// Account's last two rows (ENC-NGSET-011).
 		logout: 'Log out on this phone',
 		delhist: 'Delete your history'
+	},
+	// ENC-NGYOU-001 Tonight (you.md §5; its head is `room.sheet.tonight`): the line from Now to your last song, and the
+	// invite waiting on you.
+	tonight: {
+		seeLine: 'See in the line',
+		/** One of your blocks: its song and its place. */
+		block: (title: string, place: number) => `${title}, ${ord(place)}`,
+		/** The blocks that aren't yours, read once. */
+		summary: (n: number) => `${plural(n, 'song', 'songs')} in the line up to your last`,
+		inviteSub: (title: string, name: string, place: number | null, min: number | null) =>
+			[title, place ? `${name} is ${ord(place)}` : null, min == null ? null : `~${min} min`]
+				.filter(Boolean)
+				.join(' · '),
+		ranOut: (name: string) => `${name}'s invite ran out`
 	},
 	// ENC-NGSET-011: Profile's hero line (AT-W-28, "–" before a count is in) and its switches, this phone's own.
 	phone: {
@@ -182,15 +172,12 @@ export const you = {
 	},
 	account: {
 		title: 'Account',
-		// R5-41: one fact each; tonight's keeps the data-loss half.
-		stateTonight: 'Tonight only · playlists go when you leave',
+		// Profile's Account row value.
 		stateKept: 'Kept on this phone',
-		stateLogin: 'Password set',
 		groupKeep: 'Keep',
 		keep: 'Keep me on this phone',
-		loginElsewhere: 'Log in on other phones',
-		changePw: 'Change password',
-		changePwHint: 'Signs out your other phones',
+		// The Password row's value once a login exists.
+		pwSet: 'Set',
 		signOut: 'Sign out other phones',
 		// R5-42: the disabled password row's reason, read with it; no footnote at rest.
 		keepFirst: 'Turn on Keep me on this phone first',
@@ -208,7 +195,6 @@ export const you = {
 		forgotten: 'Forgotten on this phone.'
 	},
 	password: {
-		titleSet: 'Set a password',
 		pw2: 'Type it again',
 		help: (min: number) => `${min} letters or more.`,
 		shortTitle: 'That password is too short',
@@ -222,8 +208,6 @@ export const you = {
 	},
 	// G-32's username (DL-BLD-42): the login's own name, separate from the display name.
 	username: {
-		change: 'Change',
-		title: 'Change username',
 		label: 'Username',
 		hint: '3-24 letters, numbers or _',
 		count: (n: number) => `${n}/24`,

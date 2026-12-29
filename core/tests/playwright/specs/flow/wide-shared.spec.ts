@@ -1,13 +1,27 @@
 // ENC-NGW-002 on an ENCORE_FIXTURES=1 build: the canvas's shared pieces (wide.md §2): a confirm asked in place
-// (AT-W-05; on Account since ENC-NGSET-011), the toast slot above the band (AT-W-06) and the connection line on the band's top edge (AT-W-07).
+// (AT-W-05; on the Room sheet's End the night since ENC-NGSET-011 and -008), the toast slot above the band (AT-W-06) and the connection line on the band's top edge (AT-W-07).
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/flow-room';
 import { toast } from '../../world/toast';
 import { en } from '$lib/copy/en';
 import { deviceWords } from '$lib/components/enc/device-words';
+import { endNightRow } from '../../world/exits';
 
 const BAND = '[data-region="nowbar"]';
 const box = async (page: Page, sel: string) => (await page.locator(sel).first().boundingBox())!;
+
+/** The Room sheet's End the night, a destructive row, asked: the row it was. ENC-NGSET-011 and ENC-NGSET-008 moved
+ *  Account's asks and Stop being host into rows of their own. Tapped until hydrated: a tap before that does nothing. */
+async function endNightAsk(page: Page, w: number, h: number) {
+	await page.setViewportSize({ width: w, height: h });
+	await page.goto('/now?room=1');
+	const row = endNightRow(page);
+	await expect(async () => {
+		await row.click({ timeout: 2_000 });
+		await expect(page.locator('[data-region="confirm-pair"], [role="alertdialog"]')).toBeVisible({ timeout: 1_000 });
+	}).toPass({ timeout: 15_000 });
+	return row;
+}
 
 async function open(page: Page, path = '/', w = 1180, h = 820) {
 	await page.setViewportSize({ width: w, height: h });
@@ -19,17 +33,9 @@ test('AT-W-05: a confirm asks in its row, Cancel and yes share one top and heigh
 	world
 }) => {
 	const page = await world.openPhone('Sam');
-	// ENC-NGSET-011: You's exits left for Profile and Account; Account's Sign out other phones (a login's) is a
-	// destructive row's pair.
-	await page.setViewportSize({ width: 1180, height: 820 });
-	await page.goto('/you/account?at=theo&state=login');
-	// A pushed page in the centre, no top band; hydrated once its heading has focus.
-	await expect(page.locator('[data-screen="G-31"] h1')).toBeFocused({ timeout: 15_000 });
-	// The row, not the pair's yes.
-	const row = page.locator('button.setr', { hasText: deviceWords(en.you.account.signOut) });
-	await row.click();
+	const row = await endNightAsk(page, 1180, 820);
 	const pair = page.locator('[data-region="confirm-pair"]');
-	await expect(pair).toContainText(deviceWords(en.you.account.signOutConfirm.title));
+	await expect(pair).toContainText(en.confirm.endNight.title);
 	// In place: no sheet, and the row has given way to the ask.
 	await expect(page.getByRole('alertdialog')).toHaveCount(0);
 	await expect(row).toHaveCount(0);
@@ -42,11 +48,7 @@ test('AT-W-05: a confirm asks in its row, Cancel and yes share one top and heigh
 	await cancel.click();
 	await expect(pair).toHaveCount(0);
 	await expect(row).toBeFocused();
-	// Escape cancels too.
-	await row.click();
-	await page.keyboard.press('Escape');
-	await expect(pair).toHaveCount(0);
-	await expect(row).toBeFocused();
+	// The pair's own Escape is for a page's rows: in a sheet, as here, Escape closes the sheet first (ConfirmPair `away`).
 });
 
 test('AT-W-05: one ask at a time; a second row’s ask puts the first row back', async ({ world }) => {
@@ -111,11 +113,8 @@ test('AT-W-07: offline, "Reconnecting…" rides the band’s top edge, no phone 
 
 test('ENC-NGW-002: under 37.5em the phone keeps its confirm sheet and its connection plate', async ({ world }) => {
 	const page = await world.openPhone('Sam');
-	await page.setViewportSize({ width: 390, height: 844 });
-	// Account's Sign out other phones (a login's), a destructive row's confirm (ENC-NGSET-011 moved You's exits).
-	await page.goto('/you/account?at=theo&state=login');
-	await page.locator('button.setr', { hasText: en.you.account.signOut }).click();
-	await expect(page.getByRole('alertdialog')).toContainText(en.you.account.signOutConfirm.title);
+	await endNightAsk(page, 390, 844);
+	await expect(page.getByRole('alertdialog')).toContainText(en.confirm.endNight.title);
 	await expect(page.locator('[data-region="confirm-pair"]')).toHaveCount(0);
 });
 
@@ -128,9 +127,7 @@ test('frames: confirm in place, toast and reconnecting at 1180 × 820 and 820 ×
 		[1180, 820],
 		[820, 1180]
 	] as const) {
-		await page.setViewportSize({ width: w, height: h });
-		await page.goto('/you/account?at=theo&state=login');
-		await page.locator('button.setr', { hasText: deviceWords(en.you.account.signOut) }).click();
+		await endNightAsk(page, w, h);
 		await expect(page.locator('[data-region="confirm-pair"]')).toBeVisible();
 		await page.screenshot({ path: `${dir}/confirm-${w}.png`, animations: 'disabled' });
 		await open(page, '/', w, h);

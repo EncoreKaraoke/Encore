@@ -88,9 +88,9 @@ export const partOf = (screen: string, name: string): PairPart | undefined =>
  *  G-05's pairs to compare, as a part pair's page is its own screen's; so do G-15's `/save/{id}` and G-28's
  *  `/duet/{id}` sheets. The prototype draws no `.songcard` under any of them. */
 const DRAWER_ROUTES = /^\/(line|now|save\/[^/?]+|duet\/[^/?]+)(\?|$)/;
-/** G-14's, G-16's, G-17's and C-24's fixture states open their sheet over a page whose cards are that page's own
- *  pairs, as above. */
-export const SHEET_STATES = /[?&]state=(?:[^&]*,)?(?:new-list|add-all|confirm-delpl|locked-skip|host-quiet)(?:[,&]|$)/;
+/** G-14's, G-17's and C-24's fixture states open their sheet over a page whose cards are that page's own pairs, as
+ *  above. */
+export const SHEET_STATES = /[?&]state=(?:[^&]*,)?(?:new-list|confirm-delpl|locked-skip|host-quiet)(?:[,&]|$)/;
 /** G-25's Pick another song lands on Discover from `/turn`: its tiles are G-05's pairs, as above. G-26's Key and guide
  *  opens its sheet over Singing, whose card is G-24's pair; the sheet's own card is in the shot. */
 const CARDS_ELSEWHERE: ReadonlySet<Pair['step']> = new Set(['pick-another', 'key-guide']);
@@ -311,7 +311,7 @@ const C24: PairMask = {
 	proto: ['.qlist > .lrow:first-child .grip', ...LOCKED_OVER.proto],
 	app: ['[data-view="everyone"] > li:first-child .ctl .slot', ...LOCKED_OVER.app]
 };
-/** G-16's and G-17's sheets over a playlist: the page under them is G-13's pairs to compare. */
+/** G-17's sheet over a playlist: the page under it is G-13's pairs to compare. */
 const LIST_UNDER: PairMask = { proto: ['#view'], app: ['.enc-shell-page', '[data-region="nowbar"]'] };
 /** A worker's machine line without the prototype's OS hostname (DL-OWN-09), so it wraps as the app's does. On its
  *  own page (`at`), only that worker's line is there to edit. */
@@ -401,14 +401,8 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		protoDrop: ['.setcard > div.setr .val:not(.code)', '.lockp p.muted'],
 		appDrop: ['[data-row="version"] .val']
 	},
-	// G-16 and G-17: the playlist under the sheet is G-13's, whose own pairs compare it; the sheet, portalled out of the
-	// page, stays. G-16 copy: the need-prep row ends at "to get ready", where the lean prototype adds a full stop, so
-	// that row leaves both layouts.
-	'G-16': {
-		...LIST_UNDER,
-		protoDrop: ['.sumrows p:has(use[href="#i-cloud"])'],
-		appDrop: ['[data-row="prep"]']
-	},
+	// G-17: the playlist under the sheet is G-13's, whose own pairs compare it; the sheet, portalled out of the page,
+	// stays.
 	'G-17': LIST_UNDER,
 	// S-06: the You page under the confirm is G-29's, whose own pairs compare it; the confirm and the shell stay. Not
 	// a part: the sheet alone, at a fractional y, differs by its text's sub-pixel raster more than the whole page does.
@@ -529,13 +523,6 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 		proto: [...ROOM_AREAS.proto, 'body:has(.sheet) .scr > *'],
 		app: [...ROOM_AREAS.app, 'body:has([data-region="sheet"], [role="dialog"]) .room[data-screen]'],
 		protoDrop: ['.sheet:has([data-scroll="sb-scr1"]) .sh p.sub', '#sr-scr-shows-h']
-	},
-	// The QR is the live invite's URL, the prototype's a fixed sample, so the codes differ; the plate keeps its box.
-	// Copy (#4655): no "Scan this on the other TV or tablet." over it, as the QR and its caption say it.
-	'C-09': {
-		proto: ['body:has(.sheet) .scr > *', '.qrplate > svg'],
-		app: ['body:has([data-region="sheet"], [role="dialog"]) .room[data-screen]', '.qrb .qr'],
-		protoDrop: ['[data-scroll="sb-scr"] > p.muted']
 	},
 	// C-03 §5, §11: the test sound plays between songs, so mid-song its Play is off and says why; the prototype's is on.
 	// The two Plays are masked, and the app's reason line leaves its layout, so the groups under the section line up.
@@ -821,8 +808,6 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// for, and a password is 8 or more (PASSWORD_MIN), where the prototype says 6. The username field leaves the app's
 	// layout, so the sheet is the prototype's height and its head lines up.
 	'G-32': { proto: ['#pwH'], app: ['#pwH'], appDrop: ['[data-field="username"]'] },
-	// Less text (#3685 review): the plate already says "Password set", so Change password shows no "Set" value.
-	'G-31 has login': { proto: [], app: [], protoDrop: ['a[data-go="password"] .val'] },
 	// The page under the sheet; both draw the can't-make plate (DL-OWN-20, #5415).
 	"G-10 Can't make tonight": { proto: ['#view'], app: ['.enc-shell-page', '[data-region="nowbar"]'] },
 	'C-24': C24,

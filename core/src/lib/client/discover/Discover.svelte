@@ -3,9 +3,10 @@
   first-time hint, #5195). The lists stream in under S-04's Loading. Add is one `line.add` through the ops queue (D-04), so it
   queues offline (AR-23) and its toast names your place once the server has it.
   Surprise me in the heading row opens G-11's sheet; a card's body opens G-10's.
-  G-21's swap plate shows while a pick is being swapped; leaving Discover or opening the drawer ends it. The lead crate
-  shelf's ⋯ and the More crates row's ⋯ feature a crate on every phone (H-10).
-  G-25's turn swap has its own plate, whose Cancel goes back to the turn. See all links to G-07 and G-09, crate tiles
+  G-21's swap plate shows while a pick is being swapped; leaving Discover or opening the drawer ends it. On the phone
+  every shelf's cog pushes its options (ENC-NGRM-002): Show on home, and a crate shelf's Feature on every phone (H-10).
+  G-25's turn swap has its own plate, whose Cancel goes back to the turn. On the phone both are one slim line in the
+  hero instead (ENC-NGRM-003). See all links to G-07 and G-09, crate tiles
   to G-08's route; your playlists are G-12's lines, with See all and New playlist (G-14). On the canvas each shelf is
   an EncRail, and Surprise me's pick and the plates sit under the search row (ENC-NGW-006). -->
 <script lang="ts">
@@ -39,11 +40,7 @@
 	import Moon from '$lib/components/enc/icons/Moon.svelte';
 	import Restart from '$lib/components/enc/icons/Restart.svelte';
 	import Star from '$lib/components/enc/icons/Star.svelte';
-	import More from '$lib/components/enc/icons/More.svelte';
 	import Settings from '$lib/components/enc/icons/Settings.svelte';
-	import { featureCrate } from '$lib/client/crate/feature';
-	import { openLocked } from '$lib/client/host/locked.svelte';
-	import ShelfMenu from './ShelfMenu.svelte';
 	import YoursDoors from '$lib/client/wide/YoursDoors.svelte';
 	import SurpriseInPlace from '$lib/client/wide/SurpriseInPlace.svelte';
 	import EncHero from '$lib/components/enc/hero/EncHero.svelte';
@@ -183,18 +180,11 @@
 	);
 	// AT-W-30: the canvas's home has no cog; its shelf options are Home shelves, in Profile.
 	const cog = $derived(!layout.canvas);
-
-	// H-10 §3 (a): which crate ⋯ is open, the lead shelf's or More crates'. Closing gives focus back to its ⋯ (§6).
-	let menuAt = $state<'lead' | 'more' | null>(null);
-	const cratesLocked = $derived(party.me?.capabilities.crates === 'locked');
 	const offline = $derived(party.connection !== 'online');
-	function closeMenu(): void {
-		const at = menuAt;
-		menuAt = null;
-		if (at) document.querySelector<HTMLElement>(`[data-menu-for="${at}"]`)?.focus();
-	}
-	const feature = (crate: CrateSummary | null) =>
-		void featureCrate(crate && { id: crate.id, name: crate.name }, me?.firstName || t.state.someone);
+	// ENC-NGRM-002 (F-12, F-78): each phone shelf's cog pushes its options; the lead crate shelf's name their crate,
+	// where its Feature on every phone is.
+	const optionsHref = (id: ShelfId): string =>
+		`${resolve('/(client)/profile/shelves/[shelf]', { shelf: id })}${id === 'featured-crate' && lead ? `?crate=${encodeURIComponent(lead.id)}` : ''}`;
 
 	// G-05 §7: the shared Add (the tick, the toast with your place, Undo). While a pick is being swapped (G-21) it swaps;
 	// leaving Discover ends that with no op.
@@ -219,32 +209,13 @@
 	const TILE_COLOURS = ['cheer', 'primary', 'add', 'late'] as const;
 </script>
 
-{#snippet moreButton(at: 'lead' | 'more', title: string)}
-	<button
-		type="button"
-		class="more"
-		data-menu-for={at}
-		aria-label={t.crate.menu.more(title)}
-		aria-haspopup="menu"
-		aria-expanded={menuAt === at}
-		onclick={() => (menuAt === at ? closeMenu() : (menuAt = at))}><More aria-hidden="true" /></button
+{#snippet shelfCog(id: ShelfId, title: string)}
+	<!-- The prototype's `scog`: after See all, borderless, 44 px. -->
+	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- `optionsHref` resolves the path, then adds the query -->
+	<a class="cog" href={optionsHref(id)} data-push data-cog-for={id} aria-label={d.shelfOptions(title)}
+		><Settings aria-hidden="true" /></a
 	>
 {/snippet}
-
-{#snippet menuOf(crates: CrateSummary[])}
-	<ShelfMenu
-		crates={crates}
-		featuredId={party.room?.featuredCrateId ?? null}
-		locked={cratesLocked}
-		offline={offline}
-		onfeature={feature}
-		onlocked={() => openLocked('crates')}
-		onclose={closeMenu}
-	/>
-{/snippet}
-
-{#snippet leadMenu()}{@render moreButton('lead', lead?.name ?? '')}{/snippet}
-{#snippet leadPanel()}{#if lead}{@render menuOf([lead])}{/if}{/snippet}
 
 {#snippet playlistsRail()}
 	<!-- G-05 §3.10: the first 3 of your playlists as G-12's lines, its See all, and New playlist (G-14, online only). -->
@@ -256,6 +227,7 @@
 				<Button variant="quiet" size="mini" offline={offline} onclick={() => openPlaylistName()}
 					>{t.playlist.list.new}</Button
 				>
+				{#if cog}{@render shelfCog('your-playlists', t.playlist.list.title)}{/if}
 			</span>
 		</div>
 		<ul>
@@ -273,14 +245,13 @@
 			<span class="acts">
 				<a href={resolve('/crates')}>{d.seeAll}</a>
 				{#if cog}
-					{@render moreButton(
-						'more',
+					{@render shelfCog(
+						'crates',
 						moreCratesTitle(crates, (id) => party.people.get(id)?.firstName)
 					)}
 				{/if}
 			</span>
 		</div>
-		{#if menuAt === 'more'}{@render menuOf(crates)}{/if}
 		<ul>
 			{#each crates as crate, i (crate.id)}
 				<li>
@@ -300,9 +271,9 @@
 {#snippet plates()}
 	<!-- The plates under the heading (on the canvas under the search row, AT-W-21), in the prototype's order: the swap,
 	  then last call. -->
-	{#if swapping.at || party.room?.lastCall}
+	{#if (swapping.at && layout.canvas) || party.room?.lastCall}
 		<div data-region="discover-plates">
-			{#if swapping.at}
+			{#if swapping.at && layout.canvas}
 				<!-- No status role (G-05, as G-22's hint): it is drawn with its text, so it was never announced, and as a
 				  region it wrapped its Cancel button. -->
 				<div class="plate" data-region="swap-plate">
@@ -349,6 +320,17 @@
 								>{status}</span
 							>{/if}
 					</p>
+					{#if swapping.at}
+						<!-- ENC-NGRM-003 (AT-RM-06; room.md room-swap, room-turnswap): swap mode as one slim line, its way out
+						  at the end. A turn swap's goes Back to the turn. -->
+						<p class="swapline" data-region="swap-plate">
+							<span
+								>{#if swapping.at.fromTurn}{d.turnSwapLine}{:else}{d.swapLineLead}<b>{swapping.at.title}</b>{/if}</span
+							><button type="button" class="lnk" onclick={cancelPlate}
+								>{swapping.at.fromTurn ? t.nav.back : t.state.cancel}</button
+							>
+						</p>
+					{/if}
 					{#if first.surprise}
 						<button
 							type="button"
@@ -459,16 +441,17 @@
 							{@const isLead = shelf.id === 'featured-crate'}
 							{@const by = isLead && lead?.by && party.people.get(lead.by.singerId)?.firstName}
 							{@const href = !shelf.seeAll ? undefined : isLead ? lead && `/crates/${lead.id}` : seeAll[shelf.id]}
+							{@const title = copy?.title ?? shelf.title}
+							{#snippet menu()}{@render shelfCog(shelf.id, isLead && lead ? lead.name : title)}{/snippet}
 							<Shelf
 								id={shelf.id}
-								title={copy?.title ?? shelf.title}
+								title={title}
 								caption={by ? t.chips.tag.pickedBy(by) : (copy?.caption ?? shelf.caption)}
 								captionIcon={isLead ? (lead && !lead.featured ? Host : Star) : undefined}
 								songs={shownSongs(shelf).map(songViewOf)}
 								seeAll={href ? { href, label: t.discover.seeAll } : undefined}
 								layout={shelfLayout}
-								menu={cog && isLead && lead ? leadMenu : undefined}
-								panel={cog && isLead && lead && menuAt === 'lead' ? leadPanel : undefined}
+								menu={cog ? menu : undefined}
 							>
 								{#snippet card(song)}
 									<SongCard
@@ -518,6 +501,21 @@
 		margin: 0;
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
+	}
+	/* ENC-NGRM-003: the swap line (proto `.strip`), the text then its link at the end. It wraps as the plate does. */
+	.swapline {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: var(--enc-space-sm);
+		margin: var(--enc-space-sm) 0 0;
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-primary);
+	}
+	.swapline > span {
+		flex: 1 1 min-content;
+		min-width: 0;
+		overflow-wrap: break-word;
 	}
 	/* The ⚙ Room pill (proto.css `.head .ib`). */
 	.phone .gear {
@@ -845,7 +843,6 @@
 		font-size: var(--enc-font-size-phone-title);
 		overflow-wrap: break-word;
 	}
-	/* H-10 §3 (a): a crate's ⋯, after See all; borderless, 44 px. */
 	/* Each action stays whole, but when See all and New playlist outgrow the row they wrap onto two lines instead of
 	   pushing the page sideways (#5386). */
 	.acts {
@@ -858,19 +855,15 @@
 		gap: 0 var(--enc-space-md);
 		white-space: nowrap;
 	}
-	.more {
-		appearance: none;
+	.cog,
+	.lbl a.cog {
 		display: inline-grid;
 		place-items: center;
 		min-width: var(--enc-size-tap-min);
 		min-height: var(--enc-size-tap-min);
-		padding: 0;
-		border: 0;
-		background: transparent;
 		color: var(--enc-color-text-secondary);
-		cursor: pointer;
 	}
-	.more :global(svg) {
+	.cog :global(svg) {
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
 	}

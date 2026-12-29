@@ -1,12 +1,22 @@
-<!-- NEW-08's combo badge (proto `.combo`): "×N" above a cheer button while its combo runs. The button's name carries
-  the count ("Clap, 12"), so the badge is hidden from a screen reader. -->
+<!-- NEW-08's combo badge (proto `.combo`): "×N" above a cheer button while its combo runs. The badge changes 8 times a
+  second, so a screen reader doesn't get it; the button keeps its name, and the count is said politely only as it
+  reaches ×10 and ×25, by the pressed button's badge only, so two Claps on screen don't say it twice (#6285). -->
 <script lang="ts">
 	import { t } from '$lib/copy';
+	import { pressedCheer } from './useCheerStream.svelte';
 
 	let { n }: { n: number } = $props();
+	let line = $state<HTMLElement>();
+	const mine = $derived(!!line && !!pressedCheer()?.contains(line));
+	const said = $derived(!mine ? '' : n >= 25 ? t.cheer.combo(25) : n >= 10 ? t.cheer.combo(10) : '');
 </script>
 
-<b class="badge" aria-hidden="true" data-combo-badge>{t.cheer.combo(n)}</b>
+<b class="badge" aria-hidden="true" data-combo-badge>{t.cheer.combo(n)}</b><span
+	bind:this={line}
+	class="vh"
+	aria-live="polite"
+	data-combo-said>{said}</span
+>
 
 <style>
 	.badge {
