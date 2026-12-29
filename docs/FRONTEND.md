@@ -2413,9 +2413,9 @@ over it, on the load's own entry (AR-32).
   `wide/ListHero.svelte` sits under Back and the title. It shows the first song's art, what the list is ("Shelf",
   "Crate · from Alex" with Edit crate), its count ("Newest first · 23 songs", "7 songs · 6 ready") and one row of
   actions: Search for a shelf, Add a random one for a crate. The rows are one column, and Ready now with none ready
-  is the warn plate with Show all (`wide/NoneReadyPlate.svelte`). The rows stay SongCard rows, as on the canvas's
-  Search and the artist list. The flat SongRow comes with the phone's next-gen lists (ENC-NGRM-002). Discover's
-  shelves take the centre column's edges, under the Line's small caps label.
+  is the warn plate with Show all (`wide/NoneReadyPlate.svelte`). The rows are the phone's flat SongRows with ⋯
+  (`discover/FlatSongRows.svelte`, ENC-NGRM-002), edge to edge of the column, as the canvas's Search draws them.
+  Discover's shelves take the centre column's edges, under the Line's small caps label.
 
 ### Crate (G-08)
 
@@ -3221,8 +3221,9 @@ actions are `exits.ts`'s.
 - **Refused:** the row closes and a toast says Couldn't save, or Too many tries; never queued offline (AR-23).
 - **Offline** (S-01 §6, #6267): `SettingsConfirmRow`'s `offline` makes the row, and its act if the ask is already
   open, aria-disabled with "Reconnecting… try again in a moment" as its description; a tap toasts that and asks
-  nothing. It stays in the Tab order, as `SettingsRow`'s `offline` does. On a room page (`RoomShell`'s fieldset, and
-  Room settings' own) the row is still natively disabled with the page; there `offline` adds only the description.
+  nothing. It stays in the Tab order, as `SettingsRow`'s `offline` does. `SettingsPendingRow` and `SettingsFieldRow`
+  take the same `offline`. Room settings, Who's host, Screens, a crate, a person and This box pass `RoomShell`'s
+  `ownOffline` (#6335), so every row on them waits offline itself instead of the shell's fieldset disabling the page.
 - Account's `?state=confirm-logout|confirm-delhist` (D-32) opens that ask on load once its row can be pressed.
   `pairs.spec.ts` lists S-06's three `/you` pairs in `REMOVED`: no confirm sheet opens there now.
 
@@ -4105,7 +4106,8 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   the next line (`longGap`, from the song's start for the first) is drawn `instrumental`, with the engine's countdown.
   The countdown is `text.primary`, and the lines waiting under it take `text.secondary` (DL-BLD-171's duet step), so
   both clear TV-77's 4.5 : 1 over the stage. The time is a fixed-width box (its characters at tabular `1ch`), so a
-  tick repaints it and lays nothing out (TV-74).
+  tick repaints it and lays nothing out (TV-74). Outside a gap, T-04's solo lines before and after the current one take
+  `text.secondary` too (#6253, as DL-BLD-332), because `text.dim` measured 4.47 : 1 there. T-14's words stay `text.dim`.
 - **Outro and skips (#5676, DL-BLD-196, DL-BLD-197):** past the last line, an outro of 8 s or more to the song's
   `durationSec` (`gapsOf`, lyric-gaps.ts) is Instrumental too: the engine's `current` moves past the last line and its
   count runs to the end, so the row follows the last sung line, with no next row. The row reads the same whether or

@@ -4,6 +4,8 @@
   Make host sheets. -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { kitWords } from '../kit-words';
+	import { tapOfflineSoon } from '../disclosure/tap-offline';
 
 	interface Props {
 		/** "Asked Maya". */
@@ -16,8 +18,12 @@
 		action: string;
 		onaction: () => void;
 		onexpire?: () => void;
+		/** S-01 §6 (#6335): offline the action is aria-disabled with the connection's reason, and a tap toasts it. */
+		offline?: boolean;
 	}
-	let { label, sub, until, action, onaction, onexpire }: Props = $props();
+	let { label, sub, until, action, onaction, onexpire, offline = false }: Props = $props();
+	const id = $props.id();
+	const why = kitWords().tapOffline;
 
 	let now = $state(Date.now());
 	const left = $derived(until === undefined ? 0 : Math.max(0, Math.ceil((until - now) / 1000)));
@@ -40,7 +46,14 @@
 		<span>{label}</span>
 		{#if sub}<span class="t2" aria-live={until === undefined ? undefined : 'off'}>{sub(clock)}</span>{/if}
 	</span>
-	<button type="button" class="act" onclick={onaction}>{action}</button>
+	<button
+		type="button"
+		class="act"
+		aria-disabled={offline || undefined}
+		aria-describedby={offline ? `${id}-o` : undefined}
+		onclick={offline ? tapOfflineSoon : onaction}>{action}</button
+	>
+	{#if offline}<span id="{id}-o" hidden>{why}</span>{/if}
 </div>
 
 <style>
@@ -76,5 +89,9 @@
 		font: inherit;
 		font-weight: var(--enc-font-weight-bold);
 		cursor: pointer;
+	}
+	.act[aria-disabled='true'] {
+		cursor: not-allowed;
+		color: var(--enc-color-text-secondary);
 	}
 </style>

@@ -6,6 +6,7 @@ import { test, expect } from '../../world/fixtures';
 import { stage } from '../../world/reactions';
 import { toastSaying } from '../../world/toast';
 import { TAP } from '../gate/measured-design-register';
+import { en } from '$lib/copy/en';
 
 const ROW = '[data-region="cheers-row"]';
 
@@ -94,7 +95,9 @@ test('AT-CH-04, AT-CH-06: Clap held 3 s on Now streams about 24 cheers in at mos
 		expect(sent.length).toBeLessThanOrEqual(12);
 		await expect(clap).toHaveAttribute('data-combo', /hot|max/);
 		await expect(clap.locator('[data-combo-badge]')).toHaveText(`×${total()}`);
-		await expect(clap).toHaveAccessibleName(new RegExp(`, ${total()}$`));
+		// #6285: the name holds still through the combo; the count is said politely at ×10 and ×25 only.
+		await expect(clap).toHaveAccessibleName(/^Clap for [^,]+$/);
+		await expect(clap.locator('[data-combo-said]')).toHaveText(en.cheer.combo(total() >= 25 ? 25 : 10));
 		await expect(toastSaying(fan, 'Sent: Clap')).toHaveCount(0);
 		// AT-CH-06: 1.5 s on, the badge clears.
 		await expect(clap.locator('[data-combo-badge]')).toHaveCount(0, { timeout: 3_000 });
@@ -109,6 +112,8 @@ test('AT-CH-04, AT-CH-06: Clap held 3 s on Now streams about 24 cheers in at mos
 		await hold(wide, band, 1_500);
 		await expect(band.locator('[data-combo-badge]')).toHaveText(/^×1[1-3]$/);
 		await expect(band).toHaveAttribute('data-combo', 'hot');
+		// #6285: the pressed Clap says ×10 (that no second Clap says it too is C1c's, in the component suite).
+		await expect(band.locator('[data-combo-said]')).toHaveText(en.cheer.combo(10));
 		await expect.poll(() => wideSent.length).toBeGreaterThan(0);
 		expect(wideSent.length).toBeLessThanOrEqual(6);
 	} finally {

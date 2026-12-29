@@ -145,4 +145,18 @@ describe('ENC-NGSET-002 in-row parts (#6116)', () => {
 		expect(undo).toContain(w.askedHost('Sam'));
 		expect(undo).not.toContain('class="t2');
 	});
+
+	test('#6335: offline, a wait and an edit row are aria-disabled (not disabled) and described by the tap toast', () => {
+		const wait = draw(Pending, { label: w.askedHost('Sam'), action: w.undo, onaction: () => {}, offline: true });
+		const pill = draw(Field, { label: w.name, value: 'Den', button: w.save, onsave: async () => {}, offline: true });
+		for (const out of [wait, pill]) {
+			const b = buttons(out)[0] ?? '';
+			expect(b).toContain('aria-disabled="true"');
+			expect(b).not.toMatch(/\sdisabled(=|\s|>)/);
+			const id = /aria-describedby="([^"]+)"/.exec(b)?.[1];
+			expect(out).toContain(`<span id="${id}" hidden="">${KIT_WORDS.tapOffline}</span>`);
+		}
+		const live = buttons(draw(Pending, { label: w.askedHost('Sam'), action: w.undo, onaction: () => {} }))[0];
+		expect(live).not.toContain('aria-disabled');
+	});
 });

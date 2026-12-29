@@ -205,7 +205,7 @@
 	];
 </script>
 
-<RoomShell title={k.title} back="/room/crates" control="crates" screen="C-13">
+<RoomShell title={k.title} back="/room/crates" control="crates" screen="C-13" ownOffline>
 	<Loading pending={!crate && !failed} label={t.state.loading.generic} shape="rows" count={5}>
 		{#if failed || !crate}
 			<p class="error" role="alert">{t.state.couldntLoad}</p>
@@ -217,10 +217,12 @@
 						value={crate.name}
 						button={t.you.name.save}
 						maxlength={24}
+						offline={!online}
 						onsave={saveName}
 					/>
 					<SettingsRow
 						label={t.room.crates.featured}
+						offline={!online}
 						disabledReason={crate.hidden ? k.fewTitle : few ? t.crate.feature.needs3 : undefined}
 						control={{ kind: 'toggle', checked: featured, onchange: setFeatured }}
 					/>
@@ -269,10 +271,12 @@
 				<SettingsGroup title={k.showHead} flat>
 					<SettingsRow
 						label={k.hide}
+						offline={!online}
 						control={{ kind: 'toggle', checked: crate.hidden, onchange: (v) => patch({ hidden: v }) }}
 					/>
 					<SettingsRow
 						label={k.phase}
+						offline={!online}
 						control={{
 							kind: 'segmented',
 							value: crate.phase ?? 'none',

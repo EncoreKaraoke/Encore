@@ -135,6 +135,21 @@ test('C-DRW-05: the compact card is one row with Clap and ▾, and nothing else'
 	await expect(mine.getByRole('button', { name: en.drawer.cardMoreAria })).toBeVisible();
 });
 
+test('#6285: with several Claps on one combo, only the pressed one says ×10', async ({ page }) => {
+	await openC1c(page);
+	// The gallery's cards share the page's one cheer stream, as the canvas's band and panel Claps do.
+	const clap = state(page, 'playing').getByRole('button', { name: en.cheer.clapFor('Theo') });
+	const box = (await clap.boundingBox())!;
+	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+	await page.mouse.down();
+	await expect(clap.locator('[data-combo-said]')).toHaveText(en.cheer.combo(10), { timeout: 5_000 });
+	expect(await page.locator('[data-combo-badge]').count()).toBeGreaterThan(1);
+	// Any line saying the count, ×10 or (past 25) ×25: one, never one per Clap.
+	const saying = new RegExp(`^(${en.cheer.combo(10)}|${en.cheer.combo(25)})$`);
+	await expect(page.locator('[data-combo-said]', { hasText: saying })).toHaveCount(1);
+	await page.mouse.up();
+});
+
 test('QA-08 keyboard: Tab reaches Clap, +4, then Restart, Pause, Skip; Enter opens the other four', async ({
 	page
 }) => {

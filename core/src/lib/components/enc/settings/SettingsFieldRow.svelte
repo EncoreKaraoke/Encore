@@ -6,6 +6,7 @@
 	import Plus from '../icons/Plus.svelte';
 	import Alert from '../icons/Alert.svelte';
 	import { kitWordsIfAny } from '../kit-words';
+	import { tapOfflineSoon } from '../disclosure/tap-offline';
 
 	interface Props {
 		label: string;
@@ -23,8 +24,11 @@
 		/** Resolves to close the row, or to the line that keeps it open and says why (`proof`: that password was wrong,
 		 *  so it is cleared and focused); throws to keep it open with Couldn't save. */
 		onsave: (value: string, proof: string) => Promise<void | { line: string; proof?: boolean }>;
+		/** S-01 §6 (#6335): offline the row (and Save, if open) is aria-disabled with the connection's reason, and a tap
+		 *  toasts it. */
+		offline?: boolean;
 	}
-	let { label, value = '', button, placeholder, create, maxlength, proof, onsave }: Props = $props();
+	let { label, value = '', button, placeholder, create, maxlength, proof, onsave, offline = false }: Props = $props();
 
 	const id = $props.id();
 	// Outside a shell (a unit render) there are no words, and a refusal shows no line.
@@ -39,7 +43,9 @@
 	let field = $state<HTMLInputElement | null>(null);
 	let proofField = $state<HTMLInputElement | null>(null);
 
+	const off = $derived(offline ? { 'aria-disabled': true, 'aria-describedby': `${id}-o` } : {});
 	async function start(): Promise<void> {
+		if (offline) return tapOfflineSoon();
 		draft = create ? '' : value;
 		secret = '';
 		why = '';
@@ -57,6 +63,7 @@
 	}
 	async function save(e: SubmitEvent): Promise<void> {
 		e.preventDefault();
+		if (offline) return tapOfflineSoon();
 		const v = draft.trim();
 		if (busy || !v) return;
 		busy = true;
@@ -91,7 +98,7 @@
 			autocomplete="off"
 			onkeydown={(e) => e.key === 'Escape' && (e.preventDefault(), void stop())}
 		/>
-		<button type="submit" class="go" aria-busy={busy || undefined}>{button}</button>
+		<button type="submit" class="go" aria-busy={busy || undefined} {...off}>{button}</button>
 		{#if proof}
 			<label for="{id}-p" class="l proof">{proof}</label>
 			<input
@@ -109,17 +116,18 @@
 		{/if}
 	</form>
 {:else if create}
-	<button bind:this={opener} type="button" class="row add" onclick={start}
+	<button bind:this={opener} type="button" class="row add" onclick={start} {...off}
 		><span class="plus" aria-hidden="true"><Plus /></span>{create}</button
 	>
 {:else}
 	<div class="row">
 		<span class="l" id="{id}-l">{label}</span>
-		<button bind:this={opener} type="button" class="pill" aria-labelledby="{id}-l {id}-v" onclick={start}
+		<button bind:this={opener} type="button" class="pill" aria-labelledby="{id}-l {id}-v" onclick={start} {...off}
 			><span id="{id}-v">{value}</span></button
 		>
 	</div>
 {/if}
+{#if offline && words}<span id="{id}-o" hidden>{words.tapOffline}</span>{/if}
 
 <style>
 	.row {
@@ -221,5 +229,9 @@
 	.plus :global(svg) {
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
+	}
+	button[aria-disabled='true'] {
+		cursor: not-allowed;
+		color: var(--enc-color-text-secondary);
 	}
 </style>

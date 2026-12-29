@@ -1,4 +1,5 @@
-<!-- ENC-NGRM-002 (AT-RM-04; NG-059, NG-060): a phone list's songs as flat rows. A row swipes or taps + to add (G-05's
+<!-- ENC-NGRM-002 (AT-RM-04; NG-059, NG-060): a list's songs as flat rows, on the phone and, for See all and a crate, on
+  the canvas (ENC-NGW-006, r6 `spot-shelf`, `spot-list-crate`). A row swipes or taps + to add (G-05's
   Add: one `line.add` through the ops queue, so it stays offline and queues, AR-23, as the cards' did), its body opens
   G-10's sheet, and its ⋯ has Add,
   Save, Sing with someone and Report a problem, as Sung before's. A song the room can't play has no Add. -->
@@ -98,5 +99,9 @@
 	}
 	.rows li + li {
 		border-top: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+	}
+	/* The canvas's centre page pads nothing, so the rows sit in the column as they are (as Search's). */
+	:global(.enc-canvas) .rows {
+		margin-inline: 0;
 	}
 </style>
