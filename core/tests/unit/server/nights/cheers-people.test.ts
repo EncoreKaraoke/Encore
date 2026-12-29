@@ -47,6 +47,25 @@ test('a turn stores the people who cheered, once each, however many taps', () =>
 	expect(rows()).toBe(2);
 });
 
+test('#6331: a late cheer reaches the turn that just ended, written or not, and counts a new person only', () => {
+	const { log, cheers, rows } = setup();
+	log.cheered('e1', maya, T0);
+	const counts = log.take('e1', { singerIds: ['theo'], at: T0 + 180_000 });
+	expect(log.justEnded).toEqual({ turnId: 'e1', singerIds: ['theo'], endedAt: T0 + 180_000 });
+	// Before the deferred write: into the counts the write reads.
+	log.lateCheered('e1', jo, T0 + 180_100);
+	log.record(turn(), counts);
+	expect(cheers()).toBe(2);
+	// After it: onto the row; someone already counted adds no one.
+	log.lateCheered('e1', maya, T0 + 180_200, 3);
+	log.lateCheered('e1', { singerId: 'ana' }, T0 + 180_300);
+	expect(cheers()).toBe(3);
+	expect(rows()).toBe(3);
+	// Only the turn that just ended.
+	log.lateCheered('e0', { singerId: 'theo' }, T0 + 180_300);
+	expect(rows()).toBe(3);
+});
+
 test('a turn sung again on Try again counts someone who cheered both times once', () => {
 	const { log, cheers } = setup();
 	log.cheered('e1', maya, T0);

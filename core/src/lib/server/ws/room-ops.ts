@@ -151,10 +151,13 @@ export function createRoomOps(room: RoomOpsRoom) {
 				actorSingerId: singer?.id,
 				onStage: onStage(),
 				intro: inIntro({ state }, state.playback.currentEntryId),
-				enabled: app.settings.getRoom(app.activeRoomId).tvReactions
+				enabled: app.settings.getRoom(app.activeRoomId).tvReactions,
+				justEnded: app.nights.justEnded,
+				now: app.now()
 			},
 			singer ? cheererOf(singer) : null,
-			(turnId, by, n) => app.nights.cheered(turnId, by, app.now(), n)
+			(turnId, by, n, late) =>
+				late ? app.nights.lateCheered(turnId, by, app.now(), n) : app.nights.cheered(turnId, by, app.now(), n)
 		);
 		if (code) return refuse(ws, opId, op.op, code);
 		// No event of its own: the broadcast carries the `cheers` delta, whose `recent` the TV's lane flies.
