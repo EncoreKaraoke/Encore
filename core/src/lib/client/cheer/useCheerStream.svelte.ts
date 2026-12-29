@@ -17,6 +17,14 @@ export function cheerTarget(): string | null {
 	return page.sendingFor;
 }
 
+let pressed = $state<HTMLElement | null>(null);
+
+/** The cheer button last pressed. Two Claps can be on screen at once (the wide band's and the panel's), and they
+ *  share the one combo, so only this one says the count (#6285). */
+export function pressedCheer(): HTMLElement | null {
+	return pressed;
+}
+
 /** The cheer button's press: pointer down streams until up, cancel or leave; a keyboard click (Enter or Space,
  *  `detail` 0) is one cheer; a long press is a hold, not the context menu. A disabled button gets no pointer events.
  *  Getters, read on the press: an attachment re-runs when what its call reads changes, and a re-run mid-hold would end
@@ -24,11 +32,15 @@ export function cheerTarget(): string | null {
 export function holdToCheer(key: () => string, send: () => CheerSend): Attachment<HTMLElement> {
 	return (node) => {
 		const down = (e: PointerEvent) => {
-			if (e.button === 0) page.press(key(), send());
+			if (e.button !== 0) return;
+			pressed = node;
+			page.press(key(), send());
 		};
 		const up = () => page.release();
 		const click = (e: MouseEvent) => {
-			if (e.detail === 0) page.cheer(key(), send());
+			if (e.detail !== 0) return;
+			pressed = node;
+			page.cheer(key(), send());
 		};
 		const menu = (e: Event) => e.preventDefault();
 		const ends = ['pointerup', 'pointercancel', 'pointerleave'] as const;
@@ -41,6 +53,7 @@ export function holdToCheer(key: () => string, send: () => CheerSend): Attachmen
 			for (const t of ends) node.removeEventListener(t, up);
 			node.removeEventListener('click', click);
 			node.removeEventListener('contextmenu', menu);
+			if (pressed === node) pressed = null;
 			page.release();
 		};
 	};

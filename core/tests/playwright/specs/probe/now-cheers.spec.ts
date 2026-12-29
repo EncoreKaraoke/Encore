@@ -112,6 +112,8 @@ test('AT-CH-04, AT-CH-06: Clap held 3 s on Now streams about 24 cheers in at mos
 		await hold(wide, band, 1_500);
 		await expect(band.locator('[data-combo-badge]')).toHaveText(/^×1[1-3]$/);
 		await expect(band).toHaveAttribute('data-combo', 'hot');
+		// #6285: the pressed Clap says ×10 (that no second Clap says it too is C1c's, in the component suite).
+		await expect(band.locator('[data-combo-said]')).toHaveText(en.cheer.combo(10));
 		await expect.poll(() => wideSent.length).toBeGreaterThan(0);
 		expect(wideSent.length).toBeLessThanOrEqual(6);
 	} finally {
