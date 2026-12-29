@@ -56,7 +56,7 @@ test('AT-SET-34: Account reads Kept on this device, and opens on the right', asy
 	await row(jo, ACCOUNT).click();
 	await expect(jo).toHaveURL(/\/you\/account$/);
 	const page = right(jo, ACCOUNT);
-	await expect(page.locator('[data-region="account-state"]')).toContainText('Kept on this device');
+	await expect(page.locator('[data-region="account-rows"] [data-row="keep"]')).toContainText('Keep me on this device');
 	await expect(row(jo, ACCOUNT)).toHaveAttribute('aria-current', 'page');
 	await expect(jo.getByRole('heading', { level: 1 })).toHaveCount(1);
 	await expect(page.locator(':focus')).toHaveCount(1);
@@ -123,7 +123,7 @@ test('Password under Account is deeper too: its fields on the right, one h1, bac
 	await expect(jo.getByRole('heading', { level: 1 })).toHaveCount(1);
 	await jo.locator(`${SPLIT} .sdet .dhd`).click();
 	await expect(jo).toHaveURL(/\/you\/account$/);
-	await expect(right(jo, ACCOUNT).locator('[data-region="account-state"]')).toBeVisible();
+	await expect(right(jo, ACCOUNT).locator('[data-region="account-rows"]')).toBeVisible();
 });
 
 test('at 820 × 1180: one pane at a time, back and Esc return to the list, and focus to its row', async ({ world }) => {
