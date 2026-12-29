@@ -261,7 +261,8 @@ export function clearMeasured(): void {
 	gen++;
 }
 
-const fontOf = (el: HTMLElement) => {
+/** An element's CSS `font`, for `textWidth`. */
+export const fontOf = (el: HTMLElement) => {
 	const s = getComputedStyle(el);
 	return `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
 };

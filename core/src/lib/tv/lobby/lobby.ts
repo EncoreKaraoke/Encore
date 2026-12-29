@@ -38,10 +38,3 @@ export function boxLineOf(warnings: TvSnapshot['boxWarnings']): { key: 'maker' |
 		if (warnings.some((w) => w.key === `box.${key}` || w.key === key)) return { key, text: t.tv.box[key] };
 	return null;
 }
-
-/** Up for grabs shows the ideas in groups of 3 (section 3 "Empty room"); the busy right column shows one at a time. */
-export function groupsOf<T>(items: readonly T[], size: number): T[][] {
-	const out: T[][] = [];
-	for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
-	return out;
-}

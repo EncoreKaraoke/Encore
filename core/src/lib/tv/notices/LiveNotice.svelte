@@ -6,6 +6,8 @@
 	import type { TvNoticeView } from '$lib/party/types';
 	import { renderTvNotice } from '$lib/copy/en-tv';
 	import { slotColour } from '$lib/components/enc/singer/singer';
+	import { fitText } from '$lib/night-picture';
+	import { afterReads, fontOf, textWidth, watchFit } from '../fit';
 	import { tvClock } from '../rotation-clock';
 	import { serverClock } from '../server-clock.svelte';
 	import { nextExpiryIn } from '../stage/notices';
@@ -53,17 +55,42 @@
 			.filter(Boolean)
 			.map((p) => (p === A ? { actor: true } : p === B ? { object: notice.name ?? '' } : { text: p }));
 	});
+
+	// #6142: an object that doesn't fit is cut to the glyph with "…", so the rest of the sentence follows it with no
+	// gap (a CSS ellipsis leaves the shrunk box's unused end empty). Shown whole first, to read the room it gets.
+	let row = $state<HTMLElement | null>(null);
+	let obj = $state<HTMLElement | null>(null);
+	let cut = $state<string | null>(null);
+	const object = $derived(notice?.name ?? '');
+	$effect(() => {
+		const r = row;
+		void object;
+		cut = null;
+		if (!r) return;
+		const fit = watchFit(r, () => {
+			const o = obj;
+			if (!o) return;
+			// Cut for an older room: whole again, then read on the next frame.
+			if (cut !== null) return afterReads(() => ((cut = null), fit.refit()));
+			if (o.scrollWidth <= o.clientWidth) return;
+			const font = fontOf(o);
+			// Floored: clientWidth rounds, and a cut a fraction too wide would ellipsize again.
+			const s = fitText(object, Math.floor(o.getBoundingClientRect().width), (x) => textWidth(x, font));
+			afterReads(() => (cut = s));
+		});
+		return fit.stop;
+	});
 </script>
 
 {#if notice}
-	<!-- shortcut: an object too long to fit ellipsizes; the ruling's "took a song out" fallback needs a measure, add it if
-	  a real name ever clips past one word. -->
-	<span class="notice" data-tv-notice={notice.id}>
+	<!-- shortcut: the ruling's "took a song out" fallback, when even one word of the object won't fit, isn't drawn;
+	  add it if a real name ever cuts to under a word. -->
+	<span class="notice" data-tv-notice={notice.id} bind:this={row}>
 		{#each parts as p, i (i)}
 			{#if 'actor' in p}
 				{#if notice.by}<bdi class="by" style:color={slotColour(notice.by.slot)}>{notice.by.firstName}</bdi>{/if}
 			{:else if 'object' in p}
-				<bdi class="obj">{p.object}</bdi>
+				<bdi class="obj" bind:this={obj}>{cut ?? p.object}</bdi>
 			{:else}
 				<span class="txt">{p.text}</span>
 			{/if}

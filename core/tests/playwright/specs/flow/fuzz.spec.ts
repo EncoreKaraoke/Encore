@@ -242,8 +242,8 @@ interface Room {
 	mediaById: Map<string, Media>;
 	current: Entry | null;
 	curMedia: Media | null;
-	master: MediaEl | null;
-	masterHow: string;
+	stage: MediaEl | null;
+	stageHow: string;
 	waiting: number;
 	playing: Entry[];
 	processing: number;
@@ -558,25 +558,25 @@ async function lyricsFor(ref: string | null | undefined): Promise<LyricsDoc | nu
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * The TV's on-stage master element. The gapless controller mounts TWO slots and the hidden one pre-warms the
+ * The TV's stage element, the one playing the song on stage. The gapless controller mounts TWO slots and the hidden one pre-warms the
  * next song with its own paused <audio>, so "any audio with an instrumental src" can read a permanently silent
  * element as the stage. Matched against the SERVER's own instrumentalRef instead; when that cannot be resolved
  * the fallback is RECORDED, so a skipped check is never read as a pass.
  */
-function pickMaster(rows: MediaEl[], wantRef: string | undefined): { master: MediaEl | null; how: string } {
+function pickStage(rows: MediaEl[], wantRef: string | undefined): { stage: MediaEl | null; how: string } {
 	const instrumentals = rows.filter((r) => r.src.includes('instrumental'));
 	if (wantRef) {
 		const matched = instrumentals.filter((r) => r.src.includes(wantRef));
-		if (matched.length === 1) return { master: matched[0], how: 'src matches server instrumentalRef' };
+		if (matched.length === 1) return { stage: matched[0], how: 'src matches server instrumentalRef' };
 		if (matched.length > 1) {
 			// Two elements on the same song: the pre-warm slot for a repeat. Take the advanced one.
 			const best = matched.slice().sort((a, b) => b.currentTime - a.currentTime)[0];
-			return { master: best, how: 'two elements on the server song; took the advanced one' };
+			return { stage: best, how: 'two elements on the server song; took the advanced one' };
 		}
 	}
-	if (instrumentals.length === 0) return { master: null, how: 'no instrumental element mounted' };
+	if (instrumentals.length === 0) return { stage: null, how: 'no instrumental element mounted' };
 	const best = instrumentals.slice().sort((a, b) => b.currentTime - a.currentTime)[0];
-	return { master: best, how: 'fallback: furthest-advanced instrumental element' };
+	return { stage: best, how: 'fallback: furthest-advanced instrumental element' };
 }
 
 /** The new TV's markup this probe reads (`/tv?ui=next`): T-04's top band and current lyric line, T-03's song (the
@@ -802,10 +802,10 @@ async function readRoom(): Promise<Room> {
 	const mediaById = new Map((srv.media ?? []).map((m) => [m.id, m]));
 	const cur = (srv.entries ?? []).find((e) => e.id === srv.playback?.currentEntryId) ?? null;
 	const curMedia = cur ? (mediaById.get(cur.mediaId) ?? null) : null;
-	const { master, how } = pickMaster(tvState.rows, curMedia?.instrumentalRef);
+	const { stage, how } = pickStage(tvState.rows, curMedia?.instrumentalRef);
 	// The FIRST decoded byte-count seen for this src; see atPreloadFloor().
-	if (master && master.decoded !== null && master.decoded !== undefined && !preloadFloor.has(master.src)) {
-		preloadFloor.set(master.src, master.decoded);
+	if (stage && stage.decoded !== null && stage.decoded !== undefined && !preloadFloor.has(stage.src)) {
+		preloadFloor.set(stage.src, stage.decoded);
 	}
 	return {
 		srv,
@@ -814,8 +814,8 @@ async function readRoom(): Promise<Room> {
 		mediaById,
 		current: cur,
 		curMedia,
-		master,
-		masterHow: how,
+		stage,
+		stageHow: how,
 		waiting: (srv.entries ?? []).filter((e) => e.status === 'queued').length,
 		playing: (srv.entries ?? []).filter((e) => e.status === 'playing'),
 		processing: cat.processing.length
@@ -891,14 +891,14 @@ function checkI3(w: Room): Violation | null {
 	// the next only when T-04 comes up (stage/page-audio.ts), so before then there is no audio on stage to compare.
 	if (
 		w.tv.screen === 'T-04' &&
-		w.master &&
+		w.stage &&
 		w.curMedia.instrumentalRef &&
-		!w.master.src.includes(w.curMedia.instrumentalRef)
+		!w.stage.src.includes(w.curMedia.instrumentalRef)
 	) {
 		return violation(
 			'I3',
 			'the TV title agrees but the audio on stage is a DIFFERENT song',
-			`master.src=${w.master.src} (picked: ${w.masterHow})`,
+			`stage.src=${w.stage.src} (picked: ${w.stageHow})`,
 			`server current instrumentalRef=${w.curMedia.instrumentalRef}`
 		);
 	}
@@ -973,7 +973,7 @@ async function checkI5(w: Room): Promise<Violation | null> {
 
 /** I1 · currentTime monotonic within a song. */
 function checkI1(w: Room, lastInput: InputName): Violation | null {
-	if (!w.master) return skip('I1', 'no master element on stage to measure');
+	if (!w.stage) return skip('I1', 'no element playing on stage to measure');
 	// Only T-04 has the song on the player. Off it (T-03's intro included) the TV has no `now`, and its one element
 	// still holds the last song's playhead: re-queue that song and the src matches, so the leftover would be booked
 	// to the new turn, which then rightly starts at 0. The last T-04 sample is kept, so the next one is checked against it.
@@ -981,9 +981,9 @@ function checkI1(w: Room, lastInput: InputName): Violation | null {
 		return skip('I1', "the TV is not on T-04, so its element still holds the last song's playhead");
 	// #5944: the server is read before the TV, so as a turn ends into a repeat of its song the server can already
 	// name the next entry while the element (same src) still sits at the old one's end. Not booked to either turn.
-	if (w.master.ended)
-		return skip('I1', 'the master played to its end: it holds the finished turn, not the current one');
-	const t = w.master.currentTime;
+	if (w.stage.ended)
+		return skip('I1', 'the stage element played to its end: it holds the finished turn, not the current one');
+	const t = w.stage.currentTime;
 	const id = w.current?.id ?? null;
 	const prev = lastPos;
 	lastPos = { entryId: id, t, reloads: tvReloads };
@@ -1005,13 +1005,13 @@ function checkI1(w: Room, lastInput: InputName): Violation | null {
 }
 
 /**
- * Whether a silent master is EXCUSABLE — shared by I4 and I6 so the two cannot drift. The predicate for "not
- * started yet" is NOT `currentTime === 0`: a `seek` on a blocked master moves the playhead off 0 while the
+ * Whether a silent stage element is EXCUSABLE — shared by I4 and I6 so the two cannot drift. The predicate for "not
+ * started yet" is NOT `currentTime === 0`: a `seek` on a blocked stage moves the playhead off 0 while the
  * element stays paused, turning every gestureless seek into a phantom I6. Key on the DECODER not having passed
  * the preload burst recorded for this src, which survives a skip mounting a fresh element too.
  */
 function atPreloadFloor(w: Room): boolean {
-	const m = w.master;
+	const m = w.stage;
 	if (!m) return false;
 	const d = m.decoded;
 	// FALSE deliberately: fail toward measuring audio rather than toward excusing an unreadable state.
@@ -1025,14 +1025,14 @@ function atPreloadFloor(w: Room): boolean {
  * gestureless one.
  */
 function autoplayRefused(w: Room): boolean {
-	return w.master?.paused === true && atPreloadFloor(w);
+	return w.stage?.paused === true && atPreloadFloor(w);
 }
 
 /** I4 · the lyrics active index is consistent with currentTime. */
 async function checkI4(w: Room, lastInput: InputName): Promise<Violation | null> {
 	const reloaded = tvReloads !== lastI4Reloads;
 	lastI4Reloads = tvReloads;
-	if (!w.master) return skip('I4', 'no master element on stage to measure');
+	if (!w.stage) return skip('I4', 'no element playing on stage to measure');
 	if (autoplayRefused(w))
 		return skip(
 			'I4',
@@ -1074,7 +1074,7 @@ async function checkI4(w: Room, lastInput: InputName): Promise<Violation | null>
 	const idx = hits[0];
 	// The highlight is cued LEAD_SEC ahead of the playhead and the reel HOLDS a line through the gap until the
 	// next one starts, so the legal window for line i runs from its own start to the next line's start.
-	const cue = w.master.currentTime + LEAD_SEC;
+	const cue = w.stage.currentTime + LEAD_SEC;
 	const start = doc.lines[idx].start;
 	const nextStart = idx + 1 < doc.lines.length ? doc.lines[idx + 1].start : Number.POSITIVE_INFINITY;
 	const TOL = 1.0; // the reel interpolates from the server anchor; it is allowed to be a beat off
@@ -1083,10 +1083,10 @@ async function checkI4(w: Room, lastInput: InputName): Promise<Violation | null>
 		return violation(
 			'I4',
 			'the lyrics highlight is on a line whose window does not contain the playhead',
-			`curLine=${JSON.stringify(w.tv.curLine)} → line ${idx} [${start}, ${nextStart}); currentTime=${w.master.currentTime.toFixed(2)} (cue ${cue.toFixed(2)})`,
+			`curLine=${JSON.stringify(w.tv.curLine)} → line ${idx} [${start}, ${nextStart}); currentTime=${w.stage.currentTime.toFixed(2)} (cue ${cue.toFixed(2)})`,
 			`cue within [${(start - TOL).toFixed(2)}, ${(nextStart + TOL).toFixed(2)}]`,
-			w.master.paused === true
-				? `the master is PAUSED at ${w.master.currentTime.toFixed(2)} (decoded ${w.master.decoded}) while the server says isPlaying=${w.srv.playback?.isPlaying} — the stage is following the room's intent, not a playhead that is moving`
+			w.stage.paused === true
+				? `the stage element is PAUSED at ${w.stage.currentTime.toFixed(2)} (decoded ${w.stage.decoded}) while the server says isPlaying=${w.srv.playback?.isPlaying} — the stage is following the room's intent, not a playhead that is moving`
 				: `server positionSec=${w.srv.playback?.positionSec}, lead ${LEAD_SEC}s`
 		);
 	}
@@ -1096,27 +1096,27 @@ async function checkI4(w: Room, lastInput: InputName): Promise<Violation | null>
 /**
  * I6 · decoded bytes climbing whenever the UI claims to be playing.
  *
- * THE GATE IS THE ROOM'S CLAIM, NOT `master.paused`: keying on the element's own `paused` makes the check skip
+ * THE GATE IS THE ROOM'S CLAIM, NOT `stage.paused`: keying on the element's own `paused` makes the check skip
  * itself in the one state worth catching — server says isPlaying, phones render a playing transport, and the
  * element sits paused at 0 with only its preload burst decoded.
  */
 async function checkI6(w: Room): Promise<Violation | null> {
 	const roomClaimsPlaying = w.srv.playback?.isPlaying === true && !!w.current;
 	if (!roomClaimsPlaying) return skip('I6', 'the room does not claim to be playing, so it claims nothing about audio');
-	if (!w.master) return skip('I6', 'no master element mounted to measure');
-	if (w.master.decoded === null) return skip('I6', 'this build exposes no webkitAudioDecodedByteCount');
+	if (!w.stage) return skip('I6', 'no stage element mounted to measure');
+	if (w.stage.decoded === null) return skip('I6', 'this build exposes no webkitAudioDecodedByteCount');
 	if (autoplayRefused(w)) {
 		return skip(
 			'I6',
 			'gestureless, before the tap: the browser refused autoplay (paused, decoder still at its preload floor) — exactly what a real TV does before someone taps it, so nothing about the decoder is testable yet'
 		);
 	}
-	const before = { decoded: w.master.decoded, t: w.master.currentTime, src: w.master.src, paused: w.master.paused };
+	const before = { decoded: w.stage.decoded, t: w.stage.currentTime, src: w.stage.src, paused: w.stage.paused };
 	const reloads = tvReloads;
 	// THE MEASUREMENT INTERVAL. A dwell on purpose: see DECODE_GAP_MS.
 	await sleep(DECODE_GAP_MS);
 	const after0 = await readTv(tv);
-	const { master: m2 } = pickMaster(after0.rows, w.curMedia?.instrumentalRef);
+	const { stage: m2 } = pickStage(after0.rows, w.curMedia?.instrumentalRef);
 	if (!m2 || m2.src !== before.src) return skip('I6', 'the song changed between the two samples');
 	if (tvReloads !== reloads)
 		return skip('I6', "the TV's stall watchdog reloaded the song between the two samples, restarting its decoder");
@@ -1135,7 +1135,7 @@ async function checkI6(w: Room): Promise<Violation | null> {
 		return violation(
 			'I6',
 			'the room claims to be playing but the DECODER consumed nothing — the room is silent',
-			`decoded ${before.decoded} → ${m2.decoded} over ${DECODE_GAP_MS}ms; master.paused ${before.paused} → ${m2.paused}, currentTime ${before.t.toFixed(2)} → ${m2.currentTime.toFixed(2)}, readyState=${m2.readyState}`,
+			`decoded ${before.decoded} → ${m2.decoded} over ${DECODE_GAP_MS}ms; stage.paused ${before.paused} → ${m2.paused}, currentTime ${before.t.toFixed(2)} → ${m2.currentTime.toFixed(2)}, readyState=${m2.readyState}`,
 			'strictly more decoded bytes at the second sample',
 			`server isPlaying=true, currentEntryId=${w.current?.id}, positionSec=${w.srv.playback?.positionSec}. ` +
 				(m2.paused === true
@@ -1374,11 +1374,11 @@ function violationReport(v: Violation, world: Room): string {
 		`    server    rev=${world.srv.rev} currentEntryId=${world.srv.playback?.currentEntryId} isPlaying=${world.srv.playback?.isPlaying} positionSec=${world.srv.playback?.positionSec} keyShift=${world.srv.playback?.keyShift} guideLevel=${world.srv.playback?.guideLevel}`,
 		`    entries   ${(world.srv.entries ?? []).map((e) => `${e.id.slice(-6)}:${e.status}@${e.rotationSeq}`).join(' ') || '(none)'}`,
 		`    tv        nowSong=${JSON.stringify(world.tv.nowSong)} nowName=${JSON.stringify(world.tv.nowName)} attract=${world.tv.attract} curLine=${JSON.stringify(world.tv.curLine)} screen=${world.tv.screen}`,
-		`    master    ${
-			world.master
-				? `src=${world.master.src} paused=${world.master.paused} t=${world.master.currentTime.toFixed(2)} decoded=${world.master.decoded} err=${JSON.stringify(world.master.error)}`
+		`    stage    ${
+			world.stage
+				? `src=${world.stage.src} paused=${world.stage.paused} t=${world.stage.currentTime.toFixed(2)} decoded=${world.stage.decoded} err=${JSON.stringify(world.stage.error)}`
 				: 'none'
-		} (${world.masterHow})`,
+		} (${world.stageHow})`,
 		''
 	].join('\n');
 }
@@ -1424,7 +1424,7 @@ function summaryText(): string {
 /**
  * THE ONE GESTURE, DELIVERED AND KEPT. A real trusted tap with no `--autoplay-policy` flag, so this is still a
  * television. On a real TV the activation is STICKY across the auto-advance a skip triggers; headless mounts a
- * fresh <audio> per entry and does not always re-apply it, so the tap is RE-APPLIED — but only to a master
+ * fresh <audio> per entry and does not always re-apply it, so the tap is RE-APPLIED — but only to a stage element
  * still at its own preload floor, the state a sticky activation would already have cleared.
  *
  * `page.mouse.click` and nothing else: a synthetic `el.click()` is untrusted and grants no user activation.
@@ -1432,10 +1432,10 @@ function summaryText(): string {
  * Only the FIRST tap enters the sequence, so a replay stays faithful; the rest are silent recovery.
  */
 async function maybeDeliverTap(world: Room): Promise<void> {
-	if (!world.master || !world.current) return;
+	if (!world.stage || !world.current) return;
 	if (world.srv.playback?.isPlaying !== true) return;
-	// Nothing to do once this master is genuinely playing (decoder past its floor).
-	if (tapped && !(world.master.paused === true && atPreloadFloor(world))) return;
+	// Nothing to do once this stage element is genuinely playing (decoder past its floor).
+	if (tapped && !(world.stage.paused === true && atPreloadFloor(world))) return;
 	await tv.mouse.click(960, 540);
 	if (!tapped) {
 		tapped = true;
@@ -1452,10 +1452,10 @@ async function maybeDeliverTap(world: Room): Promise<void> {
 	const deadline = Date.now() + TAP_SETTLE_MS;
 	const wantRef = world.curMedia?.instrumentalRef;
 	while (Date.now() < deadline) {
-		const { master } = pickMaster((await readTv(tv)).rows, wantRef);
-		if (master && master.decoded !== null) {
-			const floor = preloadFloor.get(master.src);
-			if (floor === undefined || master.decoded > floor) return;
+		const { stage } = pickStage((await readTv(tv)).rows, wantRef);
+		if (stage && stage.decoded !== null) {
+			const floor = preloadFloor.get(stage.src);
+			if (floor === undefined || stage.decoded > floor) return;
 		}
 		await sleep(100);
 	}
@@ -1569,10 +1569,7 @@ async function fuzzRun(world: World, testInfo: TestInfo, seed: number, inputs: n
 			// Bounded: a room that never starts is a finding the loop reports, not a reason to hang here.
 			const deadline = Date.now() + FIRST_PLAYBACK_MS;
 			let opening = await readRoom();
-			while (
-				Date.now() < deadline &&
-				!(opening.current && opening.srv.playback?.isPlaying === true && opening.master)
-			) {
+			while (Date.now() < deadline && !(opening.current && opening.srv.playback?.isPlaying === true && opening.stage)) {
 				await maybeStartIntro();
 				await sleep(250);
 				opening = await readRoom();

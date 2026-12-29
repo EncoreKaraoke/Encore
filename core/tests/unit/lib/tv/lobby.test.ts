@@ -1,7 +1,7 @@
 // The line between songs, from a TvSnapshot alone (T-02, T-13 and the header read these).
 import { test, expect } from 'bun:test';
 import type { TvSnapshot, TvTurn } from '$lib/contract';
-import { boxLineOf, groupsOf, lineTotal, namesOf, thenTotal } from '$lib/tv/lobby/lobby';
+import { boxLineOf, lineTotal, namesOf, thenTotal } from '$lib/tv/lobby/lobby';
 
 const people: TvSnapshot['people'] = {
 	priya: { firstName: 'Priya', slot: 2 },
@@ -47,9 +47,4 @@ test('the box line: the maker first, words this build knows, no alarm', () => {
 		text: 'New songs on hold'
 	});
 	expect(boxLineOf([{ id: '1', key: 'box.unknown' }])).toBeNull();
-});
-
-test('groups of a fixed size, the last one short', () => {
-	expect(groupsOf([1, 2, 3, 4, 5, 6, 7], 3)).toEqual([[1, 2, 3], [4, 5, 6], [7]]);
-	expect(groupsOf([], 3)).toEqual([]);
 });
