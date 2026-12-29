@@ -90,6 +90,23 @@ test('#4538, #6329: a seek past the end parks the song a second before it, pause
 	expect(state.playback.currentEntryId).toBe('q2');
 });
 
+test('#6344: paused in the last second, the TV’s ended waits; the Play after it ends the song, never starts it over', () => {
+	const { state, deps } = harness();
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q2', 'm2') });
+	handlePlayerCommand({ cmd: 'play' }, deps);
+	handleTelemetry({ entryId: 'q1', positionSec: 99.5, headRev: state.headRev }, deps);
+	handlePlayerCommand({ cmd: 'pause' }, deps);
+	expect(state.playback).toMatchObject({ currentEntryId: 'q1', isPlaying: false });
+	// The TV's element ended before the pause reached it, and says so under the pause (stageAudio.ts).
+	handleTelemetry({ entryId: 'q1', positionSec: 100, ended: true, headRev: state.headRev }, deps);
+	expect(state.playback.currentEntryId).toBe('q1');
+	// The Play: the TV, its file played out, says `ended` again instead of playing it from 0 (#6344), and the song ends.
+	handlePlayerCommand({ cmd: 'play' }, deps);
+	handleTelemetry({ entryId: 'q1', positionSec: 100, ended: true, headRev: state.headRev }, deps);
+	expect(state.playback.currentEntryId).toBe('q2');
+});
+
 // D-02: on someone else's song the transport is the `playback` room control, open unless the room's host locked it.
 test('a locked `playback` refuses seek and pause on someone else’s song; only the sender hears it', () => {
 	const { state, deps, published } = harness();
