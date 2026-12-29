@@ -14,9 +14,9 @@
 // drawer card's Playback buttons send (`transportTap`, `sendPlayerCommand`). The buttons themselves, their toasts
 // and their locks are room-controls.spec's (H-05).
 //
-// THE PHONE'S SPELLED CLOCK IS ON THE DRAWER'S SONG CARD (`/now`): the Now bar carries a progress hairline and a
-// time left, the card the elapsed readout ("Paused · 0:04" while paused). `phoneElapsed` below therefore reads a
-// surface its caller has to open first.
+// THE PHONE'S CLOCK IS ON NOW'S SONG CARD (`/now`): a progress bar and the time left. Paused, it says who paused
+// ("Paused by Alex") instead of a clock, so `phoneElapsed` below works elapsed out from those two, on a surface its
+// caller has to open first.
 import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { openBrowseFromHome, transportTap } from '../../world/actors';
@@ -48,10 +48,9 @@ async function openCard(phone: Page): Promise<void> {
 	await phone.locator(CARD).waitFor({ state: 'visible', timeout: 15_000 });
 }
 
-/** The rendered elapsed side rounds DOWN, so "0:04" means at least 4s and less than 5s. A paused card reads
- *  "Paused · 0:04" (`t.drawer.pausedAt`), so the clock is the text after the last space. */
+/** "3:21" or the time left's "−3:21" (`formatRemaining`, rounded UP) in seconds. */
 function parseClock(raw: string | null): number | null {
-	const text = raw?.trim().split(/\s/).pop();
+	const text = raw?.trim().replace(/^[−-]/, '');
 	if (!text) return null;
 	const parts = text.split(':').map(Number);
 	if (parts.some((p) => !Number.isFinite(p))) return null;
@@ -61,13 +60,23 @@ function parseClock(raw: string | null): number | null {
 }
 
 /**
- * The elapsed clock on the drawer's song card, the first of its `.time` pair (the second is the time left). It opens
- * the card when it is not up, and otherwise stays a bare read, because its caller polls it.
+ * Elapsed on Now's song card, worked out from the progress bar's fraction and the time left, because a paused Now
+ * spells who paused ("Paused by Alex"), not a clock: elapsed = left · p / (1 − p). It opens the card when it is not
+ * up, and otherwise stays a bare read, because its caller polls it.
  */
 async function phoneElapsed(phone: Page): Promise<{ text: string | null; seconds: number | null }> {
 	if ((await phone.locator(CARD).count()) === 0) await openCard(phone);
-	const text = await phone.locator(`${CARD} .time span`).first().textContent();
-	return { text, seconds: parseClock(text) };
+	const leftText = await phone.locator(`${CARD} .time .left`).first().textContent();
+	const p = Number(
+		await phone
+			.locator(`${CARD} .prog i`)
+			.first()
+			.evaluate((el) => (el as HTMLElement).style.getPropertyValue('--p'))
+	);
+	const left = parseClock(leftText);
+	const text = `left=${leftText?.trim()} p=${p}`;
+	if (left === null || !Number.isFinite(p) || p >= 1) return { text, seconds: null };
+	return { text, seconds: (left * p) / (1 - p) };
 }
 
 /**
