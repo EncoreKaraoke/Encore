@@ -213,7 +213,7 @@
 	<h1 tabindex="-1">{one.status === 'gone' ? p.page.goneHeading : (pl?.name ?? '')}</h1>
 {/snippet}
 
-<main data-screen="G-13" class="g13" class:cv={canvas}>
+<main data-screen="G-13" class="g13" class:cv={canvas} class:ed={editing}>
 	<div class="top" data-region="page-header">
 		{#if editing && canvas}
 			<!-- Wide (spot-playlist-edit): Edit order is a page of its own; its Back leaves the mode, as Done does. -->
@@ -499,6 +499,10 @@
 		line-height: var(--enc-font-line-height-tight);
 		letter-spacing: normal;
 		overflow-wrap: anywhere;
+	}
+	/* Edit order's rows bring their own line; here the inset one stands for it. */
+	.cv.ed .rows :global(.row) {
+		border-top: 0;
 	}
 	.cv .rows li + li::before {
 		content: '';
