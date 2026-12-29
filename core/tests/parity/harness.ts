@@ -435,10 +435,11 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	),
 	// H-10: the Room settings page under Feature a crate is C-01's and H-04's, whose own pairs compare it (the
 	// prototype draws its settings pages in `.crsplit`, the area list beside the page). Its tiles' "N ready" counts the
-	// songs ready now, as Discover's (#3926, #5806), so Belters and Duets read one less than app.js's readyCount.
+	// songs ready now, as Discover's (#3926, #5806), so Belters and Duets read one less than app.js's readyCount. Only
+	// that caption is masked (the tiles neither pressed nor waiting); "Featured" and "Needs 3" still compare (#5830).
 	'H-10': {
-		proto: ['.scr > .crsplit', '.btile[data-act="feature"] small'],
-		app: ['.room[data-screen]', 'ul.tiles .caption']
+		proto: ['.scr > .crsplit', '.btile[data-act="feature"][aria-pressed="false"]:not([disabled]) small'],
+		app: ['.room[data-screen]', 'ul.tiles .tile[aria-pressed="false"]:not([aria-disabled]) .caption']
 	},
 	// G-04 (G-04-AT-04): the prototype's password help is not shipped. Log in is off while a field is empty, with its
 	// reason under it (§4, `join.login.needBoth`), where the prototype has no off state: the button masked, the reason
