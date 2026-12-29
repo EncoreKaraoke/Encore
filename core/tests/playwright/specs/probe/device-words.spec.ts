@@ -25,8 +25,8 @@ test.describe('previewed', () => {
 
 		await page.goto('/you/account');
 		const account = centre(page, 'G-31');
-		await expect(account.getByText('Kept on this device')).toBeVisible();
 		await expect(account.getByText('Keep me on this device')).toBeVisible();
+		await expect(account.getByText('Log out on this device')).toBeVisible();
 		await expect(account).not.toContainText(/phone/i);
 		await shot(page, 'device-account-1180x820');
 	});

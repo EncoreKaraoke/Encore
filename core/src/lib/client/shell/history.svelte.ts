@@ -187,9 +187,6 @@ export const openAddScreenRow = (on: boolean): void =>
 /** C-09 from People (ENC-NGSET-090): Screens, pushed, with Add a screen open in its row; Back returns to People. */
 export const openAddScreen = (): void => void goto('/room/screens', { state: { addScreen: true } });
 
-/** G-31 → G-32: the password sheet over Account, a shallow `/you/account/password` entry (AR-32). */
-export const openPasswordSheet = (): void => pushState('/you/account/password', { sheet: 'password' });
-
 /** ENC-NGBE-090: the phone has no drawer. The song and the line are Now (ENC-NGNOW-001/003), and On deck its own page
  *  at `/now/deck` (G-23), each pushed; on that page already, nothing happens. */
 function pushNow(at: DrawerPart): void {

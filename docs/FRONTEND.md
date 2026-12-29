@@ -3021,53 +3021,47 @@ sheet, its `…/add-all` routes and its fixture state; G-16's parity pairs are t
 
 ### Account (G-31)
 
-`src/lib/client/you/Account.svelte` at `/you/account` (ENC-YOU-131).
+`src/lib/client/you/Account.svelte` at `/you/account` (ENC-YOU-131, ENC-NGSET-011, settings.md `account`).
 
-- **The page:** Back and "Account" (focused on arrival), the state plate (tonight only as the dashed hint; kept, or
-  kept with a login, as the ok plate; one sentence, `role="status"`), then the Keep group: Keep me on this phone, the
-  password row (Log in on other phones, or Change password, with no value, since the plate says "Password set") and, with a login, Sign out other phones;
-  then, on a kept phone, a flat group of Log out on this phone and Delete your history, each asked in its row (G-37). The
-  plate reads "Tonight only · playlists go when you leave", "Kept on this phone" or "Password set" (R5-41). Not kept,
-  the password row is dimmed with no footnote (R5-42): it stays focusable, reads "Turn on Keep me on this phone first"
-  as its description, and a tap toasts that and opens nothing (lean P3, SettingsRow's `tapReason`).
-- **Keep me on this phone** saves on change through C13 (Saving…, ✓ Saved, or rolled back with Couldn't save; a
-  second tap on the row is the retry, with no Try again, the #4980 ruling). On is
-  `POST /api/me/keep`; off asks first (`confirmOff`, the S-06 danger confirm "Forget you on this phone?"), because
-  `DELETE /api/me/keep` deletes the person, its login, nights and playlists with no Undo (DL-E-04). Cancel sends
-  nothing and the switch stays on. Each answers the whole `MeView`, applied as one `me.patch` (DL-E-02).
-- **Sign out other phones** confirms, then `DELETE /api/me/sessions/others` and "Other phones signed out."; no history
-  entry. A refusal keeps the confirm open with its plate: "Too many tries. Wait a minute." for `rate_limited` (S-06's
-  plate for any confirm), else Couldn't save.
-- **Offline:** nothing is sent or queued. Turning Keep on shows the row's error and the toast "Reconnecting… try again
-  in a moment"; turning it off opens the Forget-me confirm waiting, as S-06's do; Sign out waits disabled.
-- **C13's toggle `confirmOff`** (SettingsRow): asks first before turning off, the switch on until yes; any toggle that
-  can't be undone can use it.
-- shortcut: AT-04's parity pairs run once G-29's switch PR serves `/you` unpreviewed.
+- **The page:** Back and "Account" (focused on arrival), then one flat group with no title and no state plate: Keep me
+  on this phone; with a login, Username; Password (its value "Set" with a login); with a login, Sign out other phones.
+  Then, on a kept phone, a flat group of Log out on this phone and Delete your history (G-37). Not kept, the Password
+  row is dimmed with no footnote (R5-42): it stays focusable, reads "Turn on Keep me on this phone first" as its
+  description, and a tap toasts that and opens nothing (lean P3, SettingsRow's `tapReason`).
+- **Every ask is in its row** (AT-SET-27, NG-069; `SettingsConfirmRow`, one open at a time), with Cancel first and
+  focused, and no sheet or history entry. Esc or Cancel puts the row back with focus on it.
+- **Keep me on this phone** is `SettingsConfirmRow`'s switch (`toggle`). On is `POST /api/me/keep` at once; off asks
+  "Forget you on this phone?" with Forget me, because `DELETE /api/me/keep` deletes the person, its login, nights and
+  playlists with no Undo (DL-E-04). A second tap while on is on its way is ignored (#4973). Each answers the whole
+  `MeView`, applied as one `me.patch` (DL-E-02); a refusal toasts Too many tries or Couldn't save and the switch stays.
+- **Username** is `SettingsFieldRow` with its `proof`: a tap edits the username in its row, with Current password
+  under it, and Save sends `PUT /api/me/password { username, currentPassword }` ("Username changed"). Changing a login
+  still needs its password (DL-BLD-42). A name that isn't 3-24 letters, numbers or _ is said in the row with nothing
+  sent; taken, a wrong password (cleared and focused) and Too many tries are said in the row, which stays open.
+- **Sign out other phones** asks "Sign out your other phones?" with Sign them out, then
+  `DELETE /api/me/sessions/others` and "Other phones signed out."; a refusal toasts Too many tries or Couldn't save.
+- **Offline:** nothing is sent or queued; each tap toasts "Reconnecting… try again in a moment".
 
-### Set or change password (G-32)
+### Password (G-32)
 
-`src/lib/client/you/PasswordSheet.svelte` and `UsernameSheet.svelte` (ENC-YOU-132), mounted by G-31; the checks are
-`password.ts` (unit-tested).
+`src/lib/client/you/PasswordPage.svelte` at `/you/account/password` (ENC-YOU-132, ENC-NGSET-011, settings.md
+`password`), a page under Account; the checks are `password.ts` (unit-tested).
 
-- **Opening:** G-31's password row pushes `/you/account/password` (`sheet: 'password'`); a cold load of that URL
-  renders G-31 and opens the sheet in place once the phone is known to be kept, else it is G-31 at `/you/account`.
-  Closing takes the entry back (a cold one gives it back to `/you/account`), and the fields go with the sheet.
-- **No login yet:** Username (3-24 letters, numbers or _, with its count), Password and Type it again; Save password
-  sends `PUT /api/me/password { username, password }` and toasts "Password set. Log in as {username} on any phone.",
-  the username just set (the #4980 ruling).
-- **With a login:** the Username row (C13) with the current username, then Current password and the new one twice;
-  Save sends `{ password, currentPassword }`, the server signs out the other phones, and the toast says so. The row's
-  Change opens the **Username sheet** on the same URL (Back returns to the password sheet): Username and Current
-  password, `{ username, currentPassword }`, "Username changed". Back from it, by Save, × or the browser, puts focus on
-  the Username row's Change.
+- **The page:** Back and "Password" (focused on arrival), the fields and a full-width Save. Back, and a save, return
+  to Account (the entry before when it is Account, else in this one's place), and the fields go with the page. A phone
+  that isn't kept has no password to set, so it lands on Account.
+- **No login yet:** Username (3-24 letters, numbers or _, with its count), New password and Type it again; Save sends
+  `PUT /api/me/password { username, password }` and toasts "Password set. Log in as {username} on any phone.", the
+  username just set (the #4980 ruling).
+- **With a login:** Current password, then the new one twice; Save sends `{ password, currentPassword }`, the server
+  signs out the other phones, and the toast says so. The username is changed in its row on Account. Type it again
+  stays, beyond the spec's one field, since a mistyped new password would lock the login out on other phones.
 - **Checks first:** under 8 is "That password is too short", two different ones "The two don't match", each on the
-  plate, scrolled into view and in Password's description, with Password focused; a username that isn't 3-24 letters, numbers or _ is said under the field. Nothing is
-  sent for any of them.
+  plate, scrolled into view and in New password's description, with it focused; a username that isn't 3-24 letters,
+  numbers or _ is said under the field. Nothing is sent for any of them.
 - **Refusals:** a taken username (409) under Username; a wrong current password (401 `bad_login`) under Current
-  password, which is cleared and focused; `rate_limited` on the plate; anything else Couldn't save, the sheet kept.
-- **Offline**, Save waits disabled with "Changes wait until you're back."; a password is never queued or stored.
-- shortcut: tablet and wide are phase 5's; AT-04's parity pairs (and `?state=kept` / `login`) wait for the parity
-  harness to join a phone, so the probe reaches those states through the real routes.
+  password, which is cleared and focused; `rate_limited` on the plate; anything else Couldn't save, the page kept.
+- **Offline**, Save is dimmed and a tap toasts why; a password is never queued or stored.
 
 ### Profile (ENC-NGSET-011)
 

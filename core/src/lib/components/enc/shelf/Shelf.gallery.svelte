@@ -5,15 +5,13 @@
 </script>
 
 <script lang="ts">
-	// Every C3 state (02 C3): the lead crate (host caption, See all, ⋯), a neutral caption, a bare shelf, one row on
+	// Every C3 state (02 C3): the lead crate (host caption, See all, the cog), a neutral caption, a bare shelf, one row on
 	// wide with a repeat from higher up hidden (C-SHELF-03), the error line, and an
 	// empty shelf, which renders nothing. Song names are sample data, not UI copy.
 	import { t } from '$lib/copy';
 	import type { SongView } from '$lib/party/types';
-	import type { CrateSummary } from '$lib/contract';
-	import ShelfMenu from '$lib/client/discover/ShelfMenu.svelte';
 	import Host from '../icons/Host.svelte';
-	import More from '../icons/More.svelte';
+	import Settings from '../icons/Settings.svelte';
 	import Star from '../icons/Star.svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import SongCard from '../song-card/SongCard.svelte';
@@ -73,18 +71,6 @@
 	const seen = seenAbove([{ songs: crate }, { songs: loves }, { songs: tonight }]);
 	const added = new SvelteSet<string>();
 	let retried = $state(0);
-	// The lead crate as the room sends it (fixture data).
-	const BELTERS: CrateSummary = {
-		id: 'belters',
-		name: TITLE.lead,
-		phase: null,
-		hidden: false,
-		order: 0,
-		count: 8,
-		readyCount: 8,
-		readyNow: 7,
-		featured: true
-	};
 </script>
 
 {#snippet card(s: SongView)}
@@ -92,9 +78,8 @@
 {/snippet}
 
 {#snippet crateMenu()}
-	<button type="button" class="menu" aria-haspopup="menu" aria-label={t.discover.shelfMore(TITLE.lead)}>
-		<More aria-hidden="true" />
-	</button>
+	<!-- ENC-NGRM-002: the phone's cog, which pushes the shelf's options. -->
+	<a class="menu" href="#C3" aria-label={t.discover.shelfOptions(TITLE.lead)}><Settings aria-hidden="true" /></a>
 {/snippet}
 
 <div data-state="lead-crate">
@@ -110,32 +95,6 @@
 		card={card}
 	/>
 </div>
-<!-- H-10 §3: ⋯ opened, its menu inline under the heading, as Discover's `leadPanel`. -->
-<div data-state="lead-crate-menu">
-	<Shelf
-		id="featured-crate"
-		title={TITLE.lead}
-		caption={t.chips.tag.pickedBy('Alex')}
-		captionIcon={Star}
-		songs={crate.slice(0, 4)}
-		seeAll={SEE_ALL}
-		menu={crateMenu}
-		panel={leadPanel}
-		layout="rail"
-		card={card}
-	/>
-</div>
-{#snippet leadPanel()}
-	<ShelfMenu
-		crates={[BELTERS]}
-		featuredId={BELTERS.id}
-		locked={false}
-		offline={false}
-		onfeature={() => {}}
-		onlocked={() => {}}
-		onclose={() => {}}
-	/>
-{/snippet}
 <!-- The lead crate the host picked but didn't feature: the host icon (Discover's `lead.featured`). -->
 <div data-state="lead-crate-picked">
 	<Shelf
@@ -198,15 +157,11 @@
 		padding-inline: calc(var(--enc-space-base) - var(--enc-space-md));
 	}
 	.menu {
-		appearance: none;
 		width: var(--enc-size-tap-min);
 		height: var(--enc-size-tap-min);
 		display: grid;
 		place-items: center;
-		border: 0;
-		background: transparent;
-		color: var(--enc-color-text-primary);
-		cursor: pointer;
+		color: var(--enc-color-text-secondary);
 	}
 	.menu :global(svg) {
 		width: var(--enc-size-icon-sm);

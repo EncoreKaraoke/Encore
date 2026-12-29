@@ -6,6 +6,7 @@
 // No (client) screen links into /turn yet outside a turn's own moments, so the test puts a plain link on the page.
 import { test, expect } from '../../world/fixtures';
 import { withTurn } from '../../world/turns';
+import { endNightRow } from '../../world/exits';
 import { en } from '$lib/copy/en';
 import type { Page } from '@playwright/test';
 
@@ -29,9 +30,6 @@ async function follow(page: Page, href: string): Promise<void> {
 	await page.waitForURL((url) => url.pathname === href);
 	expect(await page.evaluate(() => (window as { testFollow?: string }).testFollow)).toBe(href);
 }
-const ACCOUNT = '[data-screen="G-31"]';
-/** Account's Keep me on this phone, on: turning it off asks first (S-06). */
-const keepOff = (page: Page) => page.locator(ACCOUNT).getByRole('switch', { name: en.you.account.keep });
 
 test('QA-11, AR-31: a joined phone that goes to /join is sent home, and Back and Forward never show it', async ({
 	world
@@ -106,26 +104,26 @@ test('AR-33: opening Now pushes its entry, and Back leaves it', async ({ world }
 test('AR-34: a confirm adds no history entry, and Back closes it without leaving the page', async ({ world }) => {
 	test.setTimeout(120_000);
 	const { page, worker } = await withTurn(world, 'Di', { waiting: true });
-	// ENC-NGSET-011: Leave asks in its row now; Account's Keep me off is a confirm sheet, on a kept phone (kept before
-	// the load, so the page knows it).
-	expect((await page.request.post('/api/me/keep', { data: {} })).ok()).toBe(true);
+	// ENC-NGSET-011 and ENC-NGSET-008: Leave, Account's asks and Stop being host are in their rows now; the Room
+	// sheet's End the night is a confirm sheet.
 	// Reached in the app, as a phone reaches any page: the entry under it is the app's own, so Back is the app's.
 	await page.goto('/you');
 	await follow(page, '/turn');
 	await expect(page.locator('[data-region="turn"], [data-stand-in="turn"]').first()).toBeVisible();
-	await follow(page, '/you/account');
-	await expect(page.locator(`${ACCOUNT} h1`)).toBeFocused({ timeout: 15_000 });
+	await follow(page, '/now');
+	await page.locator('[data-room-row]').click();
+	await expect(endNightRow(page)).toBeVisible();
 	await worker.stop();
 	const url = page.url();
 	const before = await length(page);
-	await keepOff(page).click();
+	await endNightRow(page).click();
 	await expect(page.getByRole('alertdialog')).toBeVisible();
 	expect(await length(page)).toBe(before);
 	await page.goBack();
 	await expect(page.getByRole('alertdialog')).toHaveCount(0);
 	expect(page.url()).toBe(url);
-	await expect(page.locator(ACCOUNT)).toBeVisible();
-	await keepOff(page).click();
+	await expect(endNightRow(page)).toBeVisible();
+	await endNightRow(page).click();
 	await expect(page.getByRole('alertdialog')).toBeVisible();
 	await page.getByRole('alertdialog').getByRole('button', { name: en.state.cancel, exact: true }).click();
 	await expect(page.getByRole('alertdialog')).toHaveCount(0);

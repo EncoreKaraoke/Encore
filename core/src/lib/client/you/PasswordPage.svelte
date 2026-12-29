@@ -1,40 +1,54 @@
-<!-- G-32 Set or change password (D-34, DL-BLD-42): a sheet over G-31 at `/you/account/password`. No login yet: a
-  username and the password twice, sent together, since a login is both. With one: the Username row (its own sheet),
-  then Current password and the new one twice. Checked here first (8 or more, the two the same), then one same-origin
-  `PUT /api/me/password`; the fields live only in this sheet, so closing clears them. Never sent or kept offline.
-  shortcut: tablet and wide are phase 5's; the parity pairs run once the parity harness joins a phone. -->
+<!-- G-32 Password (D-34, DL-BLD-42, ENC-NGSET-011 `password`): a page under Account at `/you/account/password`. No
+  login yet: a username and the new password twice, sent together, since a login is both. With one: Current password
+  and the new one twice. Checked here first (8 or more, the two the same), then one same-origin `PUT /api/me/password`;
+  the fields live only in this page, so leaving clears them. Never sent or kept offline. A phone that isn't kept has no
+  password to set, so it lands on Account. -->
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { onMount, tick } from 'svelte';
+	import { afterNavigate, goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
 	import { PASSWORD_MAX, PASSWORD_MIN, USERNAME_MAX, type MeView } from '$lib/party/phone-view';
 	import { api } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';
+	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
 	import { Label } from '$lib/components/ui/label';
 	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
-	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
-	import SheetActions from '$lib/components/enc/sheet/SheetActions.svelte';
-	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import AlertIcon from '$lib/components/enc/icons/Alert.svelte';
+	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
+	import { focusPageHeading } from '$lib/components/enc/page-heading';
+	import { hasAppEntryBefore } from '$lib/client/shell/back';
+	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 	import { passwordProblem, refusalOf, usernameOf } from './password';
 	import { hereAll } from '$lib/client/wide/here';
 
-	let {
-		onclose,
-		onusername,
-		fromUsername = false
-	}: { onclose: () => Promise<void>; onusername: () => void; fromUsername?: boolean } = $props();
-	let userRow = $state<HTMLElement | null>(null);
-	const initialFocus = () => (fromUsername ? userRow?.querySelector<HTMLElement>('a, button') : null);
 	const p = $derived(hereAll(t.you.password));
 	const u = t.you.username;
+	const ACCOUNT = '/you/account';
 
-	// Fixed for the sheet's life: a set that succeeds closes it.
-	const hasLogin = !!party.me?.hasLogin;
-	const name = party.me?.name ?? '';
+	const hasLogin = $derived(!!party.me?.hasLogin);
 	const online = $derived(party.connection === 'online');
+
+	// Back: to Account, the entry before when it is Account, else in this one's place.
+	let fromAccount = false;
+	afterNavigate((nav) => {
+		fromAccount = nav.type !== 'enter' && nav.from?.url.pathname === ACCOUNT;
+	});
+	async function back(): Promise<void> {
+		if (fromAccount && hasAppEntryBefore()) {
+			const gone = new Promise((done) => addEventListener('popstate', () => setTimeout(done), { once: true }));
+			history.back();
+			await gone;
+		} else await goto(resolve(ACCOUNT), { replaceState: true });
+	}
+	onMount(() => focusPageHeading());
+	// Only a kept phone has a password to set (Account dims the row until then).
+	$effect(() => {
+		if (party.me && !party.me.kept) void goto(resolve(ACCOUNT), { replaceState: true });
+	});
 
 	let username = $state('');
 	let current = $state('');
@@ -50,7 +64,6 @@
 	let currentEl = $state<HTMLInputElement | null>(null);
 
 	const focus = async (el: HTMLInputElement | null) => (await tick(), el?.focus());
-	/** The plate is drawn under the fields: on a short screen it'd sit under the footer, so it is brought into view (#5362). */
 	async function showPlate(p: NonNullable<typeof plate>, el: HTMLInputElement | null): Promise<void> {
 		plate = p;
 		await focus(el);
@@ -62,15 +75,16 @@
 		plate = null;
 		userError = null;
 		wrongCurrent = false;
-		const login = hasLogin ? null : usernameOf(username);
-		if (!hasLogin && !login) {
+		const had = hasLogin;
+		const login = had ? null : usernameOf(username);
+		if (!had && !login) {
 			userError = 'invalid';
 			return void focus(userEl);
 		}
 		const problem = passwordProblem(pw1, pw2);
 		if (problem) return void showPlate(problem, pw1El);
 		saving = true;
-		const body = hasLogin ? { password: pw1, currentPassword: current } : { username: login, password: pw1 };
+		const body = had ? { password: pw1, currentPassword: current } : { username: login, password: pw1 };
 		const res = await api.put<MeView>('/api/me/password', body);
 		saving = false;
 		if (!res.ok) {
@@ -89,23 +103,22 @@
 			return;
 		}
 		party.applyDelta({ type: 'me.patch', patch: res.data });
-		await onclose();
+		await back();
 		// Set names the username just made, which is what logs in, not the display name (the #4980 ruling on G-32).
-		toast.info(hasLogin ? p.doneChange : p.doneSet(res.data.username ?? login ?? name), { icon: Check });
+		toast.info(had ? p.doneChange : p.doneSet(res.data.username ?? login ?? ''), { icon: Check });
 	}
 </script>
 
-<ResponsiveSheet
-	open={true}
-	title={hasLogin ? t.you.account.changePw : p.titleSet}
-	size="auto"
-	data-screen="G-32"
-	data-region="sheet"
-	initialFocus={initialFocus}
-	onclose={() => void onclose()}
->
+<main data-screen="G-32" class="g32">
+	<div class="top" data-region="page-header">
+		<Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={() => void back()}
+			><Back aria-hidden="true" /></Button
+		>
+		<h1 tabindex="-1">{t.join.login.password}</h1>
+	</div>
+	<ScreenBanner />
+
 	<form
-		id="pw-form"
 		class="form"
 		novalidate
 		onsubmit={(e) => {
@@ -114,21 +127,6 @@
 		}}
 	>
 		{#if hasLogin}
-			<div data-region="username-row" bind:this={userRow}>
-				<SettingsRow
-					label={u.label}
-					helper={u.change}
-					control={{
-						kind: 'navigate',
-						href: '/you/account/password',
-						value: party.me?.username ?? '',
-						onnavigate: (e: MouseEvent) => {
-							e.preventDefault();
-							onusername();
-						}
-					}}
-				/>
-			</div>
 			<div class="field">
 				<Label for="pwC">{u.current}</Label>
 				<Input
@@ -174,7 +172,7 @@
 			</div>
 		{/if}
 		<div class="field">
-			<Label for="pw1">{t.join.login.password}</Label>
+			<Label for="pw1">{t.join.login.newPassword}</Label>
 			<Input
 				id="pw1"
 				variant="enc"
@@ -217,28 +215,40 @@
 				{/if}
 			</Alert>
 		{/if}
+		<Button type="submit" block loading={saving} loadingLabel={t.state.saving} offline={!online}
+			><Check aria-hidden="true" />{t.you.name.save}</Button
+		>
 	</form>
-	{#snippet footer()}
-		<SheetActions
-			primary={{
-				type: 'submit',
-				form: 'pw-form',
-				label: p.save,
-				icon: Check,
-				loading: saving,
-				loadingLabel: t.state.saving,
-				offline: !online
-			}}
-		/>
-	{/snippet}
-</ResponsiveSheet>
+</main>
 
 <style>
+	.g32 {
+		display: flex;
+		flex-direction: column;
+		gap: var(--enc-space-lg);
+		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
+		min-width: 0;
+	}
+	.top {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-sm);
+		min-height: var(--enc-size-tap);
+	}
+	h1 {
+		margin: 0;
+		min-width: 0;
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-bold);
+		font-stretch: condensed;
+		font-size: var(--enc-font-size-page-title);
+		line-height: var(--enc-font-line-height-tight);
+		outline: none;
+	}
 	.form {
 		display: grid;
 		gap: var(--enc-space-base);
 	}
-	/* showPlate's scroll lands on a whole pixel: a margin keeps the plate's last subpixel off the sheet's edge. */
 	.form :global(#pwPlate) {
 		scroll-margin-bottom: var(--enc-space-xs);
 	}
@@ -252,14 +262,14 @@
 		align-items: baseline;
 		gap: var(--enc-space-sm);
 	}
-	/* The prototype's `.field label`: body size and line, bold (not Label's own smaller size). */
+	/* The prototype's `.flab`: body size and line, bold (not Label's own smaller size). */
 	.field :global(label) {
 		font-size: var(--enc-font-size-phone-body);
 		line-height: var(--enc-font-line-height-body);
 		font-weight: var(--enc-font-weight-bold);
 		color: var(--enc-color-text-primary);
 	}
-	/* §3 and the prototype's `.inp`: action-high fields at the title size (at least 16 px, so iOS doesn't zoom).
+	/* §3 and the prototype's `.field`: action-high fields at the title size (at least 16 px, so iOS doesn't zoom).
 	  `.encore-field` outranks Input's own enc variant, which is a pill one tap high. */
 	.field :global(input.encore-field) {
 		box-sizing: border-box;
@@ -279,5 +289,23 @@
 		margin: 0;
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-status-error-fg);
+	}
+	/* Account's column: tablet centred, wide at the content column's left edge. */
+	@media (width >= 37.5em) {
+		.g32 {
+			width: 100%;
+			max-width: calc(var(--enc-size-phone) * 1.8 + var(--enc-space-base) * 2);
+			margin-inline: auto;
+		}
+	}
+	@media (width >= 64em) {
+		.g32 {
+			max-width: calc(var(--enc-size-phone) * 1.8 + var(--enc-space-xl) * 2);
+			margin-inline: 0;
+			padding-inline: var(--enc-space-xl);
+		}
+		h1 {
+			font-size: var(--enc-font-size-phone-display);
+		}
 	}
 </style>

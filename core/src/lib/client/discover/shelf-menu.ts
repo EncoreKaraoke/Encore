@@ -1,5 +1,5 @@
-// H-10 §3 (a), §5: whether a crate's item in Discover's shelf ⋯ is off, and why (#2782). Pure, so it is unit-tested;
-// ShelfMenu draws it.
+// H-10 §3 (a), §5: whether a crate's Feature switch is off, and why (#2782). Pure, so it is unit-tested;
+// ShelfOptions draws it.
 import type { CrateSummary } from '$lib/contract';
 import { t } from '$lib/copy';
 
