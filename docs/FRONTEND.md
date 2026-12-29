@@ -4081,7 +4081,8 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   the next line (`longGap`, from the song's start for the first) is drawn `instrumental`, with the engine's countdown.
   The countdown is `text.primary`, and the lines waiting under it take `text.secondary` (DL-BLD-171's duet step), so
   both clear TV-77's 4.5 : 1 over the stage. The time is a fixed-width box (its characters at tabular `1ch`), so a
-  tick repaints it and lays nothing out (TV-74).
+  tick repaints it and lays nothing out (TV-74). Outside a gap, T-04's solo lines before and after the current one take
+  `text.secondary` too (#6253, as DL-BLD-332), because `text.dim` measured 4.47 : 1 there. T-14's words stay `text.dim`.
 - **Outro and skips (#5676, DL-BLD-196, DL-BLD-197):** past the last line, an outro of 8 s or more to the song's
   `durationSec` (`gapsOf`, lyric-gaps.ts) is Instrumental too: the engine's `current` moves past the last line and its
   count runs to the end, so the row follows the last sung line, with no next row. The row reads the same whether or
