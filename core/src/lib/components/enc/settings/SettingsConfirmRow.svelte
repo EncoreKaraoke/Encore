@@ -12,6 +12,8 @@
 	import { slide } from 'svelte/transition';
 	import { motion } from '$lib/design/motion';
 	import SettingsSwitch from './SettingsSwitch.svelte';
+	import { kitWords } from '../kit-words';
+	import { tapOfflineSoon } from '../disclosure/tap-offline';
 
 	interface Props {
 		/** The row: "End the night", "Leave Maya's room". */
@@ -27,10 +29,14 @@
 		plain?: boolean;
 		/** A switch row (Keep me on this phone): on, a tap asks before `onconfirm` turns it off; off, a tap turns it on. */
 		toggle?: { on: boolean; onon: () => Promise<void> };
+		/** S-01 §6 (#6267): offline the row and its act are aria-disabled with the connection's reason, and a tap
+		 *  toasts it, so nobody is asked a question that can't be answered. Not a `fieldset` disable, which says nothing. */
+		offline?: boolean;
 	}
-	let { label, question, keep, act, onconfirm, plain = false, toggle }: Props = $props();
+	let { label, question, keep, act, onconfirm, plain = false, toggle, offline = false }: Props = $props();
 
 	const id = $props.id();
+	const why = kitWords().tapOffline;
 	const open = $derived(openId === id);
 	let row = $state<HTMLButtonElement | null>(null);
 	let safe = $state<HTMLButtonElement | null>(null);
@@ -46,6 +52,7 @@
 		row?.focus();
 	}
 	async function confirm(): Promise<void> {
+		if (offline) return tapOfflineSoon();
 		if (busy) return;
 		busy = true;
 		try {
@@ -56,6 +63,7 @@
 		}
 	}
 	async function tap(): Promise<void> {
+		if (offline) return tapOfflineSoon();
 		if (!toggle || toggle.on) return void (openId = id);
 		if (busy) return;
 		busy = true;
@@ -85,8 +93,14 @@
 			<button bind:this={safe} type="button" class="btn" aria-describedby="{id}-q" onclick={back} onkeydown={onkeydown}
 				>{keep}</button
 			>
-			<button type="button" class="btn danger" aria-busy={busy || undefined} onclick={confirm} onkeydown={onkeydown}
-				>{act}</button
+			<button
+				type="button"
+				class="btn danger"
+				aria-busy={busy || undefined}
+				aria-disabled={offline || undefined}
+				aria-describedby={offline ? `${id}-o` : undefined}
+				onclick={confirm}
+				onkeydown={onkeydown}>{act}</button
 			>
 		</div>
 	</div>
@@ -99,12 +113,15 @@
 		role={toggle ? 'switch' : undefined}
 		aria-checked={toggle?.on}
 		aria-busy={busy || undefined}
+		aria-disabled={offline || undefined}
+		aria-describedby={offline ? `${id}-o` : undefined}
 		data-confirm-row
 		onclick={tap}
 		><span class="l">{label}</span>{#if toggle}<span class="end"><SettingsSwitch on={toggle.on} off={false} /></span
 			>{/if}</button
 	>
 {/if}
+{#if offline}<span id="{id}-o" hidden>{why}</span>{/if}
 
 <style>
 	.row,
@@ -165,5 +182,11 @@
 	}
 	.btn.danger {
 		color: var(--enc-color-status-error-text);
+	}
+	/* Offline, as SettingsRow's soft row: secondary ink, and the tap says why. */
+	.row[aria-disabled='true'],
+	.btn[aria-disabled='true'] {
+		cursor: not-allowed;
+		color: var(--enc-color-text-secondary);
 	}
 </style>

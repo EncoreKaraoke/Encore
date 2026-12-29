@@ -107,6 +107,19 @@ describe('ENC-NGSET-002 in-row parts (#6116)', () => {
 		expect(off).toMatch(/aria-checked="false"/);
 	});
 
+	test('#6267: offline, a confirm row is aria-disabled (not disabled) and described by the tap toast', () => {
+		const props = { ...w.end, label: w.end.row, question: w.end.ask, onconfirm: async () => {} };
+		const out = draw(Confirm, { ...props, offline: true });
+		const row = buttons(out)[0] ?? '';
+		expect(row).toContain('aria-disabled="true"');
+		expect(row).not.toMatch(/\sdisabled(=|\s|>)/);
+		const id = /aria-describedby="([^"]+)"/.exec(row)?.[1];
+		expect(out).toContain(`<span id="${id}" hidden="">${KIT_WORDS.tapOffline}</span>`);
+		const online = buttons(draw(Confirm, props))[0];
+		expect(online).not.toContain('aria-disabled');
+		expect(online).not.toContain('aria-describedby');
+	});
+
 	test('an edit row shows its value as a pill named by the label and value; a create row is the ＋ tile', () => {
 		const pill = draw(Field, { label: w.name, value: "Maya's room", button: w.save, onsave: async () => {} });
 		expect(pill).toContain(`>${w.name}</span>`);

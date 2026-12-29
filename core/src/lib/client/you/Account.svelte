@@ -126,6 +126,7 @@
 					keep={t.state.cancel}
 					act={a.keepOffConfirm.yes}
 					toggle={{ on: kept, onon: keepOn }}
+					offline={!online}
 					onconfirm={forget}
 				/>
 			</div>
@@ -156,6 +157,7 @@
 						question={a.signOutConfirm.title}
 						keep={t.state.cancel}
 						act={a.signOutConfirm.yes}
+						offline={!online}
 						onconfirm={signOutOthers}
 					/>
 				</div>
@@ -166,7 +168,7 @@
 	<!-- ENC-NGSET-011 (settings.md `account-logout`, `account-delete`, AT-SET-27): a kept phone's two, each asked in
 	  its row (NG-069). D-35's routes are a kept phone's (403 otherwise). -->
 	{#if kept}
-		<fieldset class="contents" disabled={!online} data-region="account-exits">
+		<div class="contents" data-region="account-exits">
 			<SettingsGroup flat>
 				<div data-row="logout">
 					<SettingsConfirmRow
@@ -175,6 +177,7 @@
 						question={here(t.confirm.logout.title)}
 						keep={t.state.cancel}
 						act={t.confirm.logout.yes}
+						offline={!online}
 						onconfirm={() => logOut().then(afterExit, refused)}
 					/>
 				</div>
@@ -184,11 +187,12 @@
 						question={t.confirm.delhist.title}
 						keep={t.state.cancel}
 						act={t.confirm.inRow.delhistAct}
+						offline={!online}
 						onconfirm={() => deleteHistory().catch(refused)}
 					/>
 				</div>
 			</SettingsGroup>
-		</fieldset>
+		</div>
 	{/if}
 </main>
 

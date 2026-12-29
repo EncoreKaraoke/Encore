@@ -245,6 +245,7 @@
 						question={t.confirm.endNight.title}
 						keep={t.turn.singing.keepGoing}
 						act={t.confirm.inRow.endAct}
+						offline={offline}
 						onconfirm={end}
 					/>
 				{/if}
