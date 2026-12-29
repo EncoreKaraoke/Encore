@@ -39,10 +39,12 @@ export interface ReactContext {
 	now?: number;
 }
 
-/** True for a cheer pressed for the song that left the stage under `CHEER_GRACE_MS` ago (#6331). */
+/** True for a cheer pressed for the song that left the stage under `CHEER_GRACE_MS` ago (#6331). Without a time it
+ *  is never late: the grace can't be measured, so it fails closed (#6343). */
 function isLate(turnId: string, ctx: ReactContext): boolean {
 	const j = ctx.justEnded;
-	return !!j && j.turnId === turnId && ctx.onStage?.turnId !== turnId && (ctx.now ?? 0) - j.endedAt <= CHEER_GRACE_MS;
+	if (!j || ctx.now === undefined) return false;
+	return j.turnId === turnId && ctx.onStage?.turnId !== turnId && ctx.now - j.endedAt <= CHEER_GRACE_MS;
 }
 
 /** Why a `react` op is refused before it is counted, or null (D-06 Auth). */
