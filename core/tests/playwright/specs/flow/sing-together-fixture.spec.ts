@@ -85,6 +85,9 @@ test('Discover holds its refetch while Now is up, and runs it once Now closes', 
 		async () => {
 			await page.getByRole('button', { name: /^Pull up/ }).click();
 			await expect(page).toHaveURL(/\/now$/);
+			// Now is a pushed page, so a refetch the landing queued can still land as it opens: let it settle first.
+			await expect(page.locator('[data-region="now-page"]')).toBeVisible();
+			await page.waitForTimeout(1_000);
 			lists.length = 0;
 			await room.load('theo', undefined, { phase: 'late' });
 			await page.waitForTimeout(1_000);
