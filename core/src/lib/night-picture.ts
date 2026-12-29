@@ -1,7 +1,8 @@
 // "Save picture" for Your night: the slide on screen drawn to a canvas, then shared or downloaded as a PNG.
 // Share only where the browser allows it (a secure context; a LAN http:// page is not one), else a download.
 
-import { capText } from './contract';
+// The leaf, not the contract barrel: the TV header's notices use `fitText`, and the TV bundle may not reach the barrel.
+import { capText } from './contract/core/text';
 
 export interface PictureSlide {
 	kick: string;

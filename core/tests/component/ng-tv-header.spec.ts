@@ -134,6 +134,31 @@ test('a long artist gives way first; the title holds', async ({ page }) => {
 	expect(cut).toEqual({ title: false, artist: true });
 });
 
+test("#6142: a notice's long name is cut to the glyph, and the sentence follows it with no gap", async ({ page }) => {
+	for (const [w, h] of [
+		[960, 540],
+		[1920, 1080]
+	] as const) {
+		await open(page, w, h);
+		const obj = page.locator('[data-part="notice-long"] [data-tv-notice] .obj');
+		await expect(obj).toHaveText(/^Barth.*…$/);
+		const fit = await obj.evaluate((el) => {
+			// The box against its own text laid out free, and the next part's start against the box's end.
+			const free = el.cloneNode(true) as HTMLElement;
+			free.style.cssText = 'position:absolute;visibility:hidden;max-inline-size:none;inline-size:auto';
+			el.parentElement!.append(free);
+			const r = el.getBoundingClientRect();
+			const natural = free.getBoundingClientRect().width;
+			free.remove();
+			const next = (el.nextElementSibling as HTMLElement).getBoundingClientRect();
+			// `+ 0` so a -0 reads as 0.
+			return { hidden: Math.round(natural - r.width) + 0, gap: Math.round(next.left - r.right) + 0 };
+		});
+		expect(fit, `${w}`).toEqual({ hidden: 0, gap: 0 });
+		await expect(page.locator('[data-part="notice-long"] [data-tv-notice]')).toContainText("'s song out");
+	}
+});
+
 test('every moment matches its shot at 960 × 540', async ({ page }) => {
 	await open(page);
 	for (const id of IDS)
