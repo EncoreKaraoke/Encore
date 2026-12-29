@@ -208,4 +208,10 @@ describe('#6331: a cheer that lands just after its song left the stage', () => {
 		expect(reactRefusal('t1', { ...ctx, actorSingerId: 'singer', now: T0 + 300 })).toBe('forbidden');
 		expect(reactRefusal('t0', { ...ctx, now: T0 + 300 })).toBe('stale');
 	});
+	test('#6343: with no time it is never late, so it fails closed as stale', () => {
+		expect(reactRefusal('t1', ctx)).toBe('stale');
+		const recorded: string[] = [];
+		expect(cheerOnce(tally().cheers, tap, ctx, fan(1), (t) => recorded.push(t))).toBe('stale');
+		expect(recorded).toEqual([]);
+	});
 });

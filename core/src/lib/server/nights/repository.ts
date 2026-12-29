@@ -40,7 +40,9 @@ export class NightLog extends NightRows {
 	/** Key changes and cheers for each turn on stage, flushed into its row when it ends.
 	 *  shortcut: in memory, so a restart mid-song loses that song's counts; persist them if that ever matters. */
 	#tally = new Map<string, TurnCounts>();
-	/** The turn that last left the stage and its counts, which a late cheer still reaches (#6331). */
+	/** The turn that last left the stage and its counts, which a late cheer still reaches (#6331).
+	 *  shortcut: one turn only, so after two handoffs inside the grace (a quick skip) the older song's late cheers are
+	 *  refused `stale`; keep the turns of the last `CHEER_GRACE_MS` if quick skips ever lose cheers people notice. */
 	#justEnded: { turnId: string; singerIds: string[]; at: number; counts: TurnCounts } | null = null;
 	/** `finishedBy`, read once per singer: every snapshot of every socket asks. */
 	#finished = new Map<string, number>();
