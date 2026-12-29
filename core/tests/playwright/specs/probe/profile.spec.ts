@@ -175,12 +175,24 @@ test.describe('previewed', () => {
 			[1280, 800, 'stats-w1280']
 		] as const) {
 			await page.setViewportSize({ width, height });
-			await page.goto('/');
-			await page.getByRole('link', { name: en.nav.profile, exact: true }).first().click();
+			// The canvas band's avatar is You's door (ENC-NGW-001), so Profile opens there by its URL.
+			if (width === 390) {
+				await page.goto('/');
+				await page.getByRole('link', { name: en.nav.profile, exact: true }).first().click();
+			} else await page.goto('/profile');
 			await expect(page).toHaveURL(/\/profile$/);
 			if (width === 1280) await expect(page.locator('[data-centre-page]')).toBeVisible();
 			await expect(line).toHaveText(p.stats(23, 6));
 			await expect(line).toHaveText('23 sung · 6 nights');
+			// The push's slide has ended (finite animations only; a glow may loop).
+			const sliding = () =>
+				page.evaluate(
+					() =>
+						document
+							.getAnimations()
+							.filter((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity).length
+				);
+			await expect.poll(sliding).toBe(0);
 			await shot(page, name);
 		}
 	});
