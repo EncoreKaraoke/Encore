@@ -11,6 +11,7 @@ import { forgetSessionPages } from '$lib/sw-policy';
 import { party } from '$lib/party/store.svelte';
 import { buzzYouUp } from '$lib/client/turn/buzz.svelte';
 import { firstTelling } from '$lib/client/turn/you-up-told';
+import { showUpBanner } from '$lib/client/turn/up-banner.svelte';
 import { setUndoSender, toast } from '$lib/components/enc/toast/toast';
 import { ownerToastOf } from '$lib/client/notices/ownerToast';
 import { undoSender } from './undo-sender';
@@ -32,20 +33,17 @@ import { resolve } from '$app/paths';
 import type { RoomNotice } from '$lib/contract/socket';
 import type { PersonRef } from '$lib/contract/roles';
 import { page } from '$app/state';
-import { openSheet } from './history.svelte';
 import { layout } from '$lib/client/layout.svelte';
 import { noteBuild, opsSettled } from './build-reload';
 import { ops, setOps } from './ops-queue';
 import { returnRedial } from './redial-on-return';
-import { HAND_OVER_SHEET, inviteAnswerToast } from '$lib/client/host/invite-answer';
+import { inviteAnswerToast } from '$lib/client/host/invite-answer';
 import { askedToast, hostToast, openToast } from '$lib/client/host/lock-toasts';
 import { controlOfOp } from '$lib/client/host/lock';
 import { openLocked } from '$lib/client/host/locked.svelte';
 import { declinedToast } from '$lib/client/duet/duet-toasts.svelte';
 import { phasePromptEvent } from '$lib/client/room/phase-prompt.svelte';
 import { tapOfflineSoon } from '$lib/components/enc/disclosure/tap-offline';
-
-const HOST_CONTROLS = '/room/host';
 
 /** The coalescer's window (01 §4.4). */
 export const COALESCE_MS = 250;
@@ -138,7 +136,7 @@ export function connectParty(holdOffline = false, keepClock = false): PartyClien
 		},
 		onNotice: (n, mine) =>
 			openToast(n, party.me?.singerId, nameOf) ||
-			hostToast(n, party.me?.singerId, nameOf, page.url.pathname === resolve('/room/host')) ||
+			hostToast(n, party.me?.singerId, nameOf) ||
 			declinedToast(n, mine) ||
 			ownerToast(n, mine)
 	});
@@ -211,20 +209,23 @@ function ownerToast(n: RoomNotice, mine: ReadonlyMap<string, string>): void {
 
 const nameOf = (id: string) => party.people.get(id)?.firstName ?? t.state.someone;
 
-/** C-23 §6: the declined toast's Ask someone else opens Hand over host on Host controls, as a shallow entry. */
+/** C-23 §6: the declined toast's Ask someone else opens People, where each person's page has Make host (ENC-NGSET-008:
+ *  Hand over host's sheet is gone). */
 async function askSomeoneElse(): Promise<void> {
-	if (page.url.pathname !== HOST_CONTROLS) await goto(resolve(HOST_CONTROLS));
-	openSheet('', HAND_OVER_SHEET);
+	if (page.url.pathname !== resolve('/room/people')) await goto(resolve('/room/people'));
 }
 
-/** G-24 §1.1: your turn starts (D-37, sent only to its singer and joined partner). The phone buzzes and opens `/turn`
- *  from wherever it is, in this entry's place, so an open sheet or the drawer goes with it (AR-30). On the wide
- *  canvas the band is the turn (ENC-NGW-004): the phone buzzes and the band grows where you are. */
-function youUp(turnId: string): void {
+/** G-24 §1.1: your turn starts (D-37, sent only to its singer and joined partner). The phone buzzes once and the You're
+ *  up banner shows over whatever tab you're on, with no move to `/turn` (ENC-NGSH-003). On the wide canvas the band is
+ *  the turn (ENC-NGW-004): the phone buzzes and the band grows where you are. NG-037 rule 3: a turn told up after the
+ *  song playing (#6237) starts in that song's last seconds, which tells it here first (UpBanner); once per turn. */
+export function youUp(turnId: string): void {
 	if (!firstTelling(sessionStorage, turnId)) return;
 	buzzYouUp(turnId);
-	if (page.url.pathname !== '/turn' && !layout.canvas) void goto(resolve('/turn'), { replaceState: true });
+	if (!TURN_PAGES.has(page.url.pathname) && !layout.canvas) showUpBanner(turnId);
 }
+/** Where your turn already shows: no banner over them. */
+const TURN_PAGES = new Set(['/turn', '/now']);
 
 /** D-24, S-08: someone took you out of the room, from wherever you are, `/turn` included. Who, the room's code and
  *  who you were are read now, while the store still has them; the moment replaces this entry (AR-30). */

@@ -118,7 +118,8 @@ export async function stage(world: World, fanCount: number) {
 
 	const told = recordCheers(tv);
 	// The star is on `/turn` while singing; the fans on Discover, whose drawer card holds the cheer buttons (G-27).
-	await star.reload();
+	// Opened by hand: the phone shows the You're up banner, not a move to `/turn` (ENC-NGSH-003).
+	await star.goto('/turn');
 	await star.locator('[data-region="turn"]').first().waitFor({ state: 'attached' });
 	for (const p of fans) {
 		await p.goto('/');

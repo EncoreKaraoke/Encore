@@ -38,7 +38,8 @@ const NEUTRAL: Omit<RoomFacts, keyof Named> = {
 	endAfter: null,
 	songFailed: () => false,
 	songOverdue: () => false,
-	songReadySec: () => null
+	songReadySec: () => null,
+	upAfter: null
 };
 
 export function factsFor(named: Named & Partial<RoomFacts>): RoomFacts {

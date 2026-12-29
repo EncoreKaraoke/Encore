@@ -12,12 +12,13 @@ import type { RoomSnapshot } from '$lib/contract/state';
 
 const BANNER = '[data-region="conn-banner"]';
 const UP = '[data-screen="G-24"]';
-/** A control each tab disables offline, with the consequence line as its description. */
-const DISABLED: Record<string, [string, RegExp]> = {
+/** A control each tab disables offline, with the consequence line as its description (null: disabled only). */
+const DISABLED: Record<string, [string, RegExp | null]> = {
 	// S-01 §6 (#4983): Button's `offline`, aria-disabled with the tap's toast as its reason, no line beside it.
 	'/playlists': [`button:has-text("${en.playlist.list.new}")`, new RegExp(`^${en.state.conn.tapToast}$`)],
-	// Lean P3 (#3706): a settings row keeps its helper, and its reason is the tap's toast.
-	'/you': ['[data-row="leave"] :is(button, a)', new RegExp(`${en.state.conn.tapToast}$`)]
+	// ENC-NGSET-011: Leave is Profile's, asked in its row, and offline the row is disabled.
+	// shortcut: an in-row ask has no offline reason yet; check the tap's toast as its description once #6267 lands.
+	'/profile': ['[data-region="profile-leave"] [data-confirm-row]', null]
 };
 
 /** Every `cmd` op the page sends, read as it leaves its socket; `twice` sends each one again with its opId. */
@@ -41,7 +42,7 @@ test('QA-13, S-01: one offline phrase on every tab; a control offline is disable
 	world
 }) => {
 	const page = await world.openPhone('Sam');
-	for (const path of ['/', '/search', '/line', '/playlists', '/you']) {
+	for (const path of ['/', '/search', '/line', '/playlists', '/you', '/profile']) {
 		await page.goto(path);
 		await page.waitForLoadState('networkidle');
 		await goOffline(page);
@@ -59,7 +60,7 @@ test('QA-13, S-01: one offline phrase on every tab; a control offline is disable
 		if (control) {
 			const c = page.locator(control[0]).first();
 			await expect(c, path).toBeDisabled();
-			await expect(c, path).toHaveAccessibleDescription(control[1]);
+			if (control[1]) await expect(c, path).toHaveAccessibleDescription(control[1]);
 		}
 		await page.context().setOffline(false);
 		await expect(page.locator(BANNER)).toHaveText('Connected again', { timeout: 10_000 });

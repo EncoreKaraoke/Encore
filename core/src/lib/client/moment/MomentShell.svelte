@@ -89,7 +89,8 @@
 		display: grid;
 		justify-items: start;
 		gap: var(--enc-space-md);
-		padding-top: var(--enc-space-2xl);
+		/* ENC-NGSH-004: the title near the top, as the shared states' shots put it. */
+		padding-top: var(--enc-space-lg);
 	}
 	.disc {
 		width: var(--enc-size-avatar-lg);
@@ -193,9 +194,9 @@
 	.sign:focus-visible {
 		outline: none;
 	}
-	/* Pinned: the primary stays in the viewport however long the body is. */
+	/* ENC-NGSH-004: under the body, as the shared states' shots draw it, and still pinned, so the primary stays in the
+	   viewport however long the body is. */
 	.actions {
-		margin-top: auto;
 		position: sticky;
 		bottom: 0;
 		display: grid;
@@ -211,7 +212,6 @@
 			justify-content: center;
 		}
 		.actions {
-			margin-top: 0;
 			position: static;
 		}
 	}

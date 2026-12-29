@@ -120,8 +120,8 @@ export function firstSnapshot(page: Page, timeout = 10_000): Promise<RoomSnapsho
 // stand-ins (DL-BLD-58); delete an entry when its screen lands.
 const STAND_INS: Record<string, string> = {
 	'A-04': '[data-region="admin-sign-in"]',
-	// C-24 has two surfaces: the plate on a locked settings page, and the popup a locked control (Skip) opens.
-	'C-24': '[data-region="lock-plate"], [data-region="locked"]',
+	// C-24 is the plate on a locked settings page; a locked control (Skip) toasts instead (ENC-NGSET-008, AT-SET-23).
+	'C-24': '[data-region="lock-plate"]',
 	'G-05': '[data-region="discover"]',
 	'G-06': '[data-region="search"]',
 	'G-07': '[data-region="browse"]',
@@ -135,10 +135,10 @@ const STAND_INS: Record<string, string> = {
 	// The Now bar's dock, on (client) pages and /turn.
 	'G-18': '[data-region="nowbar"]',
 	// App navigation is the tab bar under the Now bar pill (#4467); Key and guide is a sheet over the turn, and the
-	// three exits are You's S-06 confirms.
+	// three exits are each asked in their row, on Profile and Account (ENC-NGSET-011).
 	'G-19': '[data-region="nav"]',
 	'G-26': '[data-region="sound-sheet"]',
-	'G-37': '[data-region="confirm"]',
+	'G-37': '[data-confirm-row="open"]',
 	// The line is a part of the drawer, not a screen root; H-06 is the same part with room controls on.
 	'G-20': '[data-region="line"]',
 	'H-06': '[data-region="line"]',

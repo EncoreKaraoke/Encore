@@ -25,6 +25,7 @@
 			"capabilities": {
 				"playback": "yes",
 				"skip": "yes",
+				"sound": "yes",
 				"line": "yes",
 				"people": "yes",
 				"screens": "yes",

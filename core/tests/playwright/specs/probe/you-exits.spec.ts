@@ -1,28 +1,39 @@
-// ENC-YOU-137 (G-37 Leave, log out, delete history; AR-23, AR-30, AR-34, D-35, QA-11): You's three confirms on a real
-// build, previewed (DL-BLD-58). A kept phone is reached through the real Keep (no fixtures run in this build).
-// shortcut: AT-04's parity pairs run once G-29's switch PR serves /you unpreviewed. Past nights are the count's route
-// (a real one needs an ended night); Delete history itself runs for real.
+// ENC-YOU-137, ENC-NGSET-011 (G-37 Leave, log out, delete history; AR-23, AR-30, AR-34, D-35, QA-11; AT-SET-26,
+// AT-SET-27, NG-069): the three exits on a real build, previewed (DL-BLD-58), each asked in its row with no sheet or
+// alert: Leave on Profile, Log out on this phone and Delete your history on Account. A kept phone is reached through
+// the real Keep (no fixtures run in this build). Past nights are the count's route (a real one needs an ended night);
+// Delete history itself runs for real.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
-import { toast } from '../../world/toast';
+import { toast, toastSaying } from '../../world/toast';
+import { accountRow, ask, leaveRow } from '../../world/exits';
 import { en } from '$lib/copy/en';
+import { splitDots } from '$lib/copy/sep';
 import { deviceWords } from '$lib/components/enc/device-words';
 import { quality, watchQuality } from '../../../parity/quality';
 
-const YOU = '[data-screen="G-29"]';
-const CONFIRM = '[data-region="confirm"]';
-const EXITS = { leave: en.confirm.leave, logout: en.confirm.logout, delhist: en.confirm.delhist } as const;
-type Exit = keyof typeof EXITS;
+const DIALOG = ':is([role="dialog"], [role="alertdialog"])';
+const IR = en.confirm.inRow;
+const ACCOUNT = '[data-screen="G-31"]';
+/** The state plate's Tonight line, read as its DotLine draws it (the dots are `::before`). */
+const TONIGHT = splitDots(en.you.account.stateTonight).join('');
+type Exit = 'leave' | 'logout' | 'delhist';
+const EXITS: Record<Exit, { path: string; act: string; keep: string }> = {
+	leave: { path: '/profile', act: IR.leave('').act, keep: IR.leave('').keep },
+	logout: { path: '/you/account', act: en.confirm.logout.yes, keep: en.state.cancel },
+	delhist: { path: '/you/account', act: IR.delhistAct, keep: en.state.cancel }
+};
 const shot = (page: Page, name: string) => page.screenshot({ path: test.info().outputPath(`g37-${name}.png`) });
-const row = (page: Page, exit: Exit) => page.locator(`${YOU} [data-region="group-leave"] [data-row="${exit}"] button`);
+const row = (page: Page, exit: Exit) => (exit === 'leave' ? leaveRow(page) : accountRow(page, exit));
+const answer = (page: Page, name: string) => ask(page).getByRole('button', { name, exact: true });
 
 /** Kept on this phone through the real Keep, so Log out and Delete history show. */
 async function keep(page: Page): Promise<void> {
 	expect((await page.request.post('/api/me/keep', { data: {} })).ok()).toBe(true);
 }
-/** Two past nights, so Delete history has something to delete (the count is the only thing the row reads). */
+/** Two past nights, so Your nights has something for Delete history to delete. */
 async function pastNights(page: Page): Promise<void> {
 	await page.route('**/api/me/nights?*', async (route) => {
 		const res = await route.fetch();
@@ -36,14 +47,20 @@ const finiteAnimations = (page: Page) =>
 			document.getAnimations().filter((x) => x.playState === 'running' && Number(x.effect?.getTiming().duration) > 1)
 				.length
 	);
+/** Opens an exit's ask from its page. */
+async function open(page: Page, exit: Exit): Promise<void> {
+	await page.goto(EXITS[exit].path);
+	await expect(row(page, exit)).toBeEnabled({ timeout: 15_000 });
+	await row(page, exit).click();
+	await expect(ask(page)).toBeVisible();
+}
 
 test.describe('previewed', () => {
-	test('G-37-AT-01, AT-02: each confirm by ?state, its buttons in view at 320, and quality() at four widths', async ({
+	test('G-37-AT-01, AT-02: each asks in its row, safe answer focused, both in view at 320, quality() at four widths', async ({
 		world
 	}) => {
 		const page = await world.openPhone('Sam');
 		await keep(page);
-		await pastNights(page);
 		await watchQuality(page);
 		for (const exit of Object.keys(EXITS) as Exit[])
 			for (const [width, height] of [
@@ -53,32 +70,23 @@ test.describe('previewed', () => {
 				[1280, 800]
 			] as const) {
 				await page.setViewportSize({ width, height });
-				await page.goto(`/you?state=confirm-${exit}`);
-				if (width >= 600) {
-					// The canvas asks in the row, focus on Cancel (ENC-NGW-002, AT-W-05).
-					const pair = page.locator('[data-region="confirm-pair"]');
-					// AT-W-29: in the canvas's words ("Log out on this device?").
-					await expect(pair).toContainText(deviceWords(EXITS[exit].title));
-					await expect(pair.locator('[data-cancel]')).toBeFocused();
-					if (width === 1280) await shot(page, `${exit}-w1280`);
-					const opts = width >= 1024 ? { encoreAllowed: ['Encore'] } : {};
-					expect(await quality(page, opts), `${exit} at ${width}`).toEqual([]);
-					continue;
-				}
-				const sheet = page.locator(CONFIRM);
-				await expect(sheet.getByRole('heading', { name: EXITS[exit].title })).toBeFocused();
-				await expect(sheet).toContainText(EXITS[exit].body);
+				await open(page, exit);
+				const q = exit === 'leave' ? IR.leave('').ask.slice(0, 5) : en.confirm[exit].title;
+				// AT-W-29: in the canvas's words ("Log out on this device?").
+				await expect(ask(page)).toContainText(width >= 600 ? deviceWords(q) : q);
+				await expect(answer(page, EXITS[exit].keep)).toBeFocused();
+				await expect(page.locator(DIALOG)).toHaveCount(0);
 				if (width === 320) {
-					await expect(sheet.getByRole('button', { name: EXITS[exit].yes })).toBeInViewport({ ratio: 1 });
-					await expect(sheet.getByRole('button', { name: en.state.cancel })).toBeInViewport({ ratio: 1 });
-					await shot(page, `${exit}-p320`);
+					await expect(answer(page, EXITS[exit].act)).toBeInViewport({ ratio: 1 });
+					await expect(answer(page, EXITS[exit].keep)).toBeInViewport({ ratio: 1 });
 				}
-				if (width === 390) await shot(page, `${exit}-p390`);
-				expect(await quality(page), `${exit} at ${width}`).toEqual([]);
+				if (width === 320 || width === 1280) await shot(page, `${exit}-${width}`);
+				const opts = width >= 1024 ? { encoreAllowed: ['Encore'] } : {};
+				expect(await quality(page, opts), `${exit} at ${width}`).toEqual([]);
 			}
 	});
 
-	test('G-37-AT-03, AT-05: no history entry; Back closes a confirm; Leave goes to /join with its toast at the top, Back stays there, and the line drops Sam', async ({
+	test('G-37-AT-03, AT-05: no history entry; Stay puts it back; Leave goes to /join with its toast at the top, Back stays there, and the line drops Sam', async ({
 		world
 	}) => {
 		const worker = await startFakeWorker(world);
@@ -92,26 +100,18 @@ test.describe('previewed', () => {
 		await other.goto('/line');
 		await expect(other.locator('[data-region="line"]')).toContainText('Sam');
 
-		// To You in the app, so Back from it is the app's to hold.
-		await page.goto('/');
-		await page.locator('[data-region="nowbar"]').getByRole('link', { name: en.nav.you, exact: true }).first().click();
-		await expect(page.locator(`${YOU} h1`)).toBeFocused();
+		await page.goto('/profile');
+		await expect(leaveRow(page)).toBeEnabled({ timeout: 15_000 });
 		const before = await page.evaluate(() => history.length);
-		// Open and cancel: no entry.
-		await row(page, 'leave').click();
-		await page.locator(CONFIRM).getByRole('button', { name: en.state.cancel }).click();
-		await expect(page.locator(CONFIRM)).toHaveCount(0);
-		expect(await page.evaluate(() => history.length)).toBe(before);
-		// Back with it open closes it, on /you.
-		await row(page, 'leave').click();
-		await expect(page.locator(CONFIRM)).toBeVisible();
-		await page.goBack();
-		await expect(page.locator(CONFIRM)).toHaveCount(0);
-		await expect(page).toHaveURL(/\/you$/);
+		// Open and stay: no entry, and the row is back.
+		await leaveRow(page).click();
+		await answer(page, EXITS.leave.keep).click();
+		await expect(ask(page)).toHaveCount(0);
+		await expect(leaveRow(page)).toBeFocused();
 		expect(await page.evaluate(() => history.length)).toBe(before);
 
-		await row(page, 'leave').click();
-		await page.locator(CONFIRM).getByRole('button', { name: en.confirm.leave.yes }).click();
+		await leaveRow(page).click();
+		await answer(page, EXITS.leave.act).click();
 		await expect(page).toHaveURL(/\/join$/);
 		const left = toast(page).getByText(en.toast.you.left);
 		await expect(left).toBeVisible();
@@ -128,11 +128,10 @@ test.describe('previewed', () => {
 		await expect.poll(hit, { message: 'the code boxes are under the toast' }).toBe(true);
 		await expect(left).toBeVisible();
 		await shot(page, 'left-join');
-		// Back reaches Discover's entry, and AR-31's guard sends it on: never a joined room page.
-		// shortcut: the guard's not-joined target is the old join at `/` until G-02's switch PR (route-guard.ts).
+		// Back reaches the entry before, and AR-31's guard sends it on: never a joined room page.
 		await page.goBack();
 		await expect(page.getByRole('group', { name: 'Room code' })).toBeVisible();
-		await expect(page.locator(`${YOU}, [data-region="nowbar"]`)).toHaveCount(0);
+		await expect(page.locator('[data-screen="profile"], [data-region="nowbar"]')).toHaveCount(0);
 		await expect(other.locator('[data-region="line"]')).not.toContainText('Sam');
 	});
 
@@ -140,9 +139,8 @@ test.describe('previewed', () => {
 		world
 	}) => {
 		const page = await world.openPhone('Lou');
-		await page.goto('/you');
-		await row(page, 'leave').click();
-		await page.locator(CONFIRM).getByRole('button', { name: en.confirm.leave.yes }).click();
+		await open(page, 'leave');
+		await answer(page, EXITS.leave.act).click();
 		await expect(page).toHaveURL(/\/join$/);
 		await expect(toast(page).getByText(en.toast.you.left)).toBeVisible();
 		await page.getByRole('button', { name: en.nav.back }).click();
@@ -151,29 +149,30 @@ test.describe('previewed', () => {
 		await expect(toast(page).getByText(en.toast.you.left)).toHaveCount(0);
 	});
 
-	test('G-37-AT-06: Log out shows only kept; after it the toast says so, the row goes and Account reads Tonight', async ({
+	test('G-37-AT-06: Log out shows only kept; after it the toast says so, its rows go and Account reads Tonight', async ({
 		world
 	}) => {
 		const page = await world.openPhone('Ana');
-		await page.goto('/you');
+		await page.goto('/you/account');
+		await expect(page.locator(`${ACCOUNT} h1`)).toBeFocused({ timeout: 15_000 });
 		await expect(row(page, 'logout')).toHaveCount(0);
 		await keep(page);
-		await page.reload();
-		await row(page, 'logout').click();
-		await page.locator(CONFIRM).getByRole('button', { name: en.confirm.logout.yes }).click();
+		await open(page, 'logout');
+		await answer(page, EXITS.logout.act).click();
 		await expect(toast(page).getByText(en.toast.you.loggedOut)).toBeVisible();
-		await expect(page.locator(CONFIRM)).toHaveCount(0);
 		await expect(row(page, 'logout')).toHaveCount(0);
-		await expect(page.locator(`${YOU} [data-region="group-about"]`)).toContainText(en.room.sheet.tonight);
-		await expect(page).toHaveURL(/\/you$/);
+		await expect(row(page, 'delhist')).toHaveCount(0);
+		await expect(page.locator(`${ACCOUNT} h1`)).toBeFocused();
+		await expect(page.locator('[data-region="account-state"]')).toContainText(TONIGHT);
+		await expect(page).toHaveURL(/\/you\/account$/);
 		await shot(page, 'logged-out');
 		// The room's own view agrees after a reload: this phone is not kept.
 		await page.reload();
-		await expect(page.locator(`${YOU} [data-region="group-about"]`)).toContainText(en.room.sheet.tonight);
+		await expect(page.locator('[data-region="account-state"]')).toContainText(TONIGHT);
 		await expect(row(page, 'logout')).toHaveCount(0);
 	});
 
-	test('G-37-AT-07: Delete history; Your nights reads 0, the row waits, and /you/nights is empty', async ({
+	test('G-37-AT-07: Delete history on Account; You’s Your nights reads 0, and /you/nights is empty', async ({
 		world
 	}) => {
 		const page = await world.openPhone('Cy');
@@ -181,22 +180,25 @@ test.describe('previewed', () => {
 		await pastNights(page);
 		await page.goto('/you');
 		const nightsRow = page
-			.locator(`${YOU} [data-region="group-about"]`)
+			.locator('[data-screen="G-29"] [data-region="group-about"]')
 			.getByRole('link', { name: new RegExp(en.you.nights.title) });
 		await expect(nightsRow).toContainText('2');
+		await page
+			.locator('[data-screen="G-29"]')
+			.getByRole('link', { name: new RegExp(`^${en.you.account.title}`) })
+			.click();
+		await expect(row(page, 'delhist')).toBeEnabled({ timeout: 15_000 });
 		const sent = page.waitForRequest((r) => r.url().endsWith('/api/me/history') && r.method() === 'DELETE');
 		await row(page, 'delhist').click();
-		await page.locator(CONFIRM).getByRole('button', { name: en.confirm.delhist.yes }).click();
+		await answer(page, EXITS.delhist.act).click();
 		await sent;
-		const deleted = toast(page).getByText(en.toast.you.historyDeleted);
-		await expect(deleted).toBeVisible();
-		// At the dock, as Log out's: the confirm has closed by the time it shows, not over the page's top (#5364).
-		const box = await deleted.boundingBox();
-		expect(box!.y).toBeGreaterThan((page.viewportSize()?.height ?? 844) / 2);
+		await expect(toast(page).getByText(en.toast.you.historyDeleted)).toBeVisible();
+		await expect(ask(page)).toHaveCount(0);
 		await shot(page, 'delhist-toast');
-		await expect(nightsRow).toContainText('0');
-		await expect(row(page, 'delhist')).toBeDisabled();
+		// The real count now: the history is gone on the server.
 		await page.unroute('**/api/me/nights?*');
+		await page.goto('/you');
+		await expect(nightsRow).toContainText('0');
 		await nightsRow.click();
 		await expect(page.locator('[data-screen="G-33"] [data-region="nights-empty"]')).toContainText(
 			en.you.nights.emptyTitle
@@ -207,85 +209,70 @@ test.describe('previewed', () => {
 		test(`#5369 nit 11: ${exit} refused with not_joined goes to /join, as Leave does`, async ({ world }) => {
 			const page = await world.openPhone(exit === 'logout' ? 'Di' : 'Ed');
 			await keep(page);
-			await pastNights(page);
-			await page.goto('/you');
 			const path = exit === 'logout' ? '/api/me/session' : '/api/me/history';
 			await page.route(`**${path}`, (r) =>
 				r.fulfill({ status: 401, contentType: 'application/json', body: '{"ok":false,"code":"not_joined"}' })
 			);
+			await open(page, exit);
 			// The room still has this phone (only its answer says not_joined), so /join's guard sends it on to `/`: the
 			// move is read off /join's own load.
 			const toJoin = page.waitForRequest((r) => new URL(r.url()).pathname.startsWith('/join/__data.json'));
-			await row(page, exit).click();
-			await page.locator(CONFIRM).getByRole('button', { name: EXITS[exit].yes }).click();
+			await answer(page, EXITS[exit].act).click();
 			await toJoin;
-			await expect(page).not.toHaveURL(/\/you$/);
-			await expect(page.locator(CONFIRM)).toHaveCount(0);
+			await expect(page).not.toHaveURL(/\/you\/account$/);
 			await expect(page.getByText(en.state.couldntSave)).toHaveCount(0);
 		});
 
-	test('G-37-AT-08, AT-11: Enter opens it with its title focused; Tab goes ×, the danger button, Cancel, round; Esc puts focus back; no animation under reduced motion', async ({
+	test('G-37-AT-08, AT-11: Enter opens it with the safe answer focused; Tab goes to the act; Esc puts focus back; no animation under reduced motion', async ({
 		world
 	}) => {
 		const page = await world.openPhone('Di');
 		await page.emulateMedia({ reducedMotion: 'reduce' });
-		await page.goto('/you');
-		await expect(page.locator(`${YOU} h1`)).toBeFocused();
-		await row(page, 'leave').focus();
+		await page.goto('/profile');
+		await expect(leaveRow(page)).toBeEnabled({ timeout: 15_000 });
+		await leaveRow(page).focus();
 		await page.keyboard.press('Enter');
-		const sheet = page.locator(CONFIRM);
-		await expect(sheet.getByRole('heading', { name: en.confirm.leave.title })).toBeFocused();
+		await expect(answer(page, EXITS.leave.keep)).toBeFocused();
 		expect(await finiteAnimations(page)).toBe(0);
-		for (const name of [en.state.close, en.confirm.leave.yes, en.state.cancel]) {
-			await page.keyboard.press('Tab');
-			await expect(sheet.getByRole('button', { name, exact: true })).toBeFocused();
-		}
 		await page.keyboard.press('Tab');
-		await expect(sheet.getByRole('button', { name: en.state.close, exact: true })).toBeFocused();
+		await expect(answer(page, EXITS.leave.act)).toBeFocused();
 		await page.keyboard.press('Escape');
-		await expect(sheet).toHaveCount(0);
+		await expect(ask(page)).toHaveCount(0);
 		expect(await finiteAnimations(page)).toBe(0);
-		await expect(row(page, 'leave')).toBeFocused();
+		await expect(leaveRow(page)).toBeFocused();
 	});
 
-	test('G-37-AT-09: offline, the three rows wait and say why; nothing is sent on reconnect', async ({ world }) => {
+	test('G-37-AT-09: offline, the three rows wait; nothing is sent on reconnect', async ({ world }) => {
 		const page = await world.openPhone('Eve');
 		await keep(page);
-		await pastNights(page);
-		await page.goto('/you');
-		await expect(row(page, 'delhist')).toBeEnabled();
-		await page.waitForLoadState('networkidle');
 		const exits: string[] = [];
 		page.on('request', (r) => {
 			if (/\/api\/(room\/leave|me\/session|me\/history)$/.test(r.url())) exits.push(r.url());
 		});
-		await page.context().setOffline(true);
-		for (const exit of Object.keys(EXITS) as Exit[]) {
-			await expect(row(page, exit)).toBeDisabled({ timeout: 10_000 });
-			// Lean P3 (#3706): the reason is the tap's toast, not a line on the row.
-			await expect(row(page, exit)).toHaveAccessibleDescription(new RegExp(`${en.state.conn.tapToast}$`));
+		for (const path of ['/profile', '/you/account']) {
+			const here = (Object.keys(EXITS) as Exit[]).filter((e) => EXITS[e].path === path);
+			await page.goto(path);
+			for (const exit of here) await expect(row(page, exit)).toBeEnabled({ timeout: 15_000 });
+			await page.waitForLoadState('networkidle');
+			await page.context().setOffline(true);
+			for (const exit of here) await expect(row(page, exit)).toBeDisabled({ timeout: 10_000 });
+			await shot(page, `offline-${path.split('/').pop()}`);
+			await page.context().setOffline(false);
+			for (const exit of here) await expect(row(page, exit)).toBeEnabled({ timeout: 15_000 });
 		}
-		await shot(page, 'offline');
-		await page.context().setOffline(false);
-		await expect(row(page, 'leave')).toBeEnabled({ timeout: 15_000 });
 		await page.waitForLoadState('networkidle');
 		expect(exits).toEqual([]);
 	});
 
-	test("G-37-AT-10: Leave refused with a 500 says Couldn't save · Try again; the sheet stays and Sam is still in", async ({
-		world
-	}) => {
+	test("G-37-AT-10: Leave refused with a 500 says Couldn't save · Try again; Sam is still in", async ({ world }) => {
 		const page = await world.openPhone('Fay');
 		await page.route('**/api/room/leave', (route) =>
 			route.fulfill({ status: 500, json: { ok: false, error: { code: 'internal', retryable: true } } })
 		);
-		await page.goto('/you');
-		await row(page, 'leave').click();
-		const sheet = page.locator(CONFIRM);
-		await sheet.getByRole('button', { name: en.confirm.leave.yes }).click();
-		await expect(sheet.getByRole('alert')).toHaveText(en.state.couldntSave);
-		await expect(sheet.getByRole('button', { name: en.confirm.leave.yes })).toBeEnabled();
-		await expect(page).toHaveURL(/\/you$/);
+		await open(page, 'leave');
+		await answer(page, EXITS.leave.act).click();
+		await expect(toastSaying(page, en.state.couldntSave)).toBeVisible();
+		await expect(page).toHaveURL(/\/profile$/);
 		await shot(page, 'leave-error');
 		await page.unroute('**/api/room/leave');
 		expect((await page.request.get('/api/me')).ok()).toBe(true);

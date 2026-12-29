@@ -163,7 +163,7 @@ test.describe('previewed', () => {
 		await expect(toast(sam, 'Reloading the TV…')).toBeVisible();
 	});
 
-	test('C-08-AT-08: locked, the plate shows and a row or Add a screen opens C-24; offline the buttons are off', async ({
+	test('C-08-AT-08, AT-SET-23: locked, the plate shows and a row or Add a screen toasts "Alex locked this"; offline the buttons are off', async ({
 		browser,
 		world
 	}) => {
@@ -177,26 +177,27 @@ test.describe('previewed', () => {
 		const sam = await world.openPhone('Sam');
 		await sam.goto('/room/screens');
 		await expect(sam.locator(`${PAGE} [data-region="lock-plate"]`)).toContainText('Alex is the host');
-		const locked = sam.locator('[data-region="locked"]');
+		const locked = toast(sam, 'Alex locked this');
+		const gone = { timeout: 15_000 };
 		await expect(heads(sam).first()).not.toHaveAttribute('aria-expanded');
 		await heads(sam).first().click();
-		await expect(locked).toContainText('Screens is locked');
+		await expect(locked).toBeVisible();
 		await expect(opened(sam)).toHaveCount(0);
-		// C-24's shared sheet (#5120), with its Ask.
+		await expect(sam.getByRole('dialog')).toHaveCount(0);
+		// The toast's Ask (the shared locked toast, #5120).
 		await expect(locked.getByRole('button', { name: 'Ask Alex' })).toBeVisible();
-		await locked.getByRole('button', { name: 'Close', exact: true }).click();
+		await expect(locked).toBeHidden(gone);
 		await sam.getByRole('button', { name: 'Add a screen' }).click();
 		await expect(locked).toBeVisible();
 		const forced = await sam.request.patch('/api/room/screens/tv', { data: { name: 'Mine' } });
 		expect(forced.status()).toBe(403);
-		// A cold load of a screen's own URL while locked shows C-24, never the open row.
+		await expect(locked).toBeHidden(gone);
+		// A cold load of a screen's own URL while locked toasts, never the open row.
 		const id = await list(sam).locator('[data-screen-id]').first().getAttribute('data-screen-id');
 		await sam.goto(`/room/screens/${id}`);
-		await expect(locked).toContainText('Screens is locked');
+		await expect(locked).toBeVisible();
 		await expect(opened(sam)).toHaveCount(0);
 		await expect(sam.getByRole('button', { name: 'Forget this screen' })).toHaveCount(0);
-		await locked.getByRole('button', { name: 'Close', exact: true }).click();
-		await expect(locked).toBeHidden();
 
 		await openScreens(alex, 2);
 		await alex.context().setOffline(true);
@@ -204,7 +205,7 @@ test.describe('previewed', () => {
 		await alex.context().setOffline(false);
 	});
 
-	test('C-08-AT-08 (#5164 review): a lock landing with a row open closes it and opens C-24 once, with no history step', async ({
+	test('C-08-AT-08 (#5164 review): a lock landing with a row open closes it and toasts once, with no history step', async ({
 		browser,
 		world
 	}) => {
@@ -216,12 +217,10 @@ test.describe('previewed', () => {
 		await lock(['screens']);
 		const sam = await world.openPhone('Sam');
 		await sam.goto('/room/screens');
-		const locked = sam.locator('[data-region="locked"]');
-		// C-24 once first, so its sheet is already loaded when the lock lands.
+		const locked = toast(sam, 'Alex locked this');
 		await heads(sam).first().click();
-		await expect(locked).toContainText('Screens is locked');
-		await locked.getByRole('button', { name: 'Close', exact: true }).click();
-		await expect(locked).toBeHidden();
+		await expect(locked).toBeVisible();
+		await expect(locked).toBeHidden({ timeout: 15_000 });
 
 		await lock([]);
 		await expect(heads(sam).first()).toHaveAttribute('aria-expanded', 'false', { timeout: 15_000 });
@@ -229,11 +228,11 @@ test.describe('previewed', () => {
 		await expect(opened(sam)).toBeVisible();
 		await expect(sam).toHaveURL(/\/room\/screens$/);
 		await lock(['screens']);
-		await expect(locked).toContainText('Screens is locked');
+		await expect(locked).toBeVisible();
 		await expect(opened(sam)).toHaveCount(0);
 		await sam.waitForTimeout(1_500);
 		await expect(sam).toHaveURL(/\/room\/screens$/);
-		await expect(locked).toBeVisible();
+		await expect(locked).toHaveCount(1);
 	});
 
 	test('C-08-AT-01: at 320, Add a screen is in view without scrolling', async ({ browser, world }) => {

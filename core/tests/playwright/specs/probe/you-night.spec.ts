@@ -142,6 +142,32 @@ test.describe('previewed', () => {
 		await expect(page).toHaveURL(/\/you\/nights\/n-oct$/);
 	});
 
+	test('wide (spot-night): one card across the column at 4:5, the row line under it, Save picture after; → pages on', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Wy');
+		await page.setViewportSize({ width: 820, height: 1180 });
+		await october(page);
+		const rail = page.locator(`${G34} [data-region="recap-cards"]`);
+		const card = page.locator(`${G34} [data-card="0"]`);
+		const [r, c] = await Promise.all([rail.boundingBox(), card.boundingBox()]);
+		expect(Math.round(c!.width)).toBe(Math.round(r!.width));
+		expect(c!.height / c!.width).toBeCloseTo(5 / 4, 1);
+		const metaLine = page.locator(`${G34} [data-region="night-meta"]`);
+		await expect(metaLine).toHaveText(/^Priya's flat.*2 songs.*21 cheers$/);
+		const meta = await metaLine.boundingBox();
+		const save = page.getByRole('button', { name: n.save });
+		expect((await save.boundingBox())!.y).toBeGreaterThan(meta!.y);
+		// Landscape: the card gives way so Save picture, the main action, stays in view.
+		await page.setViewportSize({ width: 1180, height: 820 });
+		await expect(save).toBeInViewport({ ratio: 1 });
+		// The five cards still page with ← / →.
+		await rail.focus();
+		await page.keyboard.press('ArrowRight');
+		await expect.poll(() => rail.evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
+		await shot(page, 'wide');
+	});
+
 	test('G-34-AT-05, AT-06: an unknown night is S-03 (404); tonight, before Sam sings, says Not this time', async ({
 		world
 	}) => {

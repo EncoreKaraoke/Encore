@@ -6,6 +6,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { en } from '$lib/copy/en';
 import { deviceWords } from '$lib/components/enc/device-words';
+import { toastSaying } from '../../world/toast';
 import { quality, watchQuality } from '../../../parity/quality';
 
 const p = en.you.phone;
@@ -69,6 +70,70 @@ test.describe('previewed', () => {
 		await row.click();
 		await ask.getByRole('button', { name: IN_ROW.act, exact: true }).click();
 		await expect(page).toHaveURL(/\/join/);
+	});
+
+	test('AT-SET-26, 1736 nit: on the canvas at 1180, Leave asks in its row in the centre column; Stay, then Leave', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Sam');
+		await page.setViewportSize({ width: 1180, height: 820 });
+		await page.goto('/profile');
+		const profile = page.locator('[data-screen="profile"]');
+		const row = profile.getByRole('button', { name: /^Leave / });
+		await expect(row).toBeEnabled({ timeout: 15_000 });
+		const label = (await row.textContent())!.trim();
+		await row.click();
+		const ask = profile.getByRole('group', { name: `${label}?` });
+		await expect(ask).toBeVisible();
+		const sheets = page.locator(':is([role="dialog"], [role="alertdialog"], [data-region="confirm-pair"])');
+		await expect(sheets).toHaveCount(0);
+		await expect(ask.getByRole('button', { name: IN_ROW.keep })).toBeFocused();
+		await shot(page, 'leave-w1180');
+		await page.keyboard.press('Escape');
+		await expect(row).toBeFocused();
+		await row.click();
+		await ask.getByRole('button', { name: IN_ROW.keep }).click();
+		await expect(ask).toHaveCount(0);
+		await row.click();
+		await ask.getByRole('button', { name: IN_ROW.act, exact: true }).click();
+		await expect(page).toHaveURL(/\/join$/);
+		await expect(toastSaying(page, en.toast.you.left)).toBeVisible();
+	});
+
+	test('1736 nits: the hero avatar is an outline ring in your colour; no hairline under a group’s last row', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Sam');
+		await page.goto('/profile');
+		const avatar = page.locator('[data-region="profile-hero"] .avatar');
+		await expect(avatar).toBeVisible();
+		const look = await avatar.evaluate((el) => {
+			const s = getComputedStyle(el);
+			const raised = Object.assign(document.createElement('i'), {});
+			raised.style.color = 'var(--enc-color-surface-raised)';
+			document.body.append(raised);
+			const surface = getComputedStyle(raised).color;
+			raised.remove();
+			return { bg: s.backgroundColor, surface, border: s.borderTopStyle, glow: s.boxShadow };
+		});
+		expect(look.bg).toBe(look.surface);
+		expect(look.border).toBe('solid');
+		expect(look.glow).not.toBe('none');
+		const under = await page
+			.locator('[data-screen="profile"] .setcard')
+			.evaluateAll((cards) => cards.map((c) => getComputedStyle(c).borderBottomStyle));
+		expect(under.length).toBeGreaterThan(0);
+		expect(new Set(under)).toEqual(new Set(['none']));
+	});
+
+	test('1736 nit: the old /you/phone lands on Profile', async ({ world }) => {
+		const page = await world.openPhone('Sam');
+		const res = await page.request.get('/you/phone', { maxRedirects: 0 });
+		expect(res.status()).toBe(308);
+		expect(res.headers().location).toBe('/profile');
+		await page.goto('/you/phone');
+		await expect(page).toHaveURL(/\/profile$/);
+		await expect(page.locator('[data-screen="profile"]')).toBeVisible();
 	});
 
 	test('Profile at 320 keeps the switches in view; quality() at four widths', async ({ world }) => {

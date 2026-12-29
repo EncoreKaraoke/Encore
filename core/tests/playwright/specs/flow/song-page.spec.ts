@@ -24,7 +24,7 @@ async function room(world: World, w = 390, h = 844): Promise<{ worker: FakeWorke
 	await sam.setViewportSize({ width: w, height: h });
 	await sam.goto('/search?q=prayer');
 	await expectScreen(sam, 'G-06');
-	// A phone's results are ENC-NGSR-002's song rows; the canvas below keeps the cards.
+	// The results are ENC-NGSR-002's song rows, the canvas's below too.
 	await sam
 		.locator(READY)
 		.locator('[data-song-row]', { hasText: TITLE })
@@ -110,19 +110,6 @@ test('AT-SR-09: Save to a playlist and Sing it with someone push their pages, an
 		await expect(sam.locator(`[data-region="${leaf}-page"]`)).toBeVisible();
 		await back();
 	}
-	await worker.stop();
-});
-
-test('ENC-NGSR-003: the canvas keeps the Song sheet from Search', async ({ world }) => {
-	test.setTimeout(180_000);
-	const worker = await startFakeWorker(world);
-	const sam = await world.openPhone('Sam');
-	await readySong(world, sam, 'prayer');
-	await sam.setViewportSize({ width: 1280, height: 800 });
-	await sam.goto('/search?q=prayer');
-	await sam.locator(READY).locator('li', { hasText: TITLE }).locator('button.open').click({ timeout: 15_000 });
-	await expect(sam.locator('[data-region="song-sheet"]')).toBeVisible();
-	await expect(sam.locator(PAGE)).toHaveCount(0);
 	await worker.stop();
 });
 

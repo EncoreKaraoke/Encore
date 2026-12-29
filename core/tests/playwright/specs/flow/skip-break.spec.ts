@@ -90,12 +90,15 @@ test('H-05-AT-18: the drawer’s strip shows the break under the playback row, w
 	await expect(strip.getByRole('button', { name: /^Skip / })).toHaveCount(0);
 });
 
-test('H-05-AT-19: under the Skip lock the strip’s Skip is locked and opens “Skip is locked”', async ({ room }) => {
+test('H-05-AT-19, AT-SET-23: under the Skip lock the strip’s Skip is locked and toasts “Alex locked this”', async ({
+	room
+}) => {
 	const page = await samOnNow(room, 'locked-skip,T-04/break');
 	const locked = page.locator(STRIP).getByRole('button', { name: 'Skip solo: locked by Alex. Ask Alex' });
 	await expect(locked).toBeVisible();
 	await locked.click();
-	await expect(page.getByRole('heading', { name: 'Skip is locked' })).toBeVisible();
+	await expect(page.locator('[data-region="toast-shown"]')).toContainText('Alex locked this');
+	await expect(page.getByRole('dialog', { name: 'Skip is locked' })).toHaveCount(0);
 });
 
 // The PR's frames: SKIP_SHOTS=<dir> writes them; any other run skips this.

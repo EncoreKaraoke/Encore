@@ -132,7 +132,7 @@ test.describe('previewed', () => {
 
 			// AT-09: an unknown shelf is S-03.
 			await page.goto('/browse/nope');
-			await expect(page.getByText("That doesn't exist")).toBeVisible();
+			await expect(page.getByText('Nothing here', { exact: true })).toBeVisible();
 		} finally {
 			await worker.stop();
 		}

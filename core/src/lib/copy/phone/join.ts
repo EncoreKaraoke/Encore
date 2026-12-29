@@ -103,6 +103,8 @@ export const nowbar = {
 	nextSong: (title: string) => (title ? `You're next · ${title}` : "You're next"),
 	upAfter: (time: string) => `${time} left · You're up after this`,
 	upStarts: (sec: number) => `You're up · starts in ${sec}`,
+	// ENC-NGSH-003: the You're up banner's line after "You're up": your song, and its count while it has one.
+	upBanner: (title: string, sec?: number) => (sec === undefined ? title : `${title} · starts in ${sec}`),
 	singingLeft: (time: string) => `You're singing · ${time} left`,
 	niceOne: (title: string, place?: number) => (title && place ? `Nice one · ${title} is ${ord(place)}` : 'Nice one'),
 	// Your song failed on stage (D-11): its spot in the line is kept for the swap.
@@ -122,7 +124,7 @@ export const nowbar = {
 	newReason: (reason: string) => `. New: ${reason}`,
 	/** The pill's whole name: line 1, line 2, then where it goes (C-NOW-05). */
 	pillAria: (line1: string, status: string, open: string) => `${line1}.${said(status)} ${open}`,
-	/** NG-037: the bar opens Now, whatever plays. */
+	/** NG-037: the bar, and the You're up banner, open Now, whatever plays. */
 	openNow: 'Open Now',
 	/** The pill name's sentence join, read but not shown. */
 	join: '.',
@@ -255,7 +257,14 @@ export const line = {
 	},
 	// #5675 (DL-BLD-189): the round marker in Everyone, and its label for a screen reader.
 	round: (k: number) => `Round ${k}`,
-	roundHint: 'New singers go ahead of round 2.'
+	roundHint: 'New singers go ahead of round 2.',
+	// ENC-NGNOW-003 (now.md §5): the switch's counts, the label past round 5, and how far off a song of yours is.
+	everyoneN: (n: number) => `Everyone · ${n}`,
+	mineN: (n: number) => `Mine · ${n}`,
+	later: 'Later',
+	next: 'next',
+	away: (songs: number, about: boolean) => `in ${about ? '~' : ''}${plural(songs, 'song', 'songs')}`,
+	whenIn: (round: string, away: string) => `${round} · ${away}`
 } as const;
 
 // ── C10 · Cheer and reactions (G-27) ──
@@ -272,7 +281,9 @@ export const cheer = {
 	moreAria: 'More reactions: Love, On fire, Star, Again!',
 	fewerAria: 'Fewer reactions',
 	sent: (reaction: string) => `Sent: ${reaction}`,
-	nice: 'Nice!',
+	// NEW-08 (cheers.md §5, §6): the combo badge, and the button's name while it runs.
+	combo: (n: number) => `×${n}`,
+	comboAria: (name: string, n: number) => `${name}, ${n}`,
 	// NEW-01: Now's row and the Cheers picker (now.md, `cheers`).
 	rowAria: 'Cheer · your recent cheers',
 	moreCheers: 'More cheers',

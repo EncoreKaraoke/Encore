@@ -11,7 +11,11 @@ import {
 	outCount,
 	roundAt,
 	someoneBehind,
-	yourRowScroll
+	yourRowScroll,
+	awayOf,
+	nowLabelAt,
+	nowLabelsOf,
+	roundsOf
 } from '$lib/client/drawer/line';
 import { en } from '$lib/copy/en';
 import type { RunOptions } from '$lib/party/ops';
@@ -174,4 +178,52 @@ test('the drawer opened at the line scrolls only when your row is out of view: a
 	expect(yourRowScroll(30, 40, 0, 60)).toBe(0);
 	// Already scrolled there: in view, so it stays.
 	expect(yourRowScroll(809, 40, 484, 650)).toBeNull();
+});
+
+// ENC-NGNOW-003 (now.md §1, §5; AT-NOW-05): Now's labels over the line, and how far off a song of yours is.
+test('AT-NOW-05: Now labels This round, then each round marker; only orders with rounds get labels', () => {
+	const labels = nowLabelsOf(
+		new Map([
+			[3, 2],
+			[6, 3]
+		]),
+		[1, 1, 1, 2, 2, 2, 3]
+	);
+	expect([...labels].sort((a, b) => a[0] - b[0])).toEqual([
+		[0, en.wide.thisRound],
+		[3, 'Round 2'],
+		[6, 'Round 3']
+	]);
+	expect(nowLabelAt(labels, 0)).toBe(en.wide.thisRound);
+	expect(nowLabelAt(labels, 5)).toBe('Round 2');
+	expect(nowLabelAt(labels, 9)).toBe('Round 3');
+	expect(nowLabelsOf(new Map(), null).size).toBe(0);
+	const solo = (singerId: string) => ({ singerId, partnerId: null });
+	expect(roundsOf([solo('a'), solo('b'), solo('a')], { order: 'fair' })).toEqual([1, 1, 2]);
+	expect(roundsOf([solo('a'), solo('a')], { order: 'fcfs' })).toBeNull();
+});
+
+test('Now labels one Later past round 5, where the round markers stop, never above the held row', () => {
+	const markers = new Map([
+		[1, 2],
+		[2, 3],
+		[3, 4],
+		[4, 5]
+	]);
+	const labels = nowLabelsOf(markers, [1, 2, 3, 4, 5, 6, 7]);
+	expect(labels.get(4)).toBe('Round 5');
+	expect(labels.get(5)).toBe(en.line.later);
+	expect(labels.has(6)).toBe(false);
+	expect(nowLabelAt(labels, 6)).toBe(en.line.later);
+	// Held at 5: Later goes under it, at the first row past round 5 from there.
+	expect(nowLabelsOf(markers, [1, 2, 3, 4, 5, 6, 7], 6).get(6)).toBe(en.line.later);
+});
+
+test('a song of yours is next, then "in n songs", and "~" once a round marker is passed', () => {
+	const markers = new Map([[3, 2]]);
+	expect(awayOf(0, markers)).toBe('next');
+	expect(awayOf(1, markers)).toBe('in 1 song');
+	expect(awayOf(2, markers)).toBe('in 2 songs');
+	expect(awayOf(9, markers)).toBe('in ~9 songs');
+	expect(awayOf(4, new Map())).toBe('in 4 songs');
 });

@@ -28,7 +28,7 @@
 	import { startParty } from './check-actions';
 	import { endNight, showNight } from './end-night';
 	import { crateCount, loadCrateCount, revOf } from './crate-count';
-	import { joinLinkOf, roomRowsOf } from './room-settings';
+	import { boxRowsOf, joinLinkOf, roomRowsOf } from './room-settings';
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import SettingsSplit from '$lib/components/enc/settings/SettingsSplit.svelte';
@@ -90,6 +90,7 @@
 				})
 			: []
 	);
+	const boxRows = $derived(boxRowsOf(!!party.me?.isAdmin));
 	// A locked area reads Locked and still opens; its page shows the C-24 plate (kept from C-01, RoT §3.1.6).
 	const locked = (c: RoomControl | null) => c !== null && party.me?.capabilities[c] === 'locked';
 	// Crates' count is the one value the room doesn't carry: read once per crate revision (#3528).
@@ -156,7 +157,7 @@
 	// The open page names the right side: its row's label (lit in the list), else its own title. A page under a row's
 	// page (a crate, a person, Behind the lyrics) is deeper: one back row naming it, back to its parent.
 	const shown = $state<RoomSplit>({ page: null });
-	const openRow = $derived(split && opened ? rowOf(rows, page.url.pathname) : null);
+	const openRow = $derived(split && opened ? rowOf([...rows, ...boxRows], page.url.pathname) : null);
 	const openName = $derived(opened ? (openRow?.label ?? shown.page?.title ?? '') : null);
 	// A page opened from a row low in the list starts at its top, as the mocks draw it, not where the list was scrolled.
 	$effect(() => {
@@ -265,6 +266,13 @@
 					{/each}
 				</SettingsGroup>
 			</div>
+			{#each boxRows as r (r.id)}
+				<div data-region="box-group">
+					<SettingsGroup flat>
+						<SettingsRow label={r.label} control={{ kind: 'navigate', href: r.href, current: openRow?.id === r.id }} />
+					</SettingsGroup>
+				</div>
+			{/each}
 		</div>
 	</fieldset>
 {/snippet}

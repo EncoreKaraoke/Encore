@@ -1,15 +1,16 @@
 <!-- ENC-NGSR-003 (search.md `song`, NG-061): the Song page, pushed in the tab you came from with the tab bar and
-  mini-player still there; on a phone it takes G-10's sheet's place from Search. Back, the title and artist; the art
+  mini-player still there; it takes G-10's sheet's place from Search and an artist's list. On the canvas it is a centre
+  page (ENC-NGW-008, r6 `spot-song`), the Line and the band still there, its title alone. Back, the title and artist; the art
   with its length and how often it has played here; its tags; for a song the box can't make, the plate and 3 ready
   alternatives; its Range (NEW-02); the place line over one primary (Add to the line, Sing with Jo, Swap it in, See it
   in the line, Add anyway, or Can't add tonight, as the sheet's); then its rows: Save to a playlist (G-15) and Sing it
   with someone (G-28), each a page pushed over this one (AT-SR-09: Back comes here), Go to the artist, and Report a problem (G-10's report, which comes back here). -->
 <script lang="ts">
-	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { t, mmss } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { songViewOf } from '$lib/party/song-view';
+	import { layout } from '$lib/client/layout.svelte';
 	import EncPushPage from '$lib/client/shell/push/EncPushPage.svelte';
 	import { pushTo } from '$lib/client/shell/push/push';
 	import { openDrawer, openReportHere } from '$lib/client/shell/history.svelte';
@@ -47,21 +48,16 @@
 	const TAG_ICONS = { clock: Clock, alert: AlertIcon, pause: Pause, duet: Duet } as const;
 	const cantTitleId = $props.id();
 	const songHref = (alt: string) => resolve('/(client)/search/song/[mediaId]', { mediaId: alt });
-
-	/** Go to the artist: their songs in Search until the artist page comes (ENC-NGSR-005). */
-	function artist(name: string): void {
-		const url = new URL(PARENT, location.href);
-		url.searchParams.set('q', name);
-		// eslint-disable-next-line svelte/no-navigation-without-resolve -- `PARENT` is resolved; only `?q=` is added
-		void goto(`${url.pathname}${url.search}`);
-	}
+	// ENC-NGSR-005: the confirmed artist the detail names, whose list it pushes.
+	const artist = $derived(detail?.artist);
 </script>
 
 <EncPushPage title={song?.title ?? ''} parent={PARENT}>
 	{#snippet header()}
 		<div class="head">
 			<h1 tabindex="-1">{song?.title ?? ''}</h1>
-			{#if song?.artist}<p>{song.artist}</p>{/if}
+			<!-- On the canvas (r6 `spot-song`) the title stands alone; Go to the artist names them. -->
+			{#if song?.artist && !layout.canvas}<p>{song.artist}</p>{/if}
 		</div>
 	{/snippet}
 	<Loading pending={detail === undefined} label={t.state.loading.generic} shape="rows" count={2}>
@@ -173,8 +169,13 @@
 						>{t.duet.who.label}</button
 					>
 				{/if}
-				{#if song.artist}
-					<button type="button" class="row go" onclick={() => artist(song.artist)}>{p.artist(song.artist)}</button>
+				{#if artist}
+					<button
+						type="button"
+						class="row go"
+						onclick={() => pushTo(resolve('/(client)/search/artist/[name]', { name: artist }))}
+						>{p.artist(artist)}</button
+					>
 				{/if}
 				{#if song.state !== 'cant'}
 					<button type="button" class="row go" onclick={() => openReportHere(id)}>{p.report}</button>
@@ -238,6 +239,14 @@
 		text-align: center;
 		color: var(--enc-color-text-secondary);
 		text-wrap: pretty;
+	}
+	/* #6227: DotLine hides a line's first dot by clipping it at the line's start edge, so centred text would show it.
+	  The line is centred as a block, shrunk to its text, and stays start-aligned inside. */
+	.when :global(.dl) {
+		inline-size: fit-content;
+		max-inline-size: 100%;
+		margin-inline: auto;
+		text-align: start;
 	}
 	/* #6174's box line, as the sheet's: plain secondary text under the place line. */
 	.full {

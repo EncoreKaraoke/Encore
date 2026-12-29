@@ -35,6 +35,13 @@ export function bandShapeOf(f: BandFacts): BandShape {
 	}
 }
 
+/** wide.md §4 "The Line agrees with the band": while your song is on stage (you're up, singing or retrying), the Line's
+ *  head row is yours and repeats the band. /turn's 'failed' is on stage; 'failed-off' and 'cant' are not. */
+export function stageHeadOf(screen: TurnScreen): 'up' | 'singing' | 'failed' | null {
+	if (screen === 'up' || screen === 'partner') return 'up';
+	return screen === 'singing' || screen === 'failed' ? screen : null;
+}
+
 /** The shapes with a head of their own ("You're next", "Couldn't play"); the others keep the song at the left. */
 export const turnHead = (s: BandShape): boolean =>
 	s === 'next' || s === 'prep' || s === 'up' || s === 'failed' || s === 'after';

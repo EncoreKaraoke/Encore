@@ -101,7 +101,7 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
-	test('H-10-AT-08: with Crates locked by Alex, Stop featuring shows the lock and opens C-24, and nothing changes', async ({
+	test('H-10-AT-08, AT-SET-23: with Crates locked by Alex, Stop featuring shows the lock and toasts, and nothing changes', async ({
 		world
 	}) => {
 		test.setTimeout(240_000);
@@ -118,8 +118,9 @@ test.describe('previewed', () => {
 		await menu(sam)
 			.getByRole('menuitem', { name: m.stop('Belters') })
 			.click();
-		const title = en.host.locked.title(en.host.control.crates.label);
-		await expect(sam.getByRole('dialog', { name: title })).toBeVisible({ timeout: 10_000 });
+		const said = sam.locator('[data-sonner-toast]').filter({ hasText: en.host.locked.toast('Alex') });
+		await expect(said).toBeVisible({ timeout: 10_000 });
+		await expect(sam.getByRole('dialog', { name: en.host.locked.title(en.host.control.crates.label) })).toHaveCount(0);
 		expect(puts).toEqual([]);
 		await expect(sam.locator(LEAD)).toBeVisible();
 		await worker.stop();

@@ -1,7 +1,7 @@
 // ENC-NGSET-003: Room settings' room group (AT-SET-08, AT-SET-09, AT-SET-11) and the code row's join link.
 import { describe, expect, test } from 'bun:test';
 import type { RoomView } from '$lib/contract';
-import { joinLinkOf, roomRowsOf } from '$lib/client/room/room-settings';
+import { boxRowsOf, joinLinkOf, roomRowsOf } from '$lib/client/room/room-settings';
 
 const room = (screens: unknown[] = [{ id: 'tv', name: 'Living room TV', status: 'ok', sync: 'ok', main: true }]) =>
 	({ settings: { tvBehind: 'viz' }, screens }) as unknown as RoomView;
@@ -60,6 +60,11 @@ describe('roomRowsOf', () => {
 		expect(rows.find((r) => r.id === 'who')!.value).toBeUndefined();
 		expect(rows.find((r) => r.id === 'people')!.value).toBe('14 here, 2 away');
 	});
+});
+
+test('AT-SET-25: only the Server admin has the This box row, which opens /room/box', () => {
+	expect(boxRowsOf(true)).toEqual([{ id: 'box', label: 'This box', href: '/room/box', control: null }]);
+	expect(boxRowsOf(false)).toEqual([]);
 });
 
 test('joinLinkOf is the TV QR’s /join/{code} on this box', () => {

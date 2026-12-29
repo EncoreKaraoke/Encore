@@ -103,7 +103,7 @@ test.describe('previewed', () => {
 		await expect(sam.locator(ADD)).toHaveCount(0);
 	});
 
-	test('C-09-AT-08: with screens locked, the row and a cold /room/screens/add open C-24, never the invite', async ({
+	test('C-09-AT-08, AT-SET-23: with screens locked, the row and a cold /room/screens/add toast, never the invite', async ({
 		browser,
 		world
 	}) => {
@@ -115,12 +115,12 @@ test.describe('previewed', () => {
 		);
 		const sam = await world.openPhone('Sam');
 		await sam.goto('/room/screens/add');
-		const locked = sam.locator('[data-region="locked"]');
-		await expect(locked).toContainText('Screens is locked');
+		const locked = sam.locator('[data-sonner-toast]').filter({ hasText: 'Alex locked this' });
+		await expect(locked).toBeVisible();
+		await expect(sam.getByRole('dialog')).toHaveCount(0);
 		await expect(sam.locator(ADD)).toHaveCount(0);
 		expect((await sam.request.post('/api/room/screens/invite', { data: {} })).status()).toBe(403);
-		await locked.getByRole('button', { name: 'Close', exact: true }).click();
-		await expect(locked).toBeHidden();
+		await expect(locked).toBeHidden({ timeout: 15_000 });
 		await addRow(sam).click();
 		await expect(locked).toBeVisible();
 		await expect(sam.locator(ADD)).toHaveCount(0);

@@ -1,10 +1,10 @@
-// G-18 AT-04: a cold `/now` that crosses the 64em split before the room comes in still opens its drawer. Crossing
-// remounts the page with no new navigation; the drawer waited for one, so it never opened.
+// G-18 AT-04: a cold `/now` that crosses onto the canvas before the room comes in still opens its song card, there
+// Now in place (#6040). Crossing remounts the page with no new navigation; the card waited for one, so it never opened.
 import { test, expect } from '../../world/flow-room';
 
-const DRAWER = '[data-drawer]';
+const NOWV = '[data-region="now-in-place"]';
 
-test('G-18 AT-04: a cold /now resized across 64em before its first snapshot still opens the drawer', async ({
+test('G-18 AT-04: a cold /now resized onto the canvas before its first snapshot still opens Now in place', async ({
 	room
 }) => {
 	const { guest } = await room.open('theo', { guest: '/search', host: '/search', tv: '/tv' });
@@ -27,7 +27,8 @@ test('G-18 AT-04: a cold /now resized across 64em before its first snapshot stil
 	await page.goto('/now');
 	await socket; // the app is up and the router has run, on the phone shell
 	await page.setViewportSize({ width: 1280, height: 800 });
-	await expect(page.locator(DRAWER)).toHaveCount(0);
+	await expect(page.locator(NOWV)).toHaveCount(0);
 	release();
-	await expect(page.locator(DRAWER)).toBeVisible({ timeout: 10_000 });
+	await expect(page.locator(NOWV)).toBeVisible({ timeout: 10_000 });
+	await expect(page.locator('[data-drawer]')).toHaveCount(0);
 });

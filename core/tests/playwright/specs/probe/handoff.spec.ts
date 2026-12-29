@@ -14,7 +14,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { queueReady, readySong, transportTap } from '../../world/actors';
+import { NOW_TURN, queueReady, readySong, transportTap, UP_BANNER } from '../../world/actors';
 import { serverPlayback } from './audio-probe-support';
 import { staleNotice } from '$lib/phrasing/stale-phrasing';
 import { toast } from '../../world/toast';
@@ -133,8 +133,8 @@ test('a stale skip from the card changes nothing and tells THAT phone the song m
 
 		sock.hold();
 		await transportTap(maya, 'skip');
-		// Theo's turn has begun: his phone opens it (G-24's `/turn`).
-		await theo.waitForURL((u) => u.pathname === '/turn');
+		// Theo's turn has begun: his phone is told (the You're up banner, ENC-NGSH-003).
+		await expect(theo.locator(UP_BANNER)).toBeVisible();
 		const theoId = (await serverPlayback(world.baseURL)).state.currentEntryId;
 		await skipKey(ana).click();
 		await ana.waitForTimeout(300);
@@ -220,12 +220,15 @@ test('a double skip onto your OWN turn takes you to it, with no notice', async (
 		await theo.waitForTimeout(300);
 		sock.release();
 
-		// His own turn moment says it (G-24).
-		await theo.waitForURL((u) => u.pathname === '/turn', { timeout: 2_000 });
+		// Now, where he is, says it: his turn leads it, so no banner comes over it (ENC-NGNOW-004, ENC-NGSH-003).
+		await expect(theo.locator(`${NOW_TURN} [data-now-turn]`)).toHaveAttribute('data-now-turn', 'up', {
+			timeout: 2_000
+		});
+		await expect(theo.locator(UP_BANNER)).toHaveCount(0);
 		await theo.waitForTimeout(1_500);
 		expect(await theo.evaluate(() => (window as unknown as { toasts: string[] }).toasts)).toEqual([]);
-		// One song went: Theo's turn survived his own refused tap.
-		await expect(theo.locator(SEL.npStripTitle)).toContainText(/believin/i);
+		// One song went: Theo's turn survived his own refused tap, on his turn's own card.
+		await expect(theo.locator(`${NOW_TURN} [data-region="your-song"]`)).toContainText(/believin/i);
 	} finally {
 		await worker.stop();
 	}

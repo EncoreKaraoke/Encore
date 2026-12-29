@@ -51,7 +51,8 @@ test.describe('previewed', () => {
 			await page.setViewportSize({ width: 390, height: 844 });
 			await page.goto('/');
 			await expect(page.locator(READY)).toBeVisible({ timeout: 15_000 });
-			await expect(list).toHaveAttribute('data-layout', 'rail');
+			// The phone's shelf is EncRail too since ENC-NGRM-001.
+			await expect(list).toHaveAttribute('data-rail', '');
 
 			await page.setViewportSize({ width: 1280, height: 800 });
 			await expect(list).toHaveAttribute('data-rail', '');

@@ -113,13 +113,15 @@ export const you = {
 	// Its rows read each screen's own title (`you.name.title`, …) and the room's (`room.hub.title`, #5573).
 	home: {
 		at: (party: string) => `At ${party}`,
+		// NEW-06 (ENC-NGBE-006): the hero's stats line.
+		stats: (songs: number, nights: number, cheers: number) =>
+			`${plural(songs, 'song', 'songs')} · ${plural(nights, 'night', 'nights')} · ${plural(cheers, 'cheer', 'cheers')}`,
 		groupAbout: 'About you',
-		groupLeave: 'Leave',
 		accountKept: 'Kept',
 		accountLogin: 'Login set',
+		// Account's last two rows (ENC-NGSET-011).
 		logout: 'Log out on this phone',
-		delhist: 'Delete your history',
-		noHistory: 'Nothing to delete yet'
+		delhist: 'Delete your history'
 	},
 	// ENC-NGSET-011: Profile's hero line (AT-W-28, "–" before a count is in) and its switches, this phone's own.
 	phone: {
@@ -237,7 +239,11 @@ export const you = {
 		// No guide part while the song follows the room's guide.
 		meta: (artist: string, key: string, guide: string | null) =>
 			[artist, `key ${key}`, guide && `guide ${guide}`].filter(Boolean).join(' · '),
-		empty: 'Songs you sing show here'
+		empty: 'Songs you sing show here',
+		// you-song (ENC-NGBE-004): one song's page, "3:51 · you sang it 3×, last on Fri".
+		times: (length: string, n: number, last: string) => `${length} · you sang it ${n}×, last on ${last}`,
+		setting: 'Your setting',
+		notSung: "You haven't sung this one"
 	},
 	// G-33 Your nights.
 	nights: {

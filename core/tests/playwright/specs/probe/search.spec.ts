@@ -14,9 +14,11 @@ const ONLINE = '[data-group="online"]';
 /** A phone's result row: ENC-NGSR-002's flat row. */
 const ROW = '[data-song-row]';
 const field = (page: Page) => page.getByRole('searchbox', { name: en.search.placeholder });
-const door = (page: Page) => page.locator('[data-region="discover-pin"]').getByRole('link', { name: en.browse.search });
+// ENC-NGRM-001: the Room tab has no search door; the Search tab is the way in.
+const door = (page: Page) => page.locator('[data-region="nav"]').getByRole('link', { name: en.nav.search });
 
-/** Sam joined with three songs made, on Discover; `open` goes through the door to Search. */
+/** Sam joined with three songs made, on Discover; `open` goes by the Search tab and taps the field (a tab lands focus on
+ *  the page's heading, ENC-NGSH-001; the field's own focus on arrival is a cold load's, G-06 §6). */
 async function room(world: World, name = 'Sam') {
 	const worker = await startFakeWorker(world);
 	const page = await world.openPhone(name);
@@ -27,6 +29,7 @@ async function room(world: World, name = 'Sam') {
 	const open = async () => {
 		await door(page).click();
 		await expect(page).toHaveURL(/\/search$/);
+		await field(page).click();
 		await expect(field(page)).toBeFocused();
 	};
 	return { worker, page, open };

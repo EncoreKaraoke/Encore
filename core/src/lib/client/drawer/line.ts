@@ -1,7 +1,14 @@
 // G-20 The line's pure parts (H-06 §4 canFor, G-20 §4, §5), unit-tested (QA-15): who may do what to a row, which turns
 // each view lists, a Mine row's sub-line, whether Wait a turn has anyone to let by (G-21), and the optimistic
 // reorder of the whole line for a move, and where the drawer scrolls to show your row.
-import { controlNeeded, type ControlledOp, type Turn } from '$lib/contract';
+import {
+	controlNeeded,
+	DEFAULT_QUEUE_ORDER,
+	fairRoundsOf,
+	type ControlledOp,
+	type Ordering,
+	type Turn
+} from '$lib/contract';
 import type { Capability, TurnId } from '$lib/party/types';
 import { t } from '$lib/copy';
 import type { RunOptions } from '$lib/party/ops';
@@ -79,6 +86,53 @@ type Sub = Pick<Turn, 'status' | 'place' | 'etaMin' | 'round' | 'out' | 'duet' |
 
 /** A Mine row's sub-line (G-20 §5): only the next song is numbered; later ones say which round and when. `firstRound`
  *  is the round of your next song. A failed row's line is C6's own; a song past its making estimate says so. */
+/** ENC-NGNOW-003 (now.md §1): past this round, Now's line labels every later song "Later". */
+export const LATER_AFTER = 5;
+
+/** ENC-NGNOW-003: Now's labels over Everyone, by the index of the row each heads. "This round" over the first row
+ *  when the order has rounds (`rounds`, each row's `fairRoundsOf`; null for the orders `roundMarkersOf` gives none),
+ *  "Round k" at each round marker, and "Later" over the first row past round 5, which the markers stop at (ROUND_CAP).
+ *  `from`: the first index a label may sit at, under the held On deck row as the markers are. */
+export function nowLabelsOf(
+	markers: ReadonlyMap<number, number>,
+	rounds: readonly number[] | null,
+	from = 1
+): Map<number, string> {
+	if (!rounds) return new Map();
+	const out = new Map<number, string>([[0, t.wide.thisRound]]);
+	for (const [at, k] of markers) out.set(at, t.line.round(k));
+	const later = rounds.findIndex((r, i) => i >= from && r > LATER_AFTER);
+	if (later > 0) {
+		for (const at of [...out.keys()]) if (at > later) out.delete(at);
+		out.set(later, t.line.later);
+	}
+	return out;
+}
+
+/** Each row's fair round, for the orders that place by round (as `roundMarkersOf` judges them); null for the rest. */
+export function roundsOf(
+	line: readonly { singerId: string; partnerId: string | null }[],
+	ordering: Ordering
+): number[] | null {
+	const order = ordering.order ?? DEFAULT_QUEUE_ORDER;
+	return order === 'fair' || order === 'least-recently-sung' ? fairRoundsOf(line, ordering) : null;
+}
+
+/** ENC-NGNOW-003: the label over the row at `i`, the one its stretch of Everyone sits under. */
+export function nowLabelAt(labels: ReadonlyMap<number, string>, i: number): string | undefined {
+	let at = -1;
+	for (const k of labels.keys()) if (k <= i && k > at) at = k;
+	return labels.get(at);
+}
+
+/** ENC-NGNOW-003 (now.md §5): how far off the row at `i` is, in songs before it: "next", "in 2 songs", and "~" once a
+ *  round marker is passed, since a new singer can still go ahead of it. */
+export function awayOf(i: number, markers: ReadonlyMap<number, number>): string {
+	if (i === 0) return t.line.next;
+	const passed = [...markers.keys()].some((at) => at <= i);
+	return t.line.away(i, passed);
+}
+
 export function mineSubOf(turn: Sub, firstRound: number, partnerName: string | null): string | undefined {
 	// Your `picking` turn's song failed on stage: it is the Failed row, with C6's own line (#5328).
 	if (turn.status === 'failed' || turn.status === 'picking') return undefined;

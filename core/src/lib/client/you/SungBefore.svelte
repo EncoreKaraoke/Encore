@@ -1,6 +1,7 @@
 <!-- ENC-NGYOU-003 Sung before (/you/sung, NG-044, F-32): each song you sang in a kept night, the latest first, from
-  `GET /api/me/songs`. A row swipes or taps + to add (at its remembered key and guide, NEW-05), opens the song, and its
-  ⋯ has Add, Save and Sing with someone. On wide it is a centre page (spot-sung). -->
+  `GET /api/me/songs`. A row swipes or taps + to add (at its remembered key and guide, NEW-05), pushes its song's page
+  (you-song, ENC-NGBE-004: the key and guide edited there; a song the room can't play opens the song sheet, for its
+  plate and alternatives), and its ⋯ has Add, Save, Sing with someone and Report a problem. On wide it is a centre page (spot-sung). -->
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
@@ -18,8 +19,10 @@
 	import Duet from '$lib/components/enc/icons/Duet.svelte';
 	import Heart from '$lib/components/enc/icons/Heart.svelte';
 	import Plus from '$lib/components/enc/icons/Plus.svelte';
+	import Alert from '$lib/components/enc/icons/Alert.svelte';
 	import EncPushPage from '$lib/client/shell/push/EncPushPage.svelte';
-	import { openDuetSheet, openSaveSheet, openSongSheet } from '$lib/client/shell/history.svelte';
+	import { openDuetSheet, openReportHere, openSaveSheet, openSongSheet } from '$lib/client/shell/history.svelte';
+	import { pushTo } from '$lib/client/shell/push/push';
 	import { AddSong } from '$lib/client/songs/add.svelte';
 	import { guideName } from '$lib/client/turn/turnState';
 
@@ -58,7 +61,9 @@
 				onselect: () => adder.add(e.song)
 			},
 			{ label: t.turn.yours.save, icon: Heart, onselect: () => openSaveSheet(e.song.id) },
-			{ label: t.duet.who.label, icon: Duet, onselect: () => openDuetSheet(e.song.id, true) }
+			{ label: t.duet.who.label, icon: Duet, onselect: () => openDuetSheet(e.song.id, true) },
+			// The song sheet's Report a problem, now that the row's tap pushes you-song (as Search's ⋯ has it).
+			{ label: t.song.page.report, icon: Alert, onselect: () => openReportHere(e.song.id), apart: true }
 		];
 	}
 </script>
@@ -83,7 +88,10 @@
 								status={cant ? 'banned' : adder.mine.has(e.song.id) ? 'inline' : 'ready'}
 								offline={!online}
 								peek={i === 0}
-								onopen={() => openSongSheet(e.song.id)}
+								onopen={() =>
+									cant
+										? openSongSheet(e.song.id)
+										: pushTo(resolve('/(client)/you/sung/[mediaId]', { mediaId: e.song.id }))}
 								onadd={() => adder.add(e.song)}
 								onmore={(opener) => (menu = { entry: e, opener })}
 								menuOpen={menu?.entry.song.id === e.song.id}

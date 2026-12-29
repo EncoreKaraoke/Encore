@@ -21,7 +21,6 @@
 	import CheersRow from '$lib/client/cheer/CheersRow.svelte';
 	import type { SentCheer } from '$lib/party/types';
 	import ReactionsAccordion, { type Reaction } from '$lib/client/cheer/ReactionsAccordion.svelte';
-	import { useCheerCooldown } from '$lib/client/cheer/useCheerCooldown.svelte';
 	import PlaybackRow from './PlaybackRow.svelte';
 
 	type Playback = Omit<ComponentProps<typeof PlaybackRow>, 'paused' | 'mySong'>;
@@ -52,7 +51,8 @@
 		reactions?: 'on' | 'off' | 'offline';
 		roomReaction?: Reaction | null;
 		playback: Playback;
-		onreact: (r: Reaction) => void;
+		/** Sends `n` of `r` (NEW-08: a press held streams them). */
+		onreact: (r: Reaction, n: number) => void;
 		onfind: () => void;
 		onsetup?: () => void;
 		/** #2980: nothing plays but a ready turn waits (behind a between-songs card); Play starts it. */
@@ -66,11 +66,16 @@
 		page?: boolean;
 		/** ENC-NGNOW-002: Now's Key and Guide row, under the transport. */
 		sound?: Snippet;
+		/** ENC-NGNOW-004 (#5906): with `page`, the one row over your turn's card: the art's thumb, the title and singer,
+		 *  then the transport, small (now.md's now-b-upafter). */
+		slim?: boolean;
 		/** ENC-NGNOW-006, NEW-01: on Now, the cheers row in place of the accordion; `me.recentCheers` seeds it. */
 		recentCheers?: readonly SentCheer[];
-		oncheer?: (c: SentCheer) => void;
+		oncheer?: (c: SentCheer, n: number) => void;
 		/** The row's ⋯: the Cheers picker. */
 		onmorecheers?: () => void;
+		/** ENC-NGW-003: Now in place's line under the byline, your status as the band words it ("You're 3rd · in 2 songs"). */
+		status?: string;
 	}
 	let {
 		now,
@@ -95,9 +100,11 @@
 		strip,
 		page = false,
 		sound,
+		slim = false,
 		recentCheers,
 		oncheer,
-		onmorecheers
+		onmorecheers,
+		status
 	}: Props = $props();
 
 	const d = t.drawer;
@@ -108,13 +115,11 @@
 	// A song with no artist (an untagged file) is just the names, never "Zed ·".
 	const byline = $derived(now?.song.artist ? d.byline(names, now.song.artist) : names);
 
-	// The compact card's Clap keeps the accordion's cooldown rule.
-	const cooldown = useCheerCooldown();
+	// The compact card's Clap streams as the accordion's does (NEW-08).
 	let said = $state('');
-	function clap() {
-		if (!cooldown.tap()) return;
-		onreact('clap');
-		said = cooldown.resting ? t.cheer.nice : t.cheer.sent(t.cheer.clap);
+	function clap(n: number) {
+		onreact('clap', n);
+		said = t.cheer.sent(t.cheer.clap);
 	}
 </script>
 
@@ -185,6 +190,7 @@
 	class="nowcard"
 	class:compact={compact}
 	class:page={page}
+	class:slim={page && slim}
 	data-now-card={now ? (mine ? 'mine' : 'playing') : pre ? 'pre' : 'nothing'}
 >
 	{#if pre}
@@ -204,6 +210,18 @@
 		{:else if onplay}
 			<span class="start"><Button size="tap" onclick={onplay}><Play />{t.room.playback.play}</Button></span>
 		{/if}
+	{:else if page && slim}
+		<div class="head">
+			<span class="thumb"><SongArt song={now.song} size="row" /></span>
+			<div class="tx">
+				<!-- Not a heading: your turn's line under it is the page's. -->
+				<b class="h" data-song-meta>{now.song.title}</b>
+				<p>{names}</p>
+			</div>
+			<span class="ctl"><PlaybackRow {...playback} paused={paused} mySong={sings ?? mine} bare /></span>
+		</div>
+		<!-- #5676: the slim row keeps the Instrumental strip, so Skip solo/outro stays for everyone. -->
+		{@render strip?.()}
 	{:else}
 		<div class="head">
 			{#if page}
@@ -229,17 +247,11 @@
 				<p>
 					{#if compact}{byline}{:else}<DotLine text={byline} />{/if}
 				</p>
+				{#if status}<p data-now-status>{status}</p>{/if}
 			</div>
 			{#if compact}
 				{#if !mine && reactions !== 'off'}
-					<span class="cmp-clap"
-						><CheerButton
-							name={singer}
-							resting={cooldown.resting}
-							disabled={reactions === 'offline'}
-							onclick={clap}
-						/></span
-					>
+					<span class="cmp-clap"><CheerButton name={singer} disabled={reactions === 'offline'} onsend={clap} /></span>
 					<p class="vh" role="status">{said}</p>
 				{/if}
 				<button type="button" class="more" aria-label={d.cardMoreAria} onclick={onexpand}>
@@ -353,6 +365,39 @@
 	}
 	.page .left {
 		margin-inline-start: auto;
+	}
+	/* now-b-upafter's playing row: one line, a hairline under it, the transport's 44 px circles at its end. */
+	.slim {
+		padding-bottom: var(--enc-space-md);
+		border-bottom: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+	}
+	.slim .h {
+		display: block;
+		font-size: var(--enc-font-size-phone-body);
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+	.slim .tx p {
+		font-size: var(--enc-font-size-phone-small);
+	}
+	.thumb,
+	.ctl {
+		flex: none;
+	}
+	.thumb {
+		width: var(--enc-size-tap);
+	}
+	.ctl > :global(div) {
+		container-type: normal;
+	}
+	.ctl :global([role='group']) {
+		flex-wrap: nowrap;
+		gap: var(--enc-space-2xs);
+	}
+	.ctl :global(button > span:first-child) {
+		width: var(--enc-size-tap);
+		height: var(--enc-size-tap);
 	}
 	.page .prog i {
 		background: var(--enc-color-accent-primary);

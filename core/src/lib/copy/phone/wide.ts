@@ -9,7 +9,11 @@ export const wide = {
 	find: {
 		noMatch: (q: string) => `No match for "${q}"`,
 		try: 'Try',
-		error: "Search didn't load"
+		error: "Search didn't load",
+		/** The chip row's lead after Songs (`playlist.page.songs`), r6 spot-search. */
+		artists: 'Artists',
+		/** A banned song, as the toast (r6 spot-banned); its action is `line.minePick`. */
+		banned: 'Not tonight: banned here'
 	},
 	roomLabel: (n: number) => `Room · ${n} here`,
 	line: 'Line',
@@ -44,6 +48,8 @@ export const wide = {
 		startsIn: (title: string) => `${title} · starts in `,
 		startNow: 'Start now',
 		singingLeft: (time: string) => `You · ${time} left`,
+		/** The Line's head row while you sing (wide.md §4, the Line agrees with the band). */
+		youSinging: 'You · singing',
 		skip: 'Skip (ends your song)',
 		endAsk: (title: string) => `End ${title}?`,
 		stillCounts: 'It still counts',
@@ -52,7 +58,13 @@ export const wide = {
 		cheers: (title: string, n: number) => (n ? `${title} · ${n} ${n === 1 ? 'cheer' : 'cheers'}` : title),
 		failed: "Couldn't play",
 		keptSpot: (title: string) => `${title} · you keep your spot`,
-		sing: (title: string) => `Sing ${title}`
+		sing: (title: string) => `Sing ${title}`,
+		// ENC-NGNOW-004 (#5906): Now's own turn lines, which leave out the song that plays (its row is above).
+		/** #6237: your turn starts once the song playing ends. */
+		upAfter: "You're up after this",
+		endsIn: (title: string, time: string) => `${title} ends in ${time}`,
+		startsSoon: 'starts in ',
+		stillMaking: 'Still getting your song ready.'
 	},
 	/** AT-W-30 (F-12): Home shelves, a row in Profile on the canvas. Each shelf can go from this phone's home; a crate
 	 *  shelf's Feature row is the host's. */

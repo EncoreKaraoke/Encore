@@ -22,7 +22,7 @@ test('S-07-AT-05: at finale Alex ended it, you sang Valerie, and the night line 
 	const copy = endedCopy(liveSource(store('finale', 'ended'))!);
 	expect(copy).toEqual({
 		saved: false,
-		sign: "Party's over",
+		sign: "That's the night",
 		lead: 'Alex ended the night. Thanks for singing, Sam.',
 		facts: {
 			sang: `You sang Valerie${SEP}7 people cheered`,

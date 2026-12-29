@@ -26,13 +26,14 @@ test("S-04 §5: Discover's heading shows Surprise me while the lists load, in th
 }) => {
 	const page = await world.openPhone('Sam');
 	const surprise = page.getByRole('button', { name: 'No idea? Surprise me' });
-	const head = page.locator('[data-region="discover-head"]');
+	// The phone's heading is the Room tab's hero (ENC-NGRM-001).
+	const head = page.locator('[data-region="room-hero"]');
 	// The heading's and Surprise me's boxes, where the status line starts (its words differ once the lists come), and
 	// the page's width: a rail of crates once widened it to 634 at 320, pushing Surprise me off the screen.
 	const boxes = async () => [
 		await head.locator('h1').boundingBox(),
-		await head.locator('.surp').boundingBox(),
-		(await head.locator('.status').boundingBox())?.y,
+		await surprise.boundingBox(),
+		(await head.locator('[data-region="discover-status"]').boundingBox())?.y,
 		await page.evaluate(() => document.documentElement.scrollWidth)
 	];
 	for (const [width, height] of [SIZES[0], SIZES[1]]) {

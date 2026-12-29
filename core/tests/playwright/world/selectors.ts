@@ -74,9 +74,9 @@ export const SEL = {
 	/* ── Home and search (G-05, G-06), since G-05's switch: Discover is `/` and the song search is `/search` ── */
 	/** G-05 Discover's page, home for a joined phone. */
 	discover: '[data-region="discover"]',
-	/** Discover's search field, which is a door: a link to `/search` that looks like the field (C5); on the wide
-	 *  canvas, the top band's field, whose focus opens Search in place (ENC-NGW-007). */
-	searchDoor: '[data-region="discover-pin"] a.door, [data-region="top-band"] input',
+	/** The way to Search: on the phone the Search tab (ENC-NGRM-001: Room has no search door); on the wide canvas,
+	 *  the top band's field, whose focus opens Search in place (ENC-NGW-007). */
+	searchDoor: '[data-region="nav"] a[href$="/search"], [data-region="top-band"] input',
 	/** G-06's search field, on `/search`; on the canvas, the top band's. */
 	search: '[data-region="search-bar"] input',
 	/** ENC-NGSH-001: the phone's Room tab (Search is a tab, with no Back of its own). */

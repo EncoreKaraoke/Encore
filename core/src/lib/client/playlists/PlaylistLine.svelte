@@ -8,17 +8,20 @@
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import { songViewOf } from '$lib/party/song-view';
 
-	let { playlist, href }: { playlist: PlaylistSummary; href: string } = $props();
+	/** `flat`: the canvas's line (#6047, spot-playlists): no art, no fill, a rule under it. */
+	let { playlist, href, flat = false }: { playlist: PlaylistSummary; href: string; flat?: boolean } = $props();
 	// An empty list still shows one blank art.
 	const arts = $derived(playlist.preview.length ? playlist.preview.slice(0, 3).map(songViewOf) : [null]);
 </script>
 
 <!-- The caller resolves `href`. -->
 <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-<a class="plline" href={href} aria-label={`${playlist.name}, ${t.playlist.count(playlist.count)}`}>
-	<span class="stack" aria-hidden="true">
-		{#each arts as song, i (song?.id ?? i)}<SongArt song={song} size="row" lit={!!song} />{/each}
-	</span>
+<a class="plline" class:flat={flat} href={href} aria-label={`${playlist.name}, ${t.playlist.count(playlist.count)}`}>
+	{#if !flat}
+		<span class="stack" aria-hidden="true">
+			{#each arts as song, i (song?.id ?? i)}<SongArt song={song} size="row" lit={!!song} />{/each}
+		</span>
+	{/if}
 	<span class="tx" aria-hidden="true">
 		<b>{playlist.name}</b>
 		<span class="n">{t.playlist.count(playlist.count)}</span>
@@ -83,6 +86,18 @@
 	.go :global(svg) {
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
+	}
+	/* Flat: the row is the page's, the name in the body face. */
+	.flat {
+		padding-inline: 0;
+		border-radius: 0;
+		border-bottom: 1px solid var(--enc-color-border-subtle);
+		background: none;
+	}
+	.flat b {
+		font-family: inherit;
+		font-weight: var(--enc-font-weight-regular);
+		font-stretch: normal;
 	}
 	/* 320: one art, so the name keeps its width (R4A-22). */
 	@media (width <= 22.5em) {
