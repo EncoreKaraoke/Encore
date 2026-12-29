@@ -1224,15 +1224,24 @@ async function driveInput(input: InputName, world: Room): Promise<Step> {
 		await openCard(page);
 		const button = page.locator(CARD).getByRole('group', { name: 'Playback' }).getByRole('button', { name }).first();
 		let step: Step;
-		if ((await button.count()) === 0) step = { who, input, detail: `no-op (no ${label} control rendered)`, noop: true };
-		else if (await button.isDisabled()) step = { who, input, detail: `no-op (${label} is disabled)`, noop: true };
-		else {
-			const shown = ((await button.textContent()) ?? '').trim();
-			step = (await clickOrSkip(button, `${label} (${shown})`)) ?? {
-				who,
-				input,
-				detail: `clicked ${label} (${shown})`
-			};
+		try {
+			// Bounded like the click (#6132): a button that left between `count` and these reads waits for one that never
+			// comes, which ran to the 720 s test timeout. It costs one recorded input instead.
+			if ((await button.count()) === 0)
+				step = { who, input, detail: `no-op (no ${label} control rendered)`, noop: true };
+			else if (await button.isDisabled({ timeout: CLICK_MS }))
+				step = { who, input, detail: `no-op (${label} is disabled)`, noop: true };
+			else {
+				const shown = ((await button.textContent({ timeout: CLICK_MS })) ?? '').trim();
+				step = (await clickOrSkip(button, `${label} (${shown})`)) ?? {
+					who,
+					input,
+					detail: `clicked ${label} (${shown})`
+				};
+			}
+		} catch (e) {
+			if (!(e instanceof errors.TimeoutError)) throw e;
+			step = { who, input, detail: `no-op (${label} not readable within ${CLICK_MS} ms)`, noop: true };
 		}
 		await restOnLine(page);
 		return step;

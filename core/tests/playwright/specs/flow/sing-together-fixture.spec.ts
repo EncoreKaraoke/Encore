@@ -161,8 +161,20 @@ test("G-28 (#3706, the #3740 review): with the phone 30 s ahead, the chip still 
 	const left = async () => at((await chip.innerText()).trim());
 	/** Waits until `s` seconds of core's 2 minutes have gone, by the test's own clock, which is core's. */
 	const until = async (s: number) => page.waitForTimeout(Math.max(0, madeAt + s * 1_000 - Date.now()));
-	// Once the socket's first `hb` answer moves it onto core's clock: 2:00, not the phone's 1:30.
-	await expect(chip).toHaveText(/^(2:00|1:59)$/);
+	// Once the socket's first `hb` answer moves it onto core's clock: what core has left, not the phone's 30 s less.
+	// That is 2:00 on a quiet host; under load the sheet can take seconds to come up, so it's read against core's own
+	// time gone (#6324).
+	await expect(chip).toBeVisible();
+	await expect
+		.poll(
+			async () => {
+				const gone = (Date.now() - madeAt) / 1_000;
+				const got = await left();
+				return got >= 120 - gone - 1 && got <= 120 - gone + 2;
+			},
+			{ message: "the chip reads core's time left, not the phone's" }
+		)
+		.toBe(true);
 	// Each sample is what is left by core's clock, give or take the second the chip's tick trails by and the fixture's
 	// trip to core.
 	const samples: string[] = [];

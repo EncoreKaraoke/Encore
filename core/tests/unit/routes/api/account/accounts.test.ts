@@ -1,5 +1,5 @@
 // Saved accounts (proposal 30 v2, PR 2): one test per security rule in docs/SERVER.md#saved-accounts.
-import { test, expect, afterEach, spyOn } from 'bun:test';
+import { test, expect, afterEach, setDefaultTimeout, spyOn } from 'bun:test';
 import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { migratedDb } from '$lib/server/db/test-db';
 import { HostKey } from '$lib/server/host-key';
@@ -73,6 +73,11 @@ function installApp() {
 	return { app, room };
 }
 type App = ReturnType<typeof installApp>['app'];
+
+// Each login and password change is an argon2id hash behind a gate of 2 shared by the whole run. Under the full
+// suite's load a test could outlast Bun's 5 s default; the afterEach then pulled its app away, and its late answers
+// read `not_joined` in the next tests (#6261).
+setDefaultTimeout(30_000);
 
 afterEach(() => {
 	delete (globalThis as Record<PropertyKey, unknown>)[APP_KEY];
