@@ -1,6 +1,6 @@
 // #6103's "a fourth provider is one adapter" check: a whole provider in one module, as a file in providers/ would be.
 // It is a test fixture only, never in providers/.
-import type { ListProvider } from '$lib/server/lists/types';
+import type { ListProvider } from '$lists/src/types';
 
 export const REPLY = {
 	mix: { title: 'Fourth mix', songs: [{ name: 'Plastic Love', by: 'Mariya Takeuchi', secs: 293 }] }

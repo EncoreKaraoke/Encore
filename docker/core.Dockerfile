@@ -11,9 +11,11 @@ COPY core/package.json core/bun.lock core/.npmrc ./
 COPY core/patches ./patches
 RUN bun install --frozen-lockfile
 
-# copy sources + build the SvelteKit app (svelte-adapter-bun -> build/). core/ ALONE: docs, dev.sh and
-# the worker are not part of this image, and .dockerignore already drops node_modules/build/.svelte-kit.
+# copy sources + build the SvelteKit app (svelte-adapter-bun -> build/). core/ and the lists service's source
+# (#6104, imported by relative path, so it sits beside /app as it sits beside core/): docs, dev.sh and the worker are
+# not part of this image, and .dockerignore already drops node_modules/build/.svelte-kit.
 COPY core/ .
+COPY lists/src /lists/src
 # The build's version (#4134), for the client bundle; the image has no .git to describe, so `dev.sh compose` passes
 # `git describe --tags`. The runtime stage declares it again for the server.
 ARG ENCORE_VERSION=dev
@@ -44,6 +46,8 @@ COPY --from=build /app/build ./build
 COPY --from=build /app/server.ts ./server.ts
 COPY --from=build /app/drizzle ./drizzle
 COPY --from=build /app/src ./src
+# No dependencies of its own, so only its source; read-only to the app.
+COPY --from=build /lists/src /lists/src
 
 ARG ENCORE_VERSION=dev
 

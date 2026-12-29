@@ -4,7 +4,9 @@
 > may and may not do, and what the host guarantees for every provider alike. The rules and routes are
 > [`../SERVER.md#outside-lists`](../SERVER.md#outside-lists); this document explains the shape they rest on.
 >
-> Code: `core/src/lib/server/lists/`. Wire types: `core/src/lib/contract/lists.ts`.
+> Code: the lists service, `lists/` (the adapter interface, the adapters, the host and the matcher's test), and
+> core's `core/src/lib/server/lists/` (the service glue, the lookup queue and the match cache, until #6104's next
+> slice moves them). Wire types: `core/src/lib/contract/lists.ts`.
 
 ## 1. The problem the shape solves
 
@@ -25,7 +27,7 @@ colon and hands it the rest. A virtual list costs nothing to offer, since it is 
 
 ## 3. What an adapter is
 
-One module in `lists/providers/` exporting `provider: ListProvider` (`lists/types.ts`):
+One module in `lists/src/providers/` exporting `provider: ListProvider` (`lists/src/types.ts`):
 
 | Part                | What it declares                                                                             | Who reads it                       |
 | ------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------- |
@@ -39,12 +41,12 @@ One module in `lists/providers/` exporting `provider: ListProvider` (`lists/type
 
 An adapter **never calls `fetch`**. It gets a `ProviderCtx` with `get(url)`, which only reaches `info.hosts`,
 and `key(name)`, which only reads `info.auth.env`. It throws `ProviderError` with a reason (`rate_limited`,
-`down`, `refused`, `no_key`) and the host decides what that means. `registry.ts` finds every module in the
-folder with one `import.meta.glob`, so nothing lists them by hand.
+`down`, `refused`, `no_key`) and the host decides what that means. Core's `registry.ts` finds every module in
+the folder with one `import.meta.glob`, so nothing lists them by hand.
 
 ## 4. What the host guarantees
 
-For every provider alike (`host.ts`, `service.ts`):
+For every provider alike (`lists/src/host.ts`, core's `service.ts`):
 
 - **Reach.** One request path, https only, to `info.hosts` only, no redirects, a size cap and a timeout. A list id
   comes from a phone, so this is what keeps a phone from pointing the box anywhere else.
@@ -60,10 +62,11 @@ For every provider alike (`host.ts`, `service.ts`):
 
 ## 5. One matcher, whatever the provider
 
-An outside track is only a title, an artist and maybe a length, ISRC or MBID. The matcher (`matcher.ts`) turns
-it into a song the box can make, or a miss: the library first (MBID, then the same title and artist and a length
-within 5 s), then one strict YouTube Music lookup where only the top hit can match. "The same" allows only the
-spellings catalogues themselves use for one song (`aliases.ts`): a release tail such as " - Explicit Ver." or
+An outside track is only a title, an artist and maybe a length, ISRC or MBID. The matcher (core's `matcher.ts`,
+with the test itself in `lists/src/match.ts`) turns it into a song the box can make, or a miss: the library first
+(MBID, then the same title and artist and a length within 5 s), then one strict YouTube Music lookup where only the
+top hit can match. "The same" allows only the spellings catalogues themselves use for one song
+(`lists/src/aliases.ts`, over the keys in `lists/src/text.ts` that core's "Same song?" shares): a release tail such as " - Explicit Ver." or
 " - 2006 Remaster" (never a remix, live take, edit or language version), either side of a bilingual "原題 - Title",
 a Hangul title in Revised Romanization, and a credit that bills the other's first-billed artist ("V with Park Hyo
 Shin" and "V & Park Hyo Shin"; "정국 (Jung Kook)" carries its alias). Both titles must name the same takes, in
@@ -104,6 +107,9 @@ provider's unrelated charts. A pick no provider answers today is kept, and comes
 
 ## 8. Not here
 
-The service split (#6104) moves this folder, unchanged, into its own process. Smart and generated lists (#6105)
+The service split (#6104) moves this code, unchanged, into its own process. Its first slice made `lists/` a package
+of its own, with no dependencies and its own CI job (`lists` in core-gate); core imports it by relative path and the
+core image copies its source, so nothing listens yet. The next slice moves the lookup queue, the match cache and the
+service glue and puts the HTTP API in front. Smart and generated lists (#6105)
 are built on the same adapters. Which providers ship is the owner's choice per provider; the others in the
 issue are sketches.

@@ -1,9 +1,10 @@
 // Outside lists on the wire (#6103): curated lists from other services, each track matched to a song the box can
 // make, or shown as not found. See docs/SERVER.md#outside-lists.
+import type { ListAttribution, ListKind } from '../../../../lists/src/types';
 import type { Song } from './state';
 
-/** The shapes a provider's lists come in. A `tag` or `chart` list may have no playlist object behind it. */
-export type ListKind = 'editorial' | 'chart' | 'community' | 'generated' | 'tag';
+// The lists service's own types (#6104), the one place they are declared.
+export type { ListAttribution, ListKind };
 
 export const LIST_KINDS: readonly ListKind[] = ['editorial', 'chart', 'community', 'generated', 'tag'];
 export const isListKind = (k: unknown): k is ListKind => LIST_KINDS.includes(k as ListKind);
@@ -53,15 +54,6 @@ export interface ListShelf {
 	by: 'kind' | 'region' | 'tag';
 	value: string;
 	lists: ListRef[];
-}
-
-export interface ListAttribution {
-	/** The words a screen shows, e.g. "Deezer". */
-	text: string;
-	/** Where they link. */
-	url: string;
-	/** Each track must link to its own page on the provider (Last.fm's terms). */
-	linkEachTrack: boolean;
 }
 
 /** One list: a real playlist (`deezer:playlist:1234`) or a virtual one (`lastfm:tag:k-pop`). */

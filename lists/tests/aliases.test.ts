@@ -1,12 +1,12 @@
 // #6103: the matcher's names for one song across catalogues. Each positive is a miss from the lists 1-7 run on
 // #6103 (the track as the list has it, YouTube Music's top hit as it came back); each negative must still refuse.
 import { test, expect } from 'bun:test';
-import { billedArtists, romanizeHangul, sameBilling, takesOf, titleKeys } from '$lib/server/lists/aliases';
-import { hitMatches } from '$lib/server/lists/matcher';
-import type { SearchResult } from '$lib/server/media/resolver';
-import { songKey } from '$lib/server/media/same-song';
+import { billedArtists, romanizeHangul, sameBilling, takesOf, titleKeys } from '../src/aliases';
+import { hitMatches } from '../src/match';
+import { songKey } from '../src/text';
 
-const hit = (artist: string, title: string, durationSec: number): SearchResult => ({
+// A YouTube Music hit as core's search returns it.
+const hit = (artist: string, title: string, durationSec: number) => ({
 	source: 'youtube',
 	sourceRef: 'v',
 	title,
@@ -56,7 +56,7 @@ test('a credit bills its artists first-billed first, each with its bracket alias
 });
 
 test('the misses from lists 1-7 now match', () => {
-	const cases: [ReturnType<typeof track>, SearchResult][] = [
+	const cases: [ReturnType<typeof track>, ReturnType<typeof hit>][] = [
 		[track('Agust D', '해금'), hit('Agust D', 'Haegeum', 169)],
 		[track('Pizzicato Five', 'Tout va bien', 274), hit('Pizzicato Five', '万事快調 - Tout va bien', 275)],
 		[track('Pizzicato Five', 'All About Me', 113), hit('Pizzicato Five', '私のすべて - All About Me', 114)],
@@ -124,7 +124,7 @@ test('a mark stays with its letter: Thai and Indic vowel signs are no space, and
 });
 
 test('still refused: another artist, another take, another length, another script with no shared spelling', () => {
-	const cases: [ReturnType<typeof track>, SearchResult][] = [
+	const cases: [ReturnType<typeof track>, ReturnType<typeof hit>][] = [
 		// Another artist, even billed beside the first-billed one elsewhere.
 		[track('Bing Crosby', 'Christmas Island', 155), hit('The Andrews Sisters', 'Christmas Island', 155)],
 		[track('Lakhwinder Wadali', 'Charkha', 340), hit('Mukhtar Sahota', 'Charka', 341)],

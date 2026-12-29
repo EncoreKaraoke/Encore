@@ -14,12 +14,12 @@ const flat = (s: string) => s.replace(/\s+/g, ' ').trim();
 const needs = (job: Job) => [job.needs ?? []].flat();
 
 // Adding a job here is a decision that the queue waits for it. #6175: flow-select and core-flow too, for the flow
-// specs a group's diff reaches (tested below).
+// specs a group's diff reaches (tested below). #6104: the lists service's job, about a minute, for a group touching it.
 const QUEUE = [
 	{
 		file: 'ci.yml',
 		gate: 'core-gate',
-		fast: ['changes', 'core', 'core-lint', 'css-baseline', 'tv-bundle', 'flow-select', 'core-flow']
+		fast: ['changes', 'core', 'core-lint', 'css-baseline', 'tv-bundle', 'flow-select', 'core-flow', 'lists']
 	},
 	{ file: 'ci-worker.yml', gate: 'worker-gate', fast: ['changes', 'worker'] }
 ];

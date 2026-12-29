@@ -2809,13 +2809,16 @@ shared by every admin; anything else from it is `400 bad_request`. The types are
 ### Outside lists
 
 #6103 (P1). Curated lists from outside services (charts, editorial playlists, tag lists), each track matched to a
-song the box can make. The code is `src/lib/server/lists/`; the wire types are `src/lib/contract/lists.ts`.
+song the box can make. The adapters, the host and the matcher's test are the lists service's, the repo's `lists/`
+package (#6104; no dependencies, its own CI job, imported by core by relative path, nothing listening yet). The
+service glue, the lookup queue and the match cache are core's `src/lib/server/lists/` until #6104 moves them. The
+wire types are `src/lib/contract/lists.ts`.
 
-- **One adapter per provider.** A provider is one module in `lists/providers/` that exports `provider: ListProvider`
-  (`lists/types.ts`): its `info` (id, the hosts it may reach, capabilities, auth, limits, terms) and two parsers,
-  `browse` and `tracks`. `registry.ts` finds every module there with one `import.meta.glob`, so a new provider is one
-  file and nothing else. Deezer, ListenBrainz and Last.fm ship.
-- **The host does the rest** (`lists/host.ts`), for every provider alike. A request goes only over https to one of
+- **One adapter per provider.** A provider is one module in `lists/src/providers/` that exports
+  `provider: ListProvider` (`lists/src/types.ts`): its `info` (id, the hosts it may reach, capabilities, auth, limits,
+  terms) and two parsers, `browse` and `tracks`. Core's `registry.ts` finds every module there with one
+  `import.meta.glob`, so a new provider is one file and nothing else. Deezer, ListenBrainz and Last.fm ship.
+- **The host does the rest** (`lists/src/host.ts`), for every provider alike. A request goes only over https to one of
   the provider's own `hosts`, so a list id from a phone can't reach anything else. Calls are spaced at 80% of the
   provider's published rate (one a second with none). A 429 backs off for its `Retry-After`, else doubling up to
   60 s, and so does a rate-limit error inside a 200 that the adapter reports. A reply that says its window is spent
@@ -2832,10 +2835,10 @@ song the box can make. The code is `src/lib/server/lists/`; the wire types are `
   that needs a key (Last.fm: `LASTFM_API_KEY`) stays out while it has none. Keys are read from env only, and only the
   names the provider lists. ListenBrainz's optional `LISTENBRAINZ_TOKEN` adds tag lists. Turning a provider off
   drops everything kept from it.
-- **One matcher** (`lists/matcher.ts`). The library first, by MBID, then by parsed title, artist and a length within
+- **One matcher** (core's `lists/matcher.ts`, the test in `lists/src/match.ts`). The library first, by MBID, then by parsed title, artist and a length within
   5 s. Only `youtube` and `local` songs count, since a Spotify row is metadata only. Then one YouTube Music lookup
   per track, at most 2 at once. Only the top hit can match, and only with the same title, artist and length.
-  "Same" takes only the spellings catalogues use for one song (`lists/aliases.ts`): a release tail ("Explicit Ver.",
+  "Same" takes only the spellings catalogues use for one song (`lists/src/aliases.ts`): a release tail ("Explicit Ver.",
   "2006 Remaster"), either side of a bilingual title, Hangul in Revised Romanization, and a credit billing the
   other's first-billed artist, bracket alias included. A credit splits at feat, ft, featuring and with, a comma, and
   a spaced `&` or `/` ("AC/DC" stays one name). Both must bill the same first artist; a second-billed one counts only

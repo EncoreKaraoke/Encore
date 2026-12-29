@@ -310,6 +310,7 @@ core/                 ← Container 1: the TypeScript project (own package.json,
   tests/              unit/ (bun) + playwright/ (Chromium; projects in playwright.config.ts)
   config/ drizzle/    drizzle + knip configs; migrations
 worker/               ← Container 2: Python stems/align (dials home; `--profile stems`)
+lists/                ← outside lists' adapters and matcher test; core imports it for now (#6104)
 docker/               ← both Dockerfiles, compose files and .env.example
 docs/                 ← the written record; see the index below
 .github/workflows/    ← CI definitions (see Testing and CI)
