@@ -81,6 +81,35 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
+	// ENC-NGW-008 (wide.md spot-yoursong; AT-W-24): the canvas's Your song page sets Key and Guide ahead, then Range.
+	test('AT-W-24: on the canvas Your song is a centre page with Key, Guide and Range, then its actions', async ({
+		world
+	}) => {
+		test.setTimeout(240_000);
+		const { worker, sam } = await room(world);
+		await sam.setViewportSize({ width: 1180, height: 820 });
+		await openYourSong(sam, '/');
+		await expect(sam.locator('[data-centre-page]')).toBeVisible();
+		const page = sam.locator(PAGE);
+		const s = en.turn.sound;
+		await expect(page.getByRole('group', { name: s.key })).toBeVisible();
+		await expect(page.getByRole('group', { name: s.guideShort })).toBeVisible();
+		// The fake worker's profile gives the song a range, so the row shows (none would be no row, AT-BE-11).
+		const range = page.locator('[data-now-range]');
+		await expect(range).toBeVisible();
+		await expect(range).toHaveAccessibleName(/^Range /);
+		// Range comes before the actions, as r6 draws it.
+		const above = await range.evaluate(
+			(el) =>
+				!!(
+					el.compareDocumentPosition(document.querySelector('[data-region="your-song-actions"]')!) &
+					Node.DOCUMENT_POSITION_FOLLOWING
+				)
+		);
+		expect(above).toBe(true);
+		await worker.stop();
+	});
+
 	// ENC-NGW-008 (wide.md yoursong-remove, yoursong-leave; AT-W-24): on the canvas Remove and Leave ask in place.
 	test('AT-W-24: on the canvas Remove asks in place; Cancel puts the row back, Remove takes the song out', async ({
 		world
