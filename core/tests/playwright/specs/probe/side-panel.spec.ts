@@ -1,7 +1,7 @@
 // ENC-WIDE-002 (02 C1b, WIDE.md decisions 4 and 9; AR-33, G-19-AT-08): on the wide canvas (ENC-NGW-001) the drawer's
 // parts other than The line are a side panel, in the Line pane's place, until ENC-NGW-002. The band's song grows Now in
 // place instead (ENC-NGW-003, wide-band.spec.ts), as a cold `/now` does, so a drawer entry (a cold `/now/deck`) opens it here. It leaves the page
-// usable; moving between places keeps it open; crossing 37.5em keeps it open as the drawer and back. The line on the
+// usable; moving between places keeps it open. The phone has no drawer (ENC-NGBE-090), so a crossing has none to keep. The line on the
 // canvas is the Line pane (AT-W-01: crossing keeps the party's state). On a real build.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
@@ -9,16 +9,9 @@ import { test, expect } from '../../world/fixtures';
 const PANEL = 'aside[data-region="side-panel"]';
 const PANE = '[data-region="line-pane"]';
 const CENTRE = '.enc-canvas > .enc-shell-page';
-/** The band at rest and a cold `/now` grow Now in place (ENC-NGW-003, #6040), so the panel's ways in here are a drawer
- *  entry: a cold `/now/deck` (the song card while you have no next turn), or the phone's handle, then widened. */
+/** The band at rest and a cold `/now` grow Now in place (ENC-NGW-003, #6040), so the panel's way in here is a drawer
+ *  entry: a cold `/now/deck` (the song card while you have no next turn). */
 const openPanel = (page: Page) => page.goto('/now/deck');
-async function drawerEntry(page: Page) {
-	await page.setViewportSize({ width: 390, height: 844 });
-	await page.goto('/');
-	await page.locator('[data-region="nowbar"] .handle').click();
-	await expect(page).toHaveURL(/\/(now|line)$/);
-	await page.setViewportSize({ width: 1280, height: 800 });
-}
 /** Another place, by the top band's avatar: a client-side move to /you (the canvas has no tabs until ENC-NGW-006). */
 const toYou = (page: Page) => page.locator('[data-region="top-band"] a.you').click();
 const depth = (page: Page) => page.evaluate(() => history.length);
@@ -74,49 +67,11 @@ test.describe('previewed', () => {
 		expect(await depth(page)).toBe(before + 2);
 	});
 
-	test('WIDE decision 9: crossing 37.5em with it open keeps it open, as the drawer and back', async ({ world }) => {
-		const page = await world.openPhone('Bo');
-		await drawerEntry(page);
-		await expect(page.locator(PANEL)).toBeVisible();
-
-		await page.setViewportSize({ width: 390, height: 844 });
-		await expect(page.locator(PANEL)).toHaveCount(0);
-		await expect(page).toHaveURL(/\/(now|line)$/);
-		await expect(page.locator('[data-region="song-card"]')).toBeVisible();
-
-		await page.setViewportSize({ width: 1280, height: 800 });
-		await expect(page.locator(PANEL)).toBeVisible();
-		// Closing the panel that a drawer entry became takes that entry back: the page is Discover again, and the panel
-		// does not come back while that entry goes (the #2602 review's × trap).
-		await page.getByRole('button', { name: 'Close the side panel' }).click();
-		await expect(page.locator(PANEL)).toHaveCount(0);
-		await expect(page).toHaveURL(/:\d+\/$/);
-		await page.waitForTimeout(500);
-		await expect(page.locator(PANEL)).toHaveCount(0);
-	});
-
-	test('a panel that came from a drawer entry stays open on another place: after a widen, and after a cold one', async ({
-		world
-	}) => {
+	// WIDE decision 9's crossing (the panel as the phone's drawer and back) and a widened drawer entry's panel went with
+	// the phone's drawer (ENC-NGBE-090): a phone's entry is the Now page, not a drawer state for the canvas to take on.
+	test('a panel from a cold drawer entry stays open on another place, and × closes it for good', async ({ world }) => {
 		const page = await world.openPhone('Dee');
-		// Open, narrow (the drawer on its entry), widen (the panel), then another place: still open.
-		await drawerEntry(page);
-		await page.setViewportSize({ width: 390, height: 844 });
-		await expect(page).toHaveURL(/\/(now|line)$/);
-		const drawerDepth = await depth(page);
 		await page.setViewportSize({ width: 1280, height: 800 });
-		await expect(page.locator(PANEL)).toBeVisible();
-		// Narrowing again with that entry still up shows it as the drawer, with no second `/now` pushed on top.
-		await page.setViewportSize({ width: 390, height: 844 });
-		await expect(page.locator('[data-region="song-card"]')).toBeVisible();
-		expect(await depth(page)).toBe(drawerDepth);
-		await page.setViewportSize({ width: 1280, height: 800 });
-		await expect(page.locator(PANEL)).toBeVisible();
-		await toYou(page);
-		await expect(page).toHaveURL(/\/you$/);
-		await expect(page.locator(PANEL)).toBeVisible();
-
-		// A cold drawer entry at 1280: the panel, and it stays open on You too; × then closes it for good.
 		await openPanel(page);
 		await expect(page.locator(PANEL)).toBeVisible();
 		await toYou(page);
@@ -133,8 +88,9 @@ test.describe('previewed', () => {
 	}) => {
 		const page = await world.openPhone('Eli');
 		await page.setViewportSize({ width: 390, height: 844 });
+		// On a phone a cold /line is Now, The line in it (ENC-NGBE-090).
 		await page.goto('/line');
-		await expect(page.locator('[data-drawer="line"]')).toBeVisible();
+		await expect(page.locator('[data-region="now-page"] [data-region="line"]')).toBeVisible();
 		for (const [width, height] of [
 			[768, 1024],
 			[1280, 800]
@@ -143,20 +99,21 @@ test.describe('previewed', () => {
 			await expect(page.locator(PANE), `at ${width}`).toBeVisible();
 			await expect(page.locator(PANEL), `at ${width}`).toHaveCount(0);
 		}
-		// And back on a phone, the page and its bar, nothing scrolling sideways.
+		// And back on a phone, Now again (it has no bar), nothing scrolling sideways.
 		await page.setViewportSize({ width: 390, height: 844 });
 		await expect(page.locator(PANE)).toHaveCount(0);
-		await expect(page.locator('[data-region="nowbar"]')).toBeVisible();
+		await expect(page.locator('[data-region="now-page"]')).toBeVisible();
 		expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 	});
 
-	test('a phone still opens the drawer sheet on its own entry (AR-33)', async ({ world }) => {
+	test('a phone pushes Now on its own entry, no panel (AR-33)', async ({ world }) => {
 		const page = await world.openPhone('Cy');
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.goto('/');
 		const before = await depth(page);
 		await page.locator('[data-region="nowbar"] .open').click();
-		await expect(page).toHaveURL(/\/(now|line)$/);
+		await expect(page).toHaveURL(/\/now$/);
+		await expect(page.locator('[data-region="now-page"]')).toBeVisible();
 		expect(await depth(page)).toBe(before + 1);
 		await expect(page.locator(PANEL)).toHaveCount(0);
 	});

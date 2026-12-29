@@ -48,12 +48,12 @@ test('Theo returns on another phone and his two queued songs come with him', asy
 		const me = (await again.request.get('/api/me').then((r) => r.json())) as { singer: { displayName: string } };
 		expect(me.singer.displayName).toBe('Theo');
 
-		// His turns are this phone's now: the drawer's line (G-20) draws both as his own rows, believin next. Mine,
-		// because Everyone lists only round-placed turns (G-20 §4) and prayer is his next round's.
+		// His turns are this phone's now: The line (G-20, Now's on a phone, ENC-NGBE-090) draws both as his own rows,
+		// believin next. Mine, because Everyone lists only round-placed turns (G-20 §4) and prayer is his next round's.
 		await openLine(again);
 		const line = again.locator('[data-region="line"]');
 		await expect(line.locator('[data-line-row].mine', { hasText: 'believin' })).toHaveCount(1);
-		await line.getByRole('button', { name: en.line.mine(2) }).click();
+		await line.getByRole('button', { name: en.line.mineN(2) }).click();
 		// Mine's rows drop the `.mine` tint (every row there is his), so read the view itself.
 		const mine = line.locator('[data-view="mine"] [data-line-row]');
 		await expect(mine).toHaveCount(2);

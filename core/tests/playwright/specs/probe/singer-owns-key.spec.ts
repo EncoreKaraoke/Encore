@@ -72,11 +72,13 @@ test('the playing song key is the room’s sound control: open, then locked by t
 		fromTheo({ cmd: 'pause' });
 		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.isPlaying).toBe(false);
 
-		// Theo's phone: no key or guide control anywhere, nor on the drawer's song card. Maya's sheet has both, live.
+		// Theo's phone: no key or guide control on Discover. The handle pushes Now (ENC-NGBE-090), whose Key and Guide are
+		// open to anyone the room's `sound` control lets (#5904), so Theo's has them; no sound sheet. Maya's sheet has
+		// both, live.
 		await expect(theo.getByRole('button', { name: TUNING })).toHaveCount(0);
 		await theo.locator('[data-region="nowbar"] .handle').click();
-		await expect(theo.locator('[data-region="song-card"]')).toBeVisible();
-		await expect(theo.getByRole('button', { name: TUNING })).toHaveCount(0);
+		await expect(theo.locator('[data-region="now-page"] [data-region="song-card"]')).toBeVisible();
+		await expect(theo.locator('[data-region="now-page"]').getByRole('button', { name: 'Key up' })).toBeVisible();
 		await expect(theo.locator(SHEET)).toHaveCount(0);
 		const sheet = await openSound(maya);
 		await expect(sheet.getByRole('button', { name: 'Key up' })).toBeEnabled();
