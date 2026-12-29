@@ -42,6 +42,7 @@
 	}: Props = $props();
 
 	const PEEK_DELAY_MS = 600;
+	let used = false;
 	const canAdd = $derived(status === 'ready' && !offline);
 	const swipe = new SwipeAdd(() => onadd());
 	let openBtn = $state<HTMLButtonElement>();
@@ -67,7 +68,8 @@
 		} catch {
 			return;
 		}
-		const id = setTimeout(() => !menuOpen && swipe.peek(), PEEK_DELAY_MS);
+		// Not once the row was used: a tap that opened its song's sheet or menu leaves it still behind them.
+		const id = setTimeout(() => !menuOpen && !used && swipe.peek(), PEEK_DELAY_MS);
 		return () => clearTimeout(id);
 	});
 	// The row stays still under its menu: a peek still out goes back as the menu opens.
@@ -86,7 +88,10 @@
 	onpointermove={canAdd ? swipe.move : undefined}
 	onpointerup={canAdd ? swipe.up : undefined}
 	onpointercancel={canAdd ? swipe.cancel : undefined}
-	onclickcapture={swipe.click}
+	onclickcapture={(e) => {
+		used = true;
+		swipe.click(e);
+	}}
 >
 	<!-- As wide as the row has moved, so its word is cut on purpose until the swipe uncovers it. Kept once the swipe
 	  added the song, so it closes with the row as it eases back instead of leaving a gap. -->
@@ -119,6 +124,8 @@
 <style>
 	.row {
 		position: relative;
+		/* The row takes its width from the list, never from its longest word, so a grid or flex parent can't grow. */
+		contain: inline-size;
 		overflow: clip;
 		touch-action: pan-y;
 		border-top: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
@@ -129,8 +136,12 @@
 	.row.swiping {
 		user-select: none;
 	}
+	/* DL-BLD-79: a word never breaks inside. When the words' longest one and In the line no longer fit side by side
+	  (a 320 phone), In the line and ⋯ drop under the words, at the row's end. */
 	.slide {
 		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
 		align-items: center;
 		gap: var(--enc-space-sm);
 		min-height: var(--enc-size-tap);
@@ -170,7 +181,9 @@
 		  once more (CLAIM 11). */
 		align-items: flex-start;
 		gap: var(--enc-space-sm);
-		min-width: 0;
+		/* The flex item's automatic minimum (the art plus the longest word) wraps a word whole; the max caps that
+		  minimum at the row, so a word wider than the row breaks (`.tx`'s break-word) and the page never scrolls. */
+		max-width: 100%;
 		min-height: var(--enc-size-tap);
 		padding: 0;
 		border: 0;
@@ -188,9 +201,11 @@
 	}
 	/* The words wrap in full, never cut (search.md shots: "sung 2× tonight" takes a second line at 360). */
 	.tx {
-		display: grid;
+		/* A column, not a grid: its lines take its width, so a word wider than the row breaks inside it. */
+		display: flex;
+		flex-direction: column;
 		min-width: 0;
-		overflow-wrap: anywhere;
+		overflow-wrap: break-word;
 	}
 	.sub {
 		font-size: var(--enc-font-size-phone-small);

@@ -48,12 +48,18 @@ test.describe('previewed', () => {
 				.getByRole('radio', CHIP(/Ready now 3$/))
 				.or(chips(page).getByRole('button', CHIP(/Ready now 3$/)));
 			await expect(all).toBeVisible();
-			await expect(page.locator('[data-song-card="row"]')).toHaveCount(3);
+			await expect(page.locator('[data-song-row]')).toHaveCount(3);
+			// AT-RM-04 (ENC-NGRM-002, list-shelf): the kicker and meta over flat rows, each with its ⋯.
+			const head = page.locator('[data-region="browse-head"]');
+			await expect(head).toContainText('Shelf');
+			await expect(head.locator('[data-region="list-meta"]')).toHaveText('3 songs');
+			await expect(page.locator('[data-song-row]').getByRole('button', { name: /^More for / })).toHaveCount(3);
 			await page.screenshot({ path: testInfo.outputPath('g07-ready-390.png') });
 
 			await ready.click();
 			await expect(page).toHaveURL(/\/browse\/ready\?f=ready$/);
 			await expect(ready).toHaveAttribute('aria-checked', 'true');
+			await expect(page.locator('[data-region="list-meta"]')).toHaveText('3 ready right now');
 			await expect(page.locator('[data-region="browse-list"]')).not.toContainText(
 				/2 min to get ready|Can't make tonight/
 			);
@@ -78,7 +84,7 @@ test.describe('previewed', () => {
 		try {
 			await page.goto('/browse/ready?f=duets');
 			await expect(page).toHaveURL(/\/browse\/ready$/);
-			await expect(page.locator('[data-song-card="row"]')).toHaveCount(3);
+			await expect(page.locator('[data-song-row]')).toHaveCount(3);
 			expect(asked.filter((q) => q.includes('duets'))).toEqual([]);
 			await expect(chips(page).getByText(/^All 3$/)).toBeVisible();
 			await expect(chips(page).getByText(/^Ready now 3$/)).toBeVisible();
@@ -118,9 +124,7 @@ test.describe('previewed', () => {
 				return b.y >= 0 && b.y + b.height <= 568;
 			};
 			expect(await inView(chips(page).getByText(/Ready now 3/))).toBe(true);
-			expect(await inView(page.locator('[data-song-card="row"]').first().getByRole('button', { name: /^Add / }))).toBe(
-				true
-			);
+			expect(await inView(page.locator('[data-song-row]').first().getByRole('button', { name: /^Add / }))).toBe(true);
 			await page.screenshot({ path: testInfo.outputPath('g07-ready-320.png') });
 
 			// An empty shelf by link: the empty card with its two ways out.

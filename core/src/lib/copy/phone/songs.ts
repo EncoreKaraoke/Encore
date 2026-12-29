@@ -86,7 +86,8 @@ export const song = {
 // ── C3 · Shelf (G-05 §8 keys the shelf renders) ──
 export const discover = {
 	seeAll: 'See all',
-	shelfMore: (title: string) => `More for ${title}`,
+	/** ENC-NGRM-002 (F-12): a phone shelf's cog, after See all; it pushes the shelf's options. */
+	shelfOptions: (title: string) => `${title}: shelf options`,
 	// ENC-NGSH-004 (room-loading): the line before its Try again; ShelfError puts the dot between them.
 	error: "Couldn't load",
 	// ── G-05 Discover (§8); its search door is `browse.search` ──
@@ -139,8 +140,11 @@ export const browse = {
 	back: 'Back to Discover',
 	search: 'Search',
 	sub: { 'sung-tonight': 'Newest first' } as Partial<Record<string, string>>,
-	// ENC-NGW-006 (r6 `spot-shelf`): what the list is, over its count, on the canvas.
+	/** ENC-NGRM-002 (F-13, F-14): what the list is, over its title on the phone and its count on the canvas
+	 *  (ENC-NGW-006, r6 `spot-shelf`). */
 	kind: 'Shelf',
+	/** list-none's meta, under Ready now. */
+	readyNow: (n: number) => `${n} ready right now`,
 	noneReady: { title: 'None of these are ready now', action: 'Show all' },
 	empty: {
 		title: 'Nothing here yet',
@@ -191,13 +195,6 @@ export const crate = {
 		stop: 'Stop featuring',
 		loadFailed: "Some crates didn't load",
 		gone: 'That crate is gone.'
-	},
-	// H-10 §3 (a): Discover's crate shelf ⋯.
-	menu: {
-		label: 'Crate options',
-		more: (title: string) => `More for ${title}`,
-		feature: (name: string) => `Feature ${name} on every phone`,
-		stop: (name: string) => `Stop featuring ${name}`
 	}
 } as const;
 

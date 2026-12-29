@@ -69,6 +69,13 @@ export const HOME_SHELVES = [
 ] as const satisfies readonly ShelfId[];
 export const isShelfId = (v: unknown): v is ShelfId => (HOME_SHELVES as readonly unknown[]).includes(v);
 export const featurable = (id: ShelfId): boolean => id === 'featured-crate' || id === 'crates';
+/** A shelf's name where it has none of its own (Home shelves, a shelf's options page). */
+export function shelfTitleOf(id: ShelfId): string {
+	if (id === 'featured-crate') return t.room.crates.featured;
+	if (id === 'crates') return t.discover.moreCratesNone;
+	if (id === 'your-playlists') return t.playlist.list.title;
+	return (t.shelf as Partial<Record<ShelfId, { title: string }>>)[id]?.title ?? id;
+}
 
 /** The crate the lead shelf shows, as the server picks it (the featured crate, else the room phase's first crate),
  *  and only when its name is the shelf's title: the browse list leaves out a crate under 3 ready songs. */

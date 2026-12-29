@@ -51,7 +51,7 @@ test('G-06-AT-20, AT-21: Add on a banned song in a crate is the popup, no toast,
 		});
 		await sam.setViewportSize({ width: 390, height: 844 });
 		await sam.goto(`/crates/${made.data.id}`);
-		const rows = sam.locator('[data-region="browse-list"] [data-song-card="row"]');
+		const rows = sam.locator('[data-region="browse-list"] [data-song-row]');
 		await expect(rows).toHaveCount(3, { timeout: 15_000 });
 		const row = rows.filter({ hasText: BANNED });
 		const add = row.getByRole('button', { name: /^Add / });
