@@ -34,15 +34,24 @@ export function inScope(songs: readonly Song[], q: string): Song[] {
 /** shortcut: the first few artists; a "More" if a long list shows. */
 export const ARTISTS_MAX = 20;
 
-/** The canvas's Artists: each name once with its song count, most songs first, then A to Z; blank names left out. */
+/** The canvas's Artists: each name once with its song count, most songs first, then A to Z; blank names left out.
+ *  Case aside, "ABBA" and "Abba" are one artist, shown in its most common spelling (the first one seen on a tie). */
 export function artistsOf(names: readonly string[]): { name: string; count: number }[] {
-	const counts = new Map<string, number>();
+	const groups = new Map<string, { count: number; spellings: Map<string, number> }>();
 	for (const raw of names) {
 		const name = raw.trim();
-		if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
+		if (!name) continue;
+		const key = name.toLocaleLowerCase();
+		const g = groups.get(key) ?? { count: 0, spellings: new Map<string, number>() };
+		g.count++;
+		g.spellings.set(name, (g.spellings.get(name) ?? 0) + 1);
+		groups.set(key, g);
 	}
-	return [...counts]
-		.map(([name, count]) => ({ name, count }))
+	return [...groups.values()]
+		.map(({ count, spellings }) => ({
+			name: [...spellings].reduce((best, s) => (s[1] > best[1] ? s : best))[0],
+			count
+		}))
 		.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
 		.slice(0, ARTISTS_MAX);
 }

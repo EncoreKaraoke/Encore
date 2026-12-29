@@ -125,6 +125,17 @@ test('AT-W-22: Artists lists the artists in the results, most songs first; one s
 	await expect(page.locator('[data-region="search-results"] [data-song-row]')).toHaveCount(2);
 });
 
+test('#6286: Artists with no match says so, as the Songs results do', async ({ world }) => {
+	const page = await world.openPhone('Sam');
+	await open(page, () => []);
+	await page.goto('/search?q=zzqx');
+	await expect(page.locator('[data-region="search-empty"]')).toContainText(w.noMatch('zzqx'), { timeout: 10_000 });
+	await page.locator('[data-region="search-crates"] .chip').nth(1).click();
+	const list = page.locator('[data-region="search-artists"]');
+	await expect(list.locator('[data-region="search-empty"]')).toHaveText(w.noMatch('zzqx'));
+	await expect(list.locator('.artist')).toHaveCount(0);
+});
+
 test('AT-W-23: a banned song is the toast, Pick another empties the field; the row leaves the results', async ({
 	world
 }) => {
@@ -136,7 +147,8 @@ test('AT-W-23: a banned song is the toast, Pick another empties the field; the r
 	await field(page).fill('killer queen');
 	await field(page).press('Enter');
 	const toast = page.locator('[data-region="toast-shown"] [data-sonner-toast]');
-	await expect(toast).toContainText(w.banned, { timeout: 10_000 });
+	// #6286: the toast names the song, in the row's words.
+	await expect(toast).toContainText(`Killer Queen: ${en.search.row.banned}`, { timeout: 10_000 });
 	// The canvas says it as the toast, never the phone's popup.
 	await expect(page.getByRole('dialog')).toHaveCount(0);
 	await expect(page.locator('[data-region="search-results"] [data-song-row="q1"]')).toHaveCount(0);
