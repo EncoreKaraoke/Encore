@@ -3103,8 +3103,11 @@ and `exits.ts`; its screen id is `profile`. It replaces Phone settings (G-35, `/
 generated pair no longer runs.
 
 - **The page:** a pushed page titled Profile with Back to Home. The hero (an outline ring in your colour on the raised
-  surface, with its glow, and your name) is one link to Name and colour, "Edit name and colour". Then flat groups, a
-  hairline over each row and none under the last: Buzz when I'm next, Bigger lyrics (its preview line opens in the
+  surface, with its glow, and your name) is one link to Name and colour, "Edit name and colour". Under it, outside
+  the link so a screen reader reads it, "N sung · M nights" (AT-W-28, NEW-06) from `GET /api/me/stats`: "–" for each
+  until the first answer, then the last answer for this singer (kept for the session, so a return or a failed read
+  shows it); 0 and 0 (a first-time guest, Keep off) shows no line. Then flat groups, a hairline over each row and none
+  under the last: Buzz when I'm next, Bigger lyrics (its preview line opens in the
   row, cyan, in the sign face × 1.35, `aria-hidden`), Reduce motion; Account ("Kept on this phone" or "Tonight"),
   Help and about (the version), and on the canvas Home shelves; then Leave the room as an in-row confirm (Stay and
   Leave, no sheet), disabled offline.
@@ -3116,7 +3119,7 @@ generated pair no longer runs.
 - **Back** from Account, Name and colour and Help returns to Profile when it opened them; Help's fallback is
   `/profile`.
 - shortcut: Account keeps its state plate, its titled Keep group and its Password, Username, Keep-off and Sign out
-  sheets until settings.md's `account-username` and `password` pages land; no identity stats line yet (AT-W-28, #6249).
+  sheets until settings.md's `account-username` and `password` pages land.
 
 ### Help and about (G-36)
 
