@@ -131,6 +131,11 @@
 		position: relative;
 		z-index: 1;
 	}
+	/* TV-77 (#6253, as DL-BLD-332): T-04's solo dim lines measured 4.47 : 1 over the backdrop's wash, so they take the
+	   duet's step too. T-14's words stay text.dim. */
+	:global([data-screen-part='T-04']) .ly:is([data-role='prev'], [data-role='next'], [data-role='far']) {
+		color: var(--enc-color-text-secondary);
+	}
 	.text {
 		grid-column: 2;
 		display: grid;
