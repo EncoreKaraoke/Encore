@@ -115,10 +115,10 @@ describe('acceptance (#1916)', () => {
 		expect(r.state.playback).toMatchObject({ positionSec: 65, isPlaying: true });
 	});
 
-	test('#4664: a seek past the end lands on the end; a song of no known length takes the position as sent', () => {
+	test('#4664, #6329: a seek past the end lands a second before it; a song of no known length takes the position as sent', () => {
 		const r = room();
 		expect(r.run('ana', { op: 'play.seek', turnId: 'maya', toSec: 1e12 })).toMatchObject({ ok: true });
-		expect(r.state.playback.positionSec).toBe(100);
+		expect(r.state.playback.positionSec).toBe(99);
 		expect(r.run('ana', { op: 'play.seek', turnId: 'maya', toSec: 40 })).toMatchObject({ ok: true });
 		expect(r.state.playback.positionSec).toBe(40);
 		const unknown = room();

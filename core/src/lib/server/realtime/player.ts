@@ -22,6 +22,7 @@ import {
 	nextToStart,
 	nowMs,
 	onStage,
+	parkAt,
 	parkedAtEnd,
 	refusalOf,
 	type PlayerRefusal
@@ -169,14 +170,14 @@ export function handlePlayerCommand(
 			// Math.max(0, NaN) is NaN, and a NaN reaching the NOT NULL position_sec column throws out of the
 			// debounced write-behind timer.
 			// #4664: no further than the song's end, so a huge position isn't kept; a song of no known length isn't capped.
-			// #4538: a seek to the end or past it parks the song there, paused, so the TV's `ended` can't move the line on:
-			// that would be a skip without Who can skip.
+			// #4538: a seek to the end or past it parks the song just before it (#6329), paused, so the TV's `ended` can't
+			// move the line on: that would be a skip without Who can skip.
 			if (Number.isFinite(cmd.positionSec)) {
 				const sec = endOf(deps, cur);
 				const to = Math.max(0, cmd.positionSec);
 				if (sec > 0 && to >= sec)
 					state.setPlayback({
-						positionSec: sec,
+						positionSec: parkAt(sec),
 						isPlaying: false,
 						pausedBy: deps.senderSingerId ?? deps.actorSingerId ?? null
 					});

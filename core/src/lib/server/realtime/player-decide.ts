@@ -153,6 +153,13 @@ export function skippedAs(deps: HubDeps, positionSec: number): SkippedAs {
 export const endOf = (deps: HubDeps, e: QueueEntry | undefined): number =>
 	deps.mediaById.get(e?.mediaId ?? '')?.durationSec ?? 0;
 
+/** #6329: how far before the end a seek past it parks the song. At the end itself the TV's element has ended, and a
+ *  Resume would play it from 0; from here it plays the last second and ends as any song does. */
+const PARK_LEAD_SEC = 1;
+
+/** Where a seek to `sec`'s end or past it parks the song. */
+export const parkAt = (sec: number): number => Math.max(0, sec - PARK_LEAD_SEC);
+
 /** Paused at the song's end, where a seek there leaves it (#4538). */
 export function parkedAtEnd(deps: HubDeps): boolean {
 	const p = deps.state.playback;
@@ -160,7 +167,7 @@ export function parkedAtEnd(deps: HubDeps): boolean {
 		deps,
 		deps.state.entries.find((e) => e.id === p.currentEntryId)
 	);
-	return !p.isPlaying && sec > 0 && p.positionSec >= sec;
+	return !p.isPlaying && sec > 0 && p.positionSec >= parkAt(sec);
 }
 
 /** The song on stage, and whether it is someone else's than the sender's. */
