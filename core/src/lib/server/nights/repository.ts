@@ -40,6 +40,8 @@ export class NightLog extends NightRows {
 	/** Key changes and cheers for each turn on stage, flushed into its row when it ends.
 	 *  shortcut: in memory, so a restart mid-song loses that song's counts; persist them if that ever matters. */
 	#tally = new Map<string, TurnCounts>();
+	/** The turn that last left the stage and its counts, which a late cheer still reaches (#6331). */
+	#justEnded: { turnId: string; singerIds: string[]; at: number; counts: TurnCounts } | null = null;
 	/** `finishedBy`, read once per singer: every snapshot of every socket asks. */
 	#finished = new Map<string, number>();
 	/** Per room, when End the night closed its night (D-23): a turn that starts after it begins the next night. Read
@@ -97,11 +99,33 @@ export class NightLog extends NightRows {
 		counts.cheers = (counts.cheers ?? 0) + n;
 	}
 
-	/** A turn's counts, taken the moment it ends. */
-	take(entryId: string): TurnCounts {
+	/** A turn's counts, taken the moment it ends. With `ended`, the turn is the one a late cheer may still reach. */
+	take(entryId: string, ended?: { singerIds: string[]; at: number }): TurnCounts {
 		const counts = this.#tally.get(entryId) ?? noCounts();
 		this.#tally.delete(entryId);
+		if (ended) this.#justEnded = { turnId: entryId, ...ended, counts };
 		return counts;
+	}
+
+	/** The turn that last left the stage, its singers and when, for a late cheer (#6331). */
+	get justEnded(): { turnId: string; singerIds: string[]; endedAt: number } | null {
+		const j = this.#justEnded;
+		return j && { turnId: j.turnId, singerIds: j.singerIds, endedAt: j.at };
+	}
+
+	/** A cheer for the turn that just ended (#6331): into its counts if its row is still to be written, else onto the
+	 *  row, or the held unkept turn. A person already counted adds no one. */
+	lateCheered(entryId: string, by: PersonRef, at: number, n = 1): void {
+		const j = this.#justEnded;
+		if (!j || j.turnId !== entryId) return;
+		const key = by.personId ?? by.singerId;
+		j.counts.cheers = (j.counts.cheers ?? 0) + n;
+		if (j.counts.cheerers.has(key)) return;
+		j.counts.cheerers.set(key, { by, at });
+		this.#version++;
+		const held = this.#unkept.find((t) => t.entryId === entryId);
+		if (held) held.cheers = j.counts.cheerers.size;
+		else this.addCheerer(entryId, by, at);
 	}
 
 	/** One row per entry. A failed turn sung again on Try again keeps its row and takes the later outcome. */

@@ -1176,6 +1176,8 @@ queue and playback state was actually lost.
   (`clap`, `love`, `fire`, `star`, `again`); any other kind is `bad_request` at the guard. It is refused `not_joined`
   without a singer, `forbidden` when nothing is on (a paused song is on: the old phone cheers through a pause), the
   room turned reactions off (`tvReactions`) or the sender sings that turn, and `stale` for a turn no longer on stage.
+  The one exception (#6331): a cheer for the turn that left the stage under `CHEER_GRACE_MS` (2 s) ago still lands,
+  acked and counted into that turn's night row (people, deduped), not the song on now's tally.
   Cheers are unlimited (NEW-08): no one rests, and one op carries `n`, 1 to `CHEERS_PER_OP` (8) cheers of its kind
   (absent is 1); only the per-singer cmd bucket bounds a phone. An accepted op is acked at once, and the counts go out
   at most once a second (`CHEER_TICK_MS`): every socket's `cheers` delta carries the turn's count in **people**,

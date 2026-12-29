@@ -197,12 +197,27 @@ export class NightRows {
 			at
 		}));
 		if (cheers.length) tx.insert(performanceCheers).values(cheers).onConflictDoNothing().run();
+		this.#recount(tx, id);
+	}
+
+	#recount(tx: Pick<DB, 'select' | 'update'>, id: string) {
 		const { people } = tx
 			.select({ people: sql<number>`count(*)` })
 			.from(performanceCheers)
 			.where(eq(performanceCheers.performanceId, id))
 			.get()!;
 		tx.update(performances).set({ cheers: people }).where(eq(performances.id, id)).run();
+	}
+
+	/** One more person who cheered a turn already written (#6331); none while its row is still to come. */
+	protected addCheerer(entryId: string, by: PersonRef, at: number) {
+		this.db.transaction((tx) => {
+			const row = tx.select({ id: performances.id }).from(performances).where(eq(performances.entryId, entryId)).get();
+			if (!row) return;
+			const cheer = { performanceId: row.id, singerId: by.singerId, personId: by.personId ?? null, at };
+			tx.insert(performanceCheers).values(cheer).onConflictDoNothing().run();
+			this.#recount(tx, row.id);
+		});
 	}
 
 	protected owns(owner: HistoryOwner) {

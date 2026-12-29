@@ -30,12 +30,13 @@ export function recordTurn(
 	endedWith: { keyShift: number; guideLevel: number | null },
 	defer: (write: () => void) => unknown = setImmediate
 ): number {
-	const counts = app.nights.take(entry.id);
+	// A joined duet's partner (D-07); an ask nobody took is a solo.
+	const partnerId = entry.duet?.state === 'joined' ? (entry.partnerId ?? null) : null;
+	const singerIds = partnerId ? [entry.singerId, partnerId] : [entry.singerId];
+	const counts = app.nights.take(entry.id, { singerIds, at: app.now() });
 	// Cut at the close (#5357): it stopped at End now, a minute before, so that is when it ended.
 	const endedAt = (end === 'cut' && app.rooms.endedAt(app.activeRoomId)) || app.now();
 	const personAtEnd = app.singers.byId(entry.singerId)?.personId ?? null;
-	// A joined duet's partner (D-07); an ask nobody took is a solo.
-	const partnerId = entry.duet?.state === 'joined' ? (entry.partnerId ?? null) : null;
 	defer(() => {
 		try {
 			const singer = app.singers.byId(entry.singerId);

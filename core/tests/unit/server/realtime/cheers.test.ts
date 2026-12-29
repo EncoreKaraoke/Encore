@@ -1,7 +1,14 @@
 // ENC-API-030 (D-06): reactions counted in people, capped at here minus the singers. NEW-08 (ENC-NGBE-011): never
 // refused for volume, counted in cheers per kind and per person too, and shown as the last once-a-second count.
 import { describe, expect, test } from 'bun:test';
-import { RECENT_MAX, cheerOnce, createCheers, reactRefusal, type Cheerer } from '$lib/server/realtime/cheers';
+import {
+	CHEER_GRACE_MS,
+	RECENT_MAX,
+	cheerOnce,
+	createCheers,
+	reactRefusal,
+	type Cheerer
+} from '$lib/server/realtime/cheers';
 
 const T0 = 1_700_000_000_000;
 const fan = (n: number): Cheerer => ({ key: `s${n}`, by: { singerId: `s${n}` }, firstName: `Fan${n}` });
@@ -174,5 +181,31 @@ describe('who may react (D-06 Auth)', () => {
 		for (let i = 0; i < 10; i++) expect(cheerOnce(cheers, tap, ctx, fan(1), record)).toBeNull();
 		expect(cheerOnce(cheers, { ...tap, n: 8 }, ctx, fan(1), record)).toBeNull();
 		expect(recorded).toEqual([...Array(10).fill('t1:s1:1'), 't1:s1:8']);
+	});
+});
+
+describe('#6331: a cheer that lands just after its song left the stage', () => {
+	const next = { turnId: 't2', singerIds: ['ana'] };
+	const justEnded = { turnId: 't1', singerIds: ['singer'], endedAt: T0 };
+	const ctx = { actorSingerId: 's1', onStage: next, enabled: true, justEnded };
+	const tap = { turnId: 't1', kind: 'clap' as const, n: 3 };
+
+	test('inside the grace it is recorded for its own song, late, and the song on now keeps its count', () => {
+		const { cheers, seen } = tally();
+		const recorded: string[] = [];
+		const record = (t: string, by: { singerId: string }, n: number, late: boolean) =>
+			recorded.push(`${t}:${by.singerId}:${n}:${late}`);
+		cheers.react('t2', fan(2), 'love');
+		expect(cheerOnce(cheers, tap, { ...ctx, now: T0 + CHEER_GRACE_MS }, fan(1), record)).toBeNull();
+		expect(recorded).toEqual(['t1:s1:3:true']);
+		expect(seen('t2', 5)).toMatchObject({ people: 1, total: 1 });
+	});
+	test('it lands with nothing on stage after it too', () => {
+		expect(reactRefusal('t1', { ...ctx, onStage: null, now: T0 + 300 })).toBeNull();
+	});
+	test('past the grace it is stale, and its own singer still cannot cheer it', () => {
+		expect(reactRefusal('t1', { ...ctx, now: T0 + CHEER_GRACE_MS + 1 })).toBe('stale');
+		expect(reactRefusal('t1', { ...ctx, actorSingerId: 'singer', now: T0 + 300 })).toBe('forbidden');
+		expect(reactRefusal('t0', { ...ctx, now: T0 + 300 })).toBe('stale');
 	});
 });

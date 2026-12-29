@@ -11,6 +11,9 @@ import type { CheerSender, Cheers, ReactionBurst } from '../../contract/state';
 export const RECENT_MAX = 8;
 /** NEW-08: the room hears the count at most this often. */
 export const CHEER_TICK_MS = 1000;
+/** #6331: a cheer for the song that just left the stage still lands this long after: the phone's batch (300 ms) and
+ *  the network can be behind the handoff. */
+export const CHEER_GRACE_MS = 2000;
 
 export interface Cheerer {
 	/** The person's id once kept, else their singer id: one key per person, whichever device taps. */
@@ -31,32 +34,45 @@ export interface ReactContext {
 	intro?: boolean;
 	/** `room.settings.tvOnScreen.cheers` (today's `tvReactions`). */
 	enabled: boolean;
+	/** The turn that last left the stage, its singers and when (#6331), and the time now. */
+	justEnded?: { turnId: string; singerIds: string[]; endedAt: number } | null;
+	now?: number;
+}
+
+/** True for a cheer pressed for the song that left the stage under `CHEER_GRACE_MS` ago (#6331). */
+function isLate(turnId: string, ctx: ReactContext): boolean {
+	const j = ctx.justEnded;
+	return !!j && j.turnId === turnId && ctx.onStage?.turnId !== turnId && (ctx.now ?? 0) - j.endedAt <= CHEER_GRACE_MS;
 }
 
 /** Why a `react` op is refused before it is counted, or null (D-06 Auth). */
 export function reactRefusal(turnId: string, ctx: ReactContext): ErrorCode | null {
 	if (!ctx.actorSingerId) return 'not_joined';
-	if (!ctx.enabled || !ctx.onStage || ctx.intro) return 'forbidden';
-	if (ctx.onStage.turnId !== turnId) return 'stale';
+	if (!ctx.enabled) return 'forbidden';
+	const turn = isLate(turnId, ctx) ? ctx.justEnded! : ctx.onStage;
+	if (!turn || (turn === ctx.onStage && ctx.intro)) return 'forbidden';
+	if (turn.turnId !== turnId) return 'stale';
 	// The phone shows no reactions to the singer; this keeps a stale phone from cheering itself.
-	if (ctx.onStage.singerIds.includes(ctx.actorSingerId)) return 'forbidden';
+	if (turn.singerIds.includes(ctx.actorSingerId)) return 'forbidden';
 	return null;
 }
 
-/** One `react` op (#5428): refused with its code, or counted in `tally` and `record`ed for the night. `who` is null
- *  only for a socket with no singer, which `reactRefusal` refuses first. */
+/** One `react` op (#5428): refused with its code, or counted in `tally` and `record`ed for the night. A late one
+ *  (#6331) is only `record`ed: the tally is the song on now's. `who` is null only for a socket with no singer, which
+ *  `reactRefusal` refuses first. */
 export function cheerOnce(
 	tally: Pick<ReturnType<typeof createCheers>, 'react'>,
 	op: { turnId: string; kind: ReactionKind; n?: number },
 	ctx: ReactContext,
 	who: Cheerer | null,
-	record: (turnId: string, by: PersonRef, n: number) => void
+	record: (turnId: string, by: PersonRef, n: number, late: boolean) => void
 ): ErrorCode | null {
 	const code = reactRefusal(op.turnId, ctx);
 	if (code) return code;
 	const n = op.n ?? 1;
-	tally.react(op.turnId, who!, op.kind, n);
-	record(op.turnId, who!.by, n);
+	const late = isLate(op.turnId, ctx);
+	if (!late) tally.react(op.turnId, who!, op.kind, n);
+	record(op.turnId, who!.by, n, late);
 	return null;
 }
 
