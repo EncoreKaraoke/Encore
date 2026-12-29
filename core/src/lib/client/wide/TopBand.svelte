@@ -47,6 +47,7 @@
 			type="search"
 			placeholder={me ? t.wide.search(me.firstName) : t.browse.search}
 			clearLabel={t.search.clear}
+			clearWord
 			maxlength={Q_MAX}
 			oninput={(q) => (bandSearch.page ? bandSearch.page.input(q) : open())}
 			onclear={() => bandSearch.page?.input('')}

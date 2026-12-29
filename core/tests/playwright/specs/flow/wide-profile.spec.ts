@@ -36,3 +36,30 @@ for (const size of [
 		await jo.mouse.move(0, 0);
 		await expect(column).toHaveScreenshot(`profile-shelves-${size.width}.png`, shot);
 	});
+
+// #6348 (settings.md §1 Wide shots): Room settings' and Profile's panes span the centre column inside its gutter (20 px
+// from 64em, 16 px under it), not the centre page's 46rem; the list is 21rem and the open page takes the rest.
+for (const [w, h, gutter] of [
+	[1180, 820, 20],
+	[820, 1180, 16]
+] as const)
+	test(`#6348: the settings panes take the centre column at ${w} × ${h}`, async ({ world }) => {
+		const jo = await world.openPhone('Jo');
+		await jo.setViewportSize({ width: w, height: h });
+		const box = (sel: string) =>
+			jo
+				.locator(sel)
+				.first()
+				.evaluate((el) => el.getBoundingClientRect().toJSON());
+		for (const path of ['/room/people', '/profile']) {
+			await jo.goto(path);
+			await expect(jo.locator(SPLIT)).toBeVisible();
+			const col = await box('.enc-shell-page');
+			const split = await box(SPLIT);
+			expect(Math.round(split.left - col.left)).toBe(gutter);
+			expect(Math.round(col.right - split.right)).toBe(gutter);
+		}
+		if (w < 1024) return;
+		await jo.goto('/room/people');
+		expect((await box(`${SPLIT} .sdet`)).width).toBeGreaterThan(440);
+	});
