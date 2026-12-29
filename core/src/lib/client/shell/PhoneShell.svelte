@@ -4,6 +4,7 @@
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import PartyNowBar from '$lib/client/nowbar/PartyNowBar.svelte';
+	import { deckTurnId } from '$lib/client/turn/PartyDeck.svelte';
 	import type { Place } from '$lib/client/nav/place';
 
 	interface Props {
@@ -14,9 +15,11 @@
 	}
 	let { tab, inert, children }: Props = $props();
 	// ENC-NGNOW-001: Now is the mini-player's own page, so it shows neither the bar nor the tabs; nor does the Cheers
-	// picker it pushes (NEW-01), nor Now's old `/line` and `/now/deck`.
+	// picker it pushes (NEW-01), nor Now's old `/line` and `/now/deck`. On deck at `/now/deck` keeps the bar, as `/turn`'s
+	// screens do (R5-26: over On deck its line 2 is who's singing).
 	const onNow = $derived(
-		['/(client)/now', '/(client)/now/cheers', '/(client)/line', '/(client)/now/deck'].includes(page.route.id ?? '')
+		['/(client)/now', '/(client)/now/cheers', '/(client)/line'].includes(page.route.id ?? '') ||
+			(page.route.id === '/(client)/now/deck' && !deckTurnId())
 	);
 </script>
 

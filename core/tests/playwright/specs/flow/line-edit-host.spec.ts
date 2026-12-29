@@ -166,7 +166,9 @@ test('#5310 (H-06 §7, §11): a lock landing mid-drag puts the row back and send
 		await openLine(sam);
 		const wu = rowOf(sam, 'Wu');
 		const title = await titleOf(sam, 'Wu');
-		// By pointer: Wu's row follows the finger up, and the lock lands before it is let go.
+		// By pointer: Wu's row follows the finger up, and the lock lands before it is let go. Now's line sits under the
+		// song card, so the row is brought into view for the mouse to reach it.
+		await wu.evaluate((el) => el.scrollIntoView({ block: 'center' }));
 		const grip = await wu.locator('button.grip').boundingBox();
 		await sam.mouse.move(grip!.x + grip!.width / 2, grip!.y + grip!.height / 2);
 		await sam.mouse.down();

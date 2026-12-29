@@ -1,6 +1,6 @@
-// C1b's gesture rules (02 C1b C-DRW-02, C9 C-SHT-05): where a snapping drawer settles, and when a pull-up opens it.
+// C1b's gesture rules (02 C1b C-DRW-02, C9 C-SHT-05): where a snapping sheet settles.
 import { test, expect } from 'bun:test';
-import { settle, pullOpens, isStale, FLING_PX_PER_MS } from '$lib/components/enc/sheet/useSheetDrag.svelte';
+import { settle, isStale, FLING_PX_PER_MS } from '$lib/components/enc/sheet/useSheetDrag.svelte';
 
 // A snapping sheet's two snaps, as the old drawer's (C-DRW-02).
 const SNAPS = [0.5, 0.88] as const;
@@ -29,11 +29,4 @@ test('a fling moves one snap: up from 50 % opens to 88 %, down from 88 % drops t
 	expect(settle(SNAPS, 0, -10, VH, -(FLING_PX_PER_MS + 0.1))).toBe(1);
 	expect(settle(SNAPS, 1, -10, VH, -(FLING_PX_PER_MS + 0.1))).toBe(1);
 	expect(settle(SNAPS, 1, 10, VH, FLING_PX_PER_MS + 0.1)).toBe(0);
-});
-
-test('C-SHT-05: a pull-up opens past 45 % revealed or on an upward fling, else slides back', () => {
-	expect(pullOpens(226, 500, 0)).toBe(true);
-	expect(pullOpens(224, 500, 0)).toBe(false);
-	expect(pullOpens(20, 500, -(FLING_PX_PER_MS + 0.1))).toBe(true);
-	expect(pullOpens(20, 500, -FLING_PX_PER_MS)).toBe(false);
 });

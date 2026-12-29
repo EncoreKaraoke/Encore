@@ -1116,6 +1116,38 @@ for (const [k, vps, why] of [
 	]
 ] as const)
 	for (const vp of vps) (PHONE_KNOWN[k] ??= {})[vp] = why;
+// ENC-NGBE-090 (#5936): the phone has no drawer. Cold /line is Now, and /now/deck is Now or, with your turn next, the On
+// deck page; the prototype draws the drawer over Discover. A run is listed once, so the reason joins any it has.
+const NO_DRAWER =
+	'ENC-NGBE-090 (intended diff): the phone has no drawer, so /line and /now/deck are Now (On deck its own page); the prototype draws the drawer';
+for (const k of [
+	'C-24 Locked ⋯ items / Room sheet',
+	'G-05 Swapping a pick',
+	'G-18 Drawer open at The line',
+	'G-19 Covered by the drawer',
+	'G-20 Everyone, Sam 3rd',
+	'G-20 Mine (3 songs + failed Zombie)',
+	'G-20 Packed, scrolled to 8th',
+	'G-20 Empty',
+	'G-21 Menu on your first song (Move up disabled, Let others go first present)',
+	'G-21 Swap flow',
+	'G-23 On deck, after Priya & Mina',
+	'G-23 No partner yet (open duet unclaimed)',
+	'G-27 Compact Clap',
+	'H-05 Compact card',
+	'H-06 No host: every row editable',
+	'H-06 Alex host, line open (only Skip locked)',
+	"H-07 Menu, someone else's row, no host",
+	'H-07 Menu, own row, line locked',
+	'H-07 Deep-link sheet',
+	'H-07 Deep-link sheet, gone',
+	'H-07 Confirm',
+	'S-05 With the drawer open (above its top edge)'
+])
+	for (const vp of ['p390', 'p320'] as const) {
+		const marks = (PHONE_KNOWN[k] ??= {});
+		marks[vp] = marks[vp] ? `${marks[vp]}; ${NO_DRAWER}` : NO_DRAWER;
+	}
 
 /** #5852 PR 13: a part that draws differently from the prototype's wherever it shows, marked once. Each mark names
  *  the part, why, and the pairs (with their sizes) that render it where it moves the page enough to fail; a pair's

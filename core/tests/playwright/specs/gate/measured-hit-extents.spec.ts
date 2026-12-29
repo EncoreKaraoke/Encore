@@ -114,16 +114,16 @@ test('CLAIM 1 every control reaches the tap floor and CLAIM 2 every field comput
 		// on the find box rather than navigating, so it has to START on `/`. Putting a route change in front of it
 		// times the box out.
 		// THE LINE, where /queue's rows and grips went with the old dock (G-20 at `/line`). This drive has no song on,
-		// so what it sweeps on an idle room is the drawer's own chrome and its empty line; the key and guide are
-		// /turn's now (G-23), swept by the enc-* probes' 44 px checks. `surface()` skips a label that yields no
-		// readings, so it cannot go vacuously green either way. Only the drawer is swept: the page under its scrim is `/`'s.
+		// so what it sweeps on an idle room is Now's own chrome and its empty line (on a phone /line is Now,
+		// ENC-NGBE-090); the key and guide are /turn's now (G-23), swept by the enc-* probes' 44 px checks. `surface()`
+		// skips a label that yields no readings, so it cannot go vacuously green either way.
 		await surface(
 			'/line',
 			async () => {
 				await page.goto('/line');
 				await page.locator('[data-region="line"]').first().waitFor({ state: 'attached', timeout: 15_000 });
 			},
-			'[data-drawer]'
+			'[data-region="now-page"]'
 		);
 		// The other new phone tabs and pages under the Now bar (#2046): All crates (G-09), Playlists (G-12), You (G-29).
 		for (const [path, ready] of [
@@ -184,8 +184,8 @@ test('CLAIM 1 every control reaches the tap floor and CLAIM 2 every field comput
 			`the drive reached a real set of surfaces — >=${FLOORS.surfacesSwept}; reached ${[...surfacesSwept].join(', ')}`
 		)
 		.toBeGreaterThanOrEqual(FLOORS.surfacesSwept);
-	// Named, because a drawer that renders nothing under `[data-drawer]` would skip the arm and still meet the floor.
-	expect.soft([...surfacesSwept], 'the drawer arm swept the line').toContain('/line');
+	// Named, because a Now that renders nothing under its region would skip the arm and still meet the floor.
+	expect.soft([...surfacesSwept], 'the Now arm swept the line').toContain('/line');
 	expect
 		.soft([...surfacesSwept], 'the new tabs were swept')
 		.toEqual(expect.arrayContaining(['/crates', '/playlists', '/you']));

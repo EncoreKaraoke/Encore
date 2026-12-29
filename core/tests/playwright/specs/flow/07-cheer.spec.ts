@@ -2,8 +2,8 @@
 // isn't singing, cheers from the Now bar (G-18) and Now's song card (G-27); the TV (T-04) shows Fay's name
 // and Zed's own card gets the ripple. A real room, so every op runs on the server; the empty step (nothing playing)
 // is the `late` fixture moment.
-// Where the flow and the screen specs differ, the screen spec wins (G-27): the toggle is "+4" (› in the flow); offline
-// the pill has no Clap at all, and the card's buttons are disabled; the ripple reads "1 person cheered · Fay just now"
+// Where the flow and the screen specs differ, the screen spec wins (G-27): the card's row is Now's cheers row, with no
+// toggle (› in the flow); offline the pill has no Clap at all, and the card's buttons are disabled; the ripple reads "1 person cheered · Fay just now"
 // (the flow's "cheers so far").
 import type { Page } from '@playwright/test';
 import { en } from '$lib/copy/en';
@@ -20,7 +20,8 @@ const RX = '[data-region="reactions"]';
 const SINGING = '[data-turn-screen="singing"]';
 const QUICK = { timeout: 3_000 };
 
-const rx = (page: Page, name: RegExp) => page.locator(RX).getByRole('button', { name });
+const CHEERS = '[data-region="cheers-row"]';
+const ch = (page: Page, name: RegExp) => page.locator(CHEERS).getByRole('button', { name });
 const pillClap = (page: Page) => page.locator(BAR).getByRole('button', { name: /^Clap for Zed/ });
 
 /** Zed's song ready and queued (`seconds` long), Fay browsing; both phones at 390 on Discover, the TV
@@ -64,7 +65,7 @@ async function openCard(page: Page) {
 const closeNow = (page: Page) =>
 	page.locator('[data-region="now-page"]').getByRole('button', { name: en.state.close }).click();
 
-test('flow 07: a song plays; the pill’s Clap sends, the TV shows my name, the card’s Clap and +4 send, too many taps rest, the singer gets the ripple, offline greys it out', async ({
+test('flow 07: a song plays; the pill’s Clap sends, the TV shows my name, the card’s Clap and On fire send, too many taps rest, the singer gets the ripple, offline greys it out', async ({
 	world
 }) => {
 	test.setTimeout(240_000);
@@ -98,37 +99,23 @@ test('flow 07: a song plays; the pill’s Clap sends, the TV shows my name, the 
 		});
 	});
 
-	await test.step('tap the pill → Drawer, song card: Clap and +4', async () => {
+	// ENC-NGBE-090: the phone's drawer and its +4 accordion are gone; Now's cheers row (ENC-NGNOW-006) is the card's.
+	// The accordion stays the canvas side panel's.
+	await test.step('tap the pill → Now, song card: the cheers row, Clap first', async () => {
 		await openCard(fay);
-		await expect(rx(fay, /^Clap for Zed/)).toBeVisible({ timeout: 10_000 });
-		await expect(rx(fay, /^\+4\s· More reactions: Love, On fire, Star, Again!$/)).toBeVisible();
-		await expect(fay.locator(RX)).toHaveAccessibleName('Reactions for Zed. One tap sends it');
+		await expect(fay.locator(CHEERS)).toHaveAccessibleName(en.cheer.rowAria);
+		await expect(ch(fay, /^Clap for Zed/)).toBeVisible({ timeout: 10_000 });
+		for (const name of ['Love', 'On fire', 'Star']) await expect(ch(fay, new RegExp(`^${name} for Zed`))).toBeVisible();
 	});
 
 	await test.step('tap Clap on the card → Send a clap', async () => {
-		await rx(fay, /^Clap for Zed/).click();
+		await ch(fay, /^Clap for Zed/).click();
 		await expect.poll(reacts).toEqual([r('clap'), r('clap')]);
-		await expect(fay.locator(`${RX} [role="status"]`)).toHaveText('Sent: Clap');
 	});
 
-	await test.step('tap +4 → Love, On fire, Star, Again! in the same row; the toggle turns to Fewer', async () => {
-		await rx(fay, /More reactions/).click();
-		await expect(fay.locator(`${RX} [aria-expanded]`)).toHaveAttribute('aria-expanded', 'true');
-		await expect(fay.locator(`${RX} [aria-expanded]`)).toHaveAccessibleName('Fewer reactions');
-		for (const name of ['Love', 'On fire', 'Star', 'Again!'])
-			await expect(rx(fay, new RegExp(`^${name} for Zed`))).toBeVisible();
-	});
-
-	await test.step('pick one → Send it', async () => {
-		await rx(fay, /^On fire for Zed/).click();
+	await test.step('tap On fire → Send it', async () => {
+		await ch(fay, /^On fire for Zed/).click();
 		await expect.poll(reacts).toEqual([r('clap'), r('clap'), r('fire')]);
-		await expect(fay.locator(`${RX} [role="status"]`)).toHaveText('Sent: On fire');
-	});
-
-	await test.step('tap Fewer → back to the song card: Clap and +4', async () => {
-		await rx(fay, /^Fewer reactions/).click();
-		await expect(rx(fay, /^Love for/)).toHaveCount(0);
-		await expect(rx(fay, /More reactions/)).toBeVisible();
 	});
 
 	await test.step('⌄ Close → back to the Now bar', async () => {
@@ -162,13 +149,13 @@ test('flow 07: a song plays; the pill’s Clap sends, the TV shows my name, the 
 		await zed.locator(`${BAR} .open`).click();
 		await expect(zed.locator(SINGING)).toBeVisible();
 		await expect(zed.locator(`${SINGING} [data-region="turn-cheers"]`)).toContainText(/1 person cheered.*Fay just now/);
-		await expect(zed.locator(RX)).toHaveCount(0);
+		await expect(zed.locator(`${RX}, ${CHEERS}`)).toHaveCount(0);
 	});
 
 	await test.step('Not connected → Cheer greyed out, Reconnecting', async () => {
 		await openCard(fay);
 		await fay.context().setOffline(true);
-		await expect(rx(fay, /^Clap for Zed/)).toBeDisabled({ timeout: 6_000 });
+		await expect(ch(fay, /^Clap for Zed/)).toBeDisabled({ timeout: 6_000 });
 		await closeNow(fay);
 		// #4080: the connection banner says Reconnecting…; the bar no longer repeats it.
 		await expect(fay.locator('[data-region="conn-banner"]')).toContainText('Reconnecting…', { timeout: 6_000 });
