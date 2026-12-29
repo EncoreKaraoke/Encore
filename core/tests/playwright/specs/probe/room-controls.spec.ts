@@ -1,4 +1,4 @@
-// ENC-NOW-305 (H-05; D-02, D-05, D-31, D-38): the drawer's room controls on a real build, previewed (DL-BLD-58), in a
+// ENC-NOW-305 (H-05; D-02, D-05, D-31, D-38): Now's room controls (the phone's drawer went, ENC-NGBE-090) on a real build, previewed (DL-BLD-58), in a
 // real room: Zed's song on stage, Ana waiting behind it, Fay with no turn (so her Skip carries Undo: her own turn
 // doesn't start next). The fixture song is short, so each test pauses it first to hold it on stage.
 // shortcut: no fixtures run in this build, so AT-02's quality matrix, AT-04's parity, AT-05's §5 rows, AT-07 (the
@@ -17,16 +17,20 @@ const card = (page: Page) => page.locator('[data-region="song-card"]');
 const pb = (page: Page, name: string | RegExp) =>
 	card(page).getByRole('group', { name: 'Playback' }).getByRole('button', { name });
 
-/** Opens the drawer from the pill's handle (at the song card: nobody here is in the line but Ana). */
-async function openDrawer(page: Page): Promise<void> {
+/** Now's song title: an `h2` on the page (`NowCard page`), an `h3` in the canvas's panel. */
+const songTitle = (page: Page) => card(page).locator(':is(h2, h3)').first();
+
+/** The pill's handle pushes Now, whose song card heads the page (ENC-NGBE-090: the phone has no drawer). */
+async function openNow(page: Page): Promise<void> {
 	await page.locator(`${BAR} .handle`).click();
-	await expect(page.getByRole('dialog')).toBeVisible();
+	await expect(page).toHaveURL(/\/now$/);
+	await expect(page.locator('[data-region="now-page"]')).toBeVisible();
 }
 
 /** The song on stage, paused by `page` so the short fixture song stays put; its toast goes before the test's own. */
 async function holdSong(page: Page): Promise<string> {
 	await expect(pb(page, 'Pause')).toBeEnabled({ timeout: 20_000 });
-	const title = (await card(page).locator('h3').first().textContent())!.trim();
+	const title = (await songTitle(page).textContent())!.trim();
 	await pb(page, 'Pause').click();
 	await expect(pb(page, 'Resume')).toBeVisible();
 	await page.locator(TOAST).getByRole('button', { name: 'Undo' }).waitFor();
@@ -42,7 +46,7 @@ test.describe('previewed', () => {
 		const fay = await world.openPhone('Fay');
 		await fay.goto('/');
 		await world.openTv();
-		await openDrawer(fay);
+		await openNow(fay);
 		const title = await holdSong(fay);
 		const toast = fay.locator(TOAST);
 		await expect(toast).toContainText('Paused.');
@@ -57,7 +61,7 @@ test.describe('previewed', () => {
 		await expect(toast).toContainText(`You skipped Zed's ${title}.`);
 		await expect(toast).toContainText('On the TV: Fay skipped the song');
 		await toast.getByRole('button', { name: 'Undo' }).click();
-		await expect(card(fay).locator('h3').first()).toHaveText(title);
+		await expect(songTitle(fay)).toHaveText(title);
 		await expect(card(fay)).toContainText('Zed');
 		await worker.stop();
 	});
@@ -76,8 +80,8 @@ test.describe('previewed', () => {
 		await zed.goto('/');
 		await fay.goto('/');
 		await world.openTv();
-		// Fay holds the short song from her drawer; the singer keeps the tabs and the bar (#5495).
-		await openDrawer(fay);
+		// Fay holds the short song from Now; the singer keeps the tabs and the bar (#5495).
+		await openNow(fay);
 		await holdSong(fay);
 		const play = zed.locator(BAR).getByRole('button', { name: 'Resume' });
 		await expect(play).toBeVisible({ timeout: 20_000 });
@@ -97,13 +101,13 @@ test.describe('previewed', () => {
 		expect(set.ok(), `PUT /api/room/settings answered ${set.status()}`).toBe(true);
 		await fay.goto('/');
 		await world.openTv();
-		await openDrawer(fay);
+		await openNow(fay);
 		const title = await holdSong(fay);
 		await pb(fay, 'Skip').click();
 		const toast = fay.locator(TOAST);
 		await expect(toast).toContainText('Only the singer can skip tonight');
 		await expect(toast.getByRole('button', { name: 'Turns' })).toBeVisible();
-		await expect(card(fay).locator('h3').first()).toHaveText(title);
+		await expect(songTitle(fay)).toHaveText(title);
 		await worker.stop();
 	});
 
@@ -119,7 +123,7 @@ test.describe('previewed', () => {
 		const fay = await world.openPhone('Fay');
 		await fay.goto('/');
 		await world.openTv();
-		await openDrawer(fay);
+		await openNow(fay);
 		await holdSong(fay);
 		await expect(fay.locator(TOAST)).toContainText('Paused.');
 		const skip = pb(fay, 'Skip: locked by Hana. Ask Hana');
@@ -130,14 +134,14 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
-	test('H-05-AT-03, AT-12: Room › opens the sheet, focus on Room; Escape back to Room ›; ‹ then Back leaves no drawer', async ({
+	test('H-05-AT-03, AT-12: Room › opens the sheet, focus on Room; Escape back to Room ›; Close then Back leaves Now', async ({
 		world
 	}) => {
 		test.setTimeout(120_000);
 		const fay = await world.openPhone('Fay');
 		await fay.setViewportSize({ width: 390, height: 844 });
 		await fay.goto('/');
-		await openDrawer(fay);
+		await openNow(fay);
 		const row = fay.locator('[data-region="room-row"]').getByRole('button', { name: /^Room/ });
 		await row.focus();
 		await fay.keyboard.press('Enter');
@@ -150,16 +154,18 @@ test.describe('previewed', () => {
 		await expect(sheet).toHaveCount(0);
 		await expect(row).toBeFocused();
 
-		// AT-03: ‹ back to the drawer, then Back closes it; Forward reopens the drawer, not the sheet.
+		// AT-03: with no drawer under it the sheet's ‹ is Close, back to Now; Back leaves Now, and Forward is Now again,
+		// not the sheet (ENC-NGBE-090).
 		await row.click();
-		await sheet.getByRole('button', { name: 'Back to the drawer' }).click();
+		await sheet.getByRole('button', { name: 'Close' }).first().click();
 		await expect(sheet).toHaveCount(0);
-		await expect(fay.getByRole('dialog')).toBeVisible();
+		await expect(fay).toHaveURL(/\/now$/);
+		await expect(fay.locator('[data-region="now-page"]')).toBeVisible();
 		await fay.goBack();
 		await expect(fay).toHaveURL(/:\d+\/$/);
-		await expect(fay.getByRole('dialog')).toHaveCount(0);
+		await expect(fay.locator('[data-region="now-page"]')).toHaveCount(0);
 		await fay.goForward();
-		await expect(fay.getByRole('dialog')).toHaveCount(1);
+		await expect(fay.locator('[data-region="now-page"]')).toBeVisible();
 		await expect(sheet).toHaveCount(0);
 	});
 
@@ -205,7 +211,7 @@ test.describe('previewed', () => {
 		expect(await closeExposed()).toBe(true);
 	});
 
-	test('C-22 §1: with no host, the Room sheet’s Take host row opens Take host in its place; Not now is back on the drawer; Take host goes to /room/host', async ({
+	test('C-22 §1: with no host, the Room sheet’s Take host row opens Take host in its place; Not now is back on Now; Take host goes to /room/host', async ({
 		world
 	}) => {
 		test.setTimeout(120_000);
@@ -213,7 +219,7 @@ test.describe('previewed', () => {
 		await fay.setViewportSize({ width: 390, height: 844 });
 		// Discover, not /search: the search field takes focus on load, which hides the Now bar.
 		await fay.goto('/');
-		await openDrawer(fay);
+		await openNow(fay);
 		await fay.locator('[data-region="room-row"]').getByRole('button', { name: /^Room/ }).click();
 		const room = fay.getByRole('dialog', { name: 'Room', exact: true });
 		await room.getByRole('link', { name: /^Take host/ }).click();
@@ -221,7 +227,7 @@ test.describe('previewed', () => {
 		await expect(take.getByRole('heading', { name: 'Take host?' })).toBeVisible();
 		await expect(room).toHaveCount(0);
 		if (process.env.ROOM_SHOTS) await fay.screenshot({ path: `${process.env.ROOM_SHOTS}/take-host-from-room-390.png` });
-		// Not now: the sheet took the Room sheet's entry, so closing it goes back to the drawer, as the Room sheet does.
+		// Not now: the sheet took the Room sheet's entry, so closing it goes back to Now, as the Room sheet does.
 		await take.getByRole('button', { name: 'Not now' }).click();
 		await expect(take).toHaveCount(0);
 		const row = fay.locator('[data-region="room-row"]').getByRole('button', { name: /^Room/ });
@@ -250,7 +256,7 @@ test.describe('previewed', () => {
 		const fay = await world.openPhone('Fay');
 		await fay.emulateMedia({ reducedMotion: 'reduce' });
 		await fay.goto('/');
-		await openDrawer(fay);
+		await openNow(fay);
 		await fay.locator('[data-region="room-row"]').getByRole('button').click();
 		const ms = await fay.evaluate(() =>
 			document
@@ -286,7 +292,7 @@ test.describe('previewed', () => {
 		await world.joinAs(fay, 'Fay');
 		await fay.goto('/');
 		await world.openTv();
-		await openDrawer(fay);
+		await openNow(fay);
 		await holdSong(fay);
 		await fay.waitForTimeout(600);
 		await fay.screenshot({ path: `${dir}/paused-toast-390.png` });
@@ -327,7 +333,7 @@ test.describe('previewed', () => {
 		await sam.setViewportSize({ width: 320, height: 640 });
 		await sam.goto('/playlists');
 		await world.openTv();
-		await openDrawer(sam);
+		await openNow(sam);
 		await expect(pb(sam, 'Pause')).toBeInViewport({ ratio: 1, timeout: 20_000 });
 		await expect(pb(sam, 'Skip')).toBeInViewport({ ratio: 1 });
 		await worker.stop();

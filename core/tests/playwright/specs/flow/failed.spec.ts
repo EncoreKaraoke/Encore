@@ -89,6 +89,23 @@ test('G-25 §6: Pick another song pushes Discover in swap mode, and Back returns
 	});
 });
 
+for (const [w, h] of [
+	[390, 844],
+	[360, 780]
+] as const)
+	test(`ENC-NGRM-003: the turn swap's line at ${w} px matches its baseline`, async ({ room }) => {
+		const page = await samOnTurn(room);
+		await page.setViewportSize({ width: w, height: h });
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await whileFailed(room, page, 'failed', async () => {
+			await page.locator(FAILED).getByRole('button', { name: 'Pick another song' }).click();
+			await page.waitForURL((u) => u.pathname === '/', { timeout: 15_000 });
+			const plate = page.locator('[data-region="swap-plate"]');
+			await expect(plate).toContainText('Pick a ready song · spot kept');
+			await expect(plate).toHaveScreenshot(`turn-swap-${w}.png`, { animations: 'disabled' });
+		});
+	});
+
 test('G-25 §5: a turn yielded while picking (still first in the line) shows the same screen', async ({ room }) => {
 	const page = await samOnTurn(room);
 	await whileFailed(room, page, 'failed-yielded', async () => {

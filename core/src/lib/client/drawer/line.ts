@@ -261,14 +261,17 @@ export function yourRowScroll(top: number, rowHeight: number, scrollTop: number,
 	return Math.max(0, top - viewHeight / 2);
 }
 
-/** Opened at the line (the drawer, and the wide side panel): puts your row in view once it is there. The panel may
- *  still be rising and the line filling in, so this waits on their sizes; `done` runs at your row, or as soon as you
- *  scroll. Returns the cleanup. */
+/** Opened at the line (the wide side panel, and on a phone Now from "See it in the line"): puts your row in view once
+ *  it is there. The panel may still be rising and the line filling in, so this waits on their sizes; `done` runs at
+ *  your row, or as soon as you scroll. `box` may be the page's own scroller (`document.scrollingElement`). Returns
+ *  the cleanup. */
 export function followYourRow(box: HTMLElement, line: HTMLElement, done: () => void): () => void {
 	const look = () => {
 		const row = line.querySelector<HTMLElement>('[data-mine]');
 		if (!row) return;
-		const top = row.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+		// The page's scroller moves its own rect with the scroll, so its content starts at the viewport's top.
+		const boxTop = box === document.scrollingElement ? 0 : box.getBoundingClientRect().top;
+		const top = row.getBoundingClientRect().top - boxTop + box.scrollTop;
 		const to = yourRowScroll(top, row.offsetHeight, box.scrollTop, box.clientHeight);
 		if (to !== null) box.scrollTop = to;
 		if (to === null || box.scrollTop >= to - 1) done();

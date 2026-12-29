@@ -184,7 +184,7 @@ export const FLOORS = {
 	fieldsMeasured: 3,
 	/** elements focused and whose focus indicator was read */
 	focusedMeasured: 10,
-	/** Now bar readings CLAIM 3 takes: one per switched surface, then `/` flat and with the inset, so EIGHT. Six is
+	/** Now bar readings CLAIM 3 takes: one per switched surface, then `/` flat and with the inset, so SEVEN. Six is
 	 *  the floor, because a drive whose bar never rendered would otherwise pass every soft arm over no readings. */
 	dockReadings: 6
 };

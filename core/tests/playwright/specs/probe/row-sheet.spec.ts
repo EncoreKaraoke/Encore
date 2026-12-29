@@ -25,9 +25,10 @@ async function room(world: World) {
 }
 
 const rows = (page: Page) => page.locator(`${LINE} [data-line-row]`);
-const rowOf = (page: Page, name: string) => rows(page).filter({ has: page.locator('.n', { hasText: name }) });
+/** On Now's line your own row says You in a tag (`.you`) instead of its name (ENC-NGNOW-003). */
+const rowOf = (page: Page, name: string) => rows(page).filter({ has: page.locator('.n, .you', { hasText: name }) });
 
-/** The turn id and song title of `name`'s row, read off The line. */
+/** The turn id and song title of `name`'s row, read off The line: the handle pushes Now (ENC-NGBE-090). */
 async function turnOf(page: Page, name: string): Promise<{ id: string; title: string }> {
 	await page.goto('/');
 	await page.locator('[data-region="nowbar"] .handle').click();
@@ -37,7 +38,7 @@ async function turnOf(page: Page, name: string): Promise<{ id: string; title: st
 }
 
 test.describe('previewed', () => {
-	test("H-07-AT-03, §5: a cold /line?row= opens Xi's row sheet over the drawer; Back closes it and leaves the drawer", async ({
+	test("H-07-AT-03, §5: a cold /line?row= opens Xi's row sheet over Now; Back closes it and leaves Now's line", async ({
 		world
 	}) => {
 		test.setTimeout(240_000);

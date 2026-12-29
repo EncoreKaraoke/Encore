@@ -46,7 +46,7 @@ test.describe('previewed', () => {
 			}
 	});
 
-	test('G-19-AT-03, AT-05: tabs push entries; from the drawer, You replaces it so Back skips /line; the lit place', async ({
+	test('G-19-AT-03: tabs push entries and the lit place follows; the handle pushes Now, which has no tabs', async ({
 		world
 	}) => {
 		const page = await world.openPhone('Bo');
@@ -72,17 +72,11 @@ test.describe('previewed', () => {
 		await page.goForward();
 		await expect(page).toHaveURL(/\/search$/);
 
-		// The drawer over Room: the lit place is still Room (AT-05), and You replaces the drawer.
+		// The phone has no drawer over Room (ENC-NGBE-090): the handle pushes Now, a page with no tabs.
 		await page.goto('/');
 		await page.locator('[data-region="nowbar"] .handle').click();
-		await expect(page).toHaveURL(/\/(now|line)$/);
-		await expect(tab(page, 'Room')).toHaveAttribute('aria-current', 'page');
-		// The drawer covers the bar on a phone (G-19 §5), so the tap goes to the link itself.
-		await tab(page, 'You').evaluate((a: HTMLElement) => a.click());
-		await expect(page).toHaveURL(/\/you$/);
-		await expect(page.getByRole('dialog')).toHaveCount(0);
-		await page.goBack();
-		await expect(page).toHaveURL(/:\d+\/$/);
+		await expect(page).toHaveURL(/\/now$/);
+		await expect(page.locator(NAV)).toHaveCount(0);
 	});
 
 	test('G-19-AT-06, AT-10: the search field hides the bar at p390, instantly under reduced motion; AT-07 keyboard', async ({

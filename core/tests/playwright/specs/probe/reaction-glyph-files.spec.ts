@@ -1,6 +1,6 @@
 /*
  * NO POP-IN FOR A REACTION'S PICTURE (#1551, #1557). The phone's four reaction keys (Clap, Love, On fire, Star) draw
- * their icons inline (cheer/ReactionsAccordion.svelte), so a phone with no network still shows every one. The new
+ * their icons inline (Now's cheer/CheersRow.svelte), so a phone with no network still shows every one. The new
  * TV's cheer chip (#2154, stage/CheerChip.svelte) draws its icon inline, so it has its picture in the frame it mounts,
  * even on a TV's first visit with no service worker and a slow network: nothing to fetch, nothing to wait for.
  */
@@ -83,24 +83,26 @@ test("a TV's first visit, with no service worker and a slow network, has each ch
 	}
 });
 
-test('with no network, a phone still draws every reaction picture on its card', async ({ world }) => {
+test('with no network, a phone still draws every reaction picture on Now', async ({ world }) => {
 	test.setTimeout(120_000);
-	const { worker, fans } = await stage(world, 1);
+	// Fan 2 has no turn: Fan 1's is next, and your next turn leads Now (ENC-NGNOW-004), with no cheers row.
+	const { worker, fans } = await stage(world, 2);
 	try {
-		const fan = fans[0];
+		const fan = fans[1];
 		const fetched: string[] = [];
 		fan.on('request', (r) => {
 			if (/\.svg(\?|$)/.test(r.url())) fetched.push(r.url());
 		});
-		await fan.locator('[data-region="nowbar"] .handle').click();
-		const rx = fan.locator('[data-region="reactions"]');
-		await rx.locator('.rxmore').click();
-		await expect(rx.locator('[data-rx="star"]')).toBeVisible({ timeout: 10_000 });
+		// ENC-NGBE-090: the phone has no drawer; Now's cheers row (ENC-NGNOW-006) holds the four built-ins.
+		await fan.setViewportSize({ width: 390, height: 844 });
+		await fan.goto('/now');
+		const rx = fan.locator('[data-region="cheers-row"]');
+		await expect(rx.locator('[data-cheer="star"]')).toBeVisible({ timeout: 15_000 });
 		await goOffline(fan);
 		// Offline the keys stay, disabled (G-27-AT-12): each still shows its icon, drawn inline, with no file to load.
-		await expect(rx.locator('[data-rx="clap"]')).toBeDisabled({ timeout: 6_000 });
+		await expect(rx.locator('[data-cheer="clap"]')).toBeDisabled({ timeout: 6_000 });
 		for (const kind of ['clap', 'love', 'fire', 'star']) {
-			const key = rx.locator(`[data-rx="${kind}"]`);
+			const key = rx.locator(`[data-cheer="${kind}"]`);
 			expect(await key.locator('img').count(), `the ${kind} key has a picture to load`).toBe(0);
 			expect(await key.locator('svg *').count(), `the ${kind} key has no icon drawn`).toBeGreaterThan(0);
 		}

@@ -73,7 +73,8 @@ test('G-28 (the #2725 review): the phase moves with Who with open; the pick stay
 	);
 });
 
-test('Discover holds its refetch while the drawer is up, and runs it once the drawer closes', async ({ room }) => {
+// On a phone the pill pushes Now (ENC-NGBE-090), so "up" is Now over Discover's entry.
+test('Discover holds its refetch while Now is up, and runs it once Now closes', async ({ room }) => {
 	const { guest } = await room.open('theo', { guest: '/', host: '/search', tv: '/tv' });
 	const page = guest.page;
 	const lists: string[] = [];
@@ -83,18 +84,21 @@ test('Discover holds its refetch while the drawer is up, and runs it once the dr
 		undefined,
 		async () => {
 			await page.getByRole('button', { name: /^Pull up/ }).click();
-			await expect(page).toHaveURL(/\/(now|line)$/);
+			await expect(page).toHaveURL(/\/now$/);
+			// Now is a pushed page, so a refetch the landing queued can still land as it opens: let it settle first.
+			await expect(page.locator('[data-region="now-page"]')).toBeVisible();
+			await page.waitForTimeout(1_000);
 			lists.length = 0;
 			await room.load('theo', undefined, { phase: 'late' });
 			await page.waitForTimeout(1_000);
-			await expect(page).toHaveURL(/\/(now|line)$/);
-			expect(lists, 'no refetch while the drawer is up').toEqual([]);
+			await expect(page).toHaveURL(/\/now$/);
+			expect(lists, 'no refetch while Now is up').toEqual([]);
 		},
 		{ surface: guest, path: '/' }
 	);
 	await page.goBack();
 	await expect(page).toHaveURL(/:\d+\/\?at=theo$/);
-	await expect.poll(() => lists.length, { message: 'the held refetch runs once the drawer closes' }).toBeGreaterThan(0);
+	await expect.poll(() => lists.length, { message: 'the held refetch runs once Now closes' }).toBeGreaterThan(0);
 });
 
 test("G-28 invite: Priya's ask, 4th in about 12 min, answered at /duet/islands?invite=t-priya", async ({ room }) => {

@@ -66,7 +66,7 @@ test('QA-13, S-01: one offline phrase on every tab; a control offline is disable
 	}
 });
 
-test('#4983 S-01-AT-08, AT-11: offline, New playlist stays in the Tab order and a tap says why; the drawer and a sheet say Reconnecting…', async ({
+test('#4983 S-01-AT-08, AT-11: offline, New playlist stays in the Tab order and a tap says why; Now and a sheet say Reconnecting…', async ({
 	world
 }) => {
 	const page = await world.openPhone('Sam');
@@ -92,14 +92,14 @@ test('#4983 S-01-AT-08, AT-11: offline, New playlist stays in the Tab order and 
 	await page.context().setOffline(false);
 	await expect(head).toHaveCount(0, { timeout: 10_000 });
 
-	// On a phone `/now` is the Now page (ENC-NGNOW-001), so the drawer, whose head says it, opens from the handle.
+	// The phone has no drawer (ENC-NGBE-090): the handle pushes Now, which owns its banner (OWN_BANNER).
 	await page.goto('/');
 	await page.locator('[data-region="nowbar"] .handle').click();
-	await expect(page.locator('[data-drawer]')).toBeVisible();
+	await expect(page.locator('[data-region="now-page"]')).toBeVisible();
 	await goOffline(page);
-	await expect(page.locator('[data-region="drawer-conn"]')).toHaveText(en.state.conn.chip, { timeout: 6_000 });
+	await expect(page.locator(`${BANNER} p`)).toHaveText(en.state.conn.chip, { timeout: 6_000 });
 	await page.context().setOffline(false);
-	await expect(page.locator('[data-region="drawer-conn"]')).toHaveCount(0, { timeout: 10_000 });
+	await expect(page.locator(BANNER)).toHaveText('Connected again', { timeout: 10_000 });
 });
 
 test("G-24-AT-13 (QA-13, §7.2, AR-25): offline, You're up holds its count; back, it starts again from 3 and sends one Start", async ({
