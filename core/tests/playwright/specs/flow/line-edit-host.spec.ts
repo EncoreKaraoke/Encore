@@ -113,7 +113,7 @@ test('LINE-EDIT-37…41 (G-20-AT-10, H-06-AT-07): Alex`s locked line opens C-24 
 		await phone.getByRole('button', { name: 'Undo' }).click();
 		await expect.poll(() => singers(phone), TOAST).toEqual(START);
 		// LINE-EDIT-41: Mine is your own order, which no lock reaches (03 §1.5).
-		await phone.getByRole('button', { name: en.line.mine(2) }).click();
+		await phone.getByRole('button', { name: en.line.mineN(2) }).click();
 		await expect(phone.locator('[data-view="mine"] button.grip')).toHaveCount(2);
 	} finally {
 		await phone.context().close();

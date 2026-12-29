@@ -1,11 +1,12 @@
 // ENC-QA-012: flow 07, cheer and react (flows/07-cheer.md), step by step on phone viewports. Zed sings and Fay, who
-// isn't singing, cheers from the Now bar (G-18) and the drawer's song card (G-27); the TV (T-04) shows Fay's name
+// isn't singing, cheers from the Now bar (G-18) and Now's song card (G-27); the TV (T-04) shows Fay's name
 // and Zed's own card gets the ripple. A real room, so every op runs on the server; the empty step (nothing playing)
 // is the `late` fixture moment.
 // Where the flow and the screen specs differ, the screen spec wins (G-27): the toggle is "+4" (› in the flow); offline
 // the pill has no Clap at all, and the card's buttons are disabled; the ripple reads "1 person cheered · Fay just now"
 // (the flow's "cheers so far").
 import type { Page } from '@playwright/test';
+import { en } from '$lib/copy/en';
 import { test, expect, expectScreen, firstSnapshot, type FlowRoom } from '../../world/flow-room';
 import type { World } from '../../world/fixtures';
 import { readySong, queueReady } from '../../world/actors';
@@ -51,14 +52,17 @@ async function zedOnStage(fay: Page) {
 	return (kind: string, n = 1) => ({ op: 'react', turnId, kind, n });
 }
 
-/** The pill's handle opens the drawer: someone not in the line lands on the song card at /now. */
+/** The pill's handle pushes Now, whose song card heads the page (ENC-NGBE-090: the phone has no drawer). */
 async function openCard(page: Page) {
 	await page.locator(`${BAR} .handle`).click();
 	await expect(page).toHaveURL(/\/now$/);
-	// G-18's drawer shell, open over the page.
-	await expect(page.locator('[data-drawer]')).toBeVisible();
+	await expect(page.locator('[data-region="now-page"]')).toBeVisible();
 	await expectScreen(page, 'G-27');
 }
+
+/** Now's ⌄ Close, top-left. */
+const closeNow = (page: Page) =>
+	page.locator('[data-region="now-page"]').getByRole('button', { name: en.state.close }).click();
 
 test('flow 07: a song plays; the pill’s Clap sends, the TV shows my name, the card’s Clap and +4 send, too many taps rest, the singer gets the ripple, offline greys it out', async ({
 	world
@@ -127,12 +131,12 @@ test('flow 07: a song plays; the pill’s Clap sends, the TV shows my name, the 
 		await expect(rx(fay, /More reactions/)).toBeVisible();
 	});
 
-	await test.step('Esc → back to the Now bar', async () => {
-		await fay.keyboard.press('Escape');
+	await test.step('⌄ Close → back to the Now bar', async () => {
+		await closeNow(fay);
 		await expect(fay).not.toHaveURL(/\/now$/);
 		await expectScreen(fay, 'G-18');
 		await expect(pillClap(fay)).toBeVisible();
-		// The drawer's one entry, gone back over: Esc pushes nothing.
+		// Now's one entry, gone back over: Close pushes nothing.
 		expect(await fay.evaluate(() => history.length)).toBe(entries + 1);
 	});
 
@@ -165,7 +169,7 @@ test('flow 07: a song plays; the pill’s Clap sends, the TV shows my name, the 
 		await openCard(fay);
 		await fay.context().setOffline(true);
 		await expect(rx(fay, /^Clap for Zed/)).toBeDisabled({ timeout: 6_000 });
-		await fay.keyboard.press('Escape');
+		await closeNow(fay);
 		// #4080: the connection banner says Reconnecting…; the bar no longer repeats it.
 		await expect(fay.locator('[data-region="conn-banner"]')).toContainText('Reconnecting…', { timeout: 6_000 });
 		await expect(pillClap(fay)).toHaveCount(0);
@@ -230,26 +234,15 @@ async function countPulses(page: Page): Promise<() => Promise<{ cheers: number; 
 	});
 }
 
-test('G-27-AT-11 (R3-05): opened from the pill at The line, a cheer wave pulses nothing; at /now it does', async ({
-	room
-}) => {
+test('G-27-AT-11 (R3-05): a cheer wave at /now pulses its tile in Now’s cheers row', async ({ room }) => {
 	const { guest } = await room.open('theo', { guest: '/', host: '/search', tv: '/tv?ui=next' });
 	const page = guest.page;
 	await page.setViewportSize(PHONE);
 	const seen = await countPulses(page);
-	await page.reload();
-	// Sam is in the line, so the pill's handle opens the drawer at The line, its song card and reactions above it.
-	await page.locator(`${BAR} .handle`).click();
-	await expect(page).toHaveURL(/\/line$/);
-	await expect(page.locator(RX)).toBeVisible();
 	// The wave, loaded after the page's own load (a `?at=` load serves the moment again, without it).
 	const wave = () => room.load('theo', undefined, { reactions: '30' });
-	await wave();
-	// Three seconds of it reach the page (one cheers delta a second).
-	const base = (await seen()).cheers;
-	await expect.poll(async () => (await seen()).cheers - base, { timeout: 15_000 }).toBeGreaterThanOrEqual(3);
-	expect((await seen()).pulses, 'a pulse ran at The line').toBe(0);
-	// The same wave at /now pulses its tile in Now's cheers row (ENC-NGNOW-006 replaced the accordion there).
+	// ENC-NGNOW-006 replaced the accordion there. The drawer's line, where the wave pulsed nothing, is gone
+	// (ENC-NGBE-090): on a phone The line is Now's, so the pulse is this one.
 	await page.goto('/now?at=theo');
 	await expect(page.locator('[data-region="cheers-row"]')).toBeVisible();
 	// The page's own `?at=` load serves the moment again without the wave, and on a slow runner it can land after

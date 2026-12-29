@@ -10,6 +10,7 @@
 	import { t } from '$lib/copy';
 	import { hasAppEntryBefore } from '$lib/client/shell/back';
 	import Back from '$lib/components/enc/icons/Back.svelte';
+	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 	import PartyNowCard from '$lib/client/drawer/PartyNowCard.svelte';
 	import PartyLine from '$lib/client/drawer/PartyLine.svelte';
 	import PartyRoom from '$lib/client/drawer/PartyRoom.svelte';
@@ -74,6 +75,8 @@
 	<div class="top">
 		<button type="button" class="close" aria-label={t.state.close} onclick={close}><Back aria-hidden="true" /></button>
 	</div>
+	<!-- S-01 §3: `/now`, `/line` and `/now/deck` draw the banner in their own column (OWN_BANNER). -->
+	<ScreenBanner />
 	<h1 class="vh" tabindex="-1">{t.drawer.nowPlayingVh}</h1>
 	<div class="lead" data-region="song-card">
 		{#if nowTurnCard(shape)}<NowTurn shape={shape} screen={screen} />{:else}<PartyNowCard page />{/if}

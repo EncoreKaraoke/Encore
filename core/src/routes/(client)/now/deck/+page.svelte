@@ -6,6 +6,7 @@
 	import Discover from '$lib/client/discover/Discover.svelte';
 	import NowPage from '$lib/client/now/NowPage.svelte';
 	import PartyDeck, { deckTurnId } from '$lib/client/turn/PartyDeck.svelte';
+	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 	import { layout } from '$lib/client/layout.svelte';
 
 	let { data } = $props();
@@ -15,7 +16,7 @@
 	<Discover lists={data.lists} first={data.first} />
 	<ColdDrawer at="deck" />
 {:else if deckTurnId()}
-	<main class="enc-deck-page" data-region="deck-page"><PartyDeck /></main>
+	<main class="enc-deck-page" data-region="deck-page"><ScreenBanner /><PartyDeck /></main>
 {:else}
 	<NowPage />
 {/if}
