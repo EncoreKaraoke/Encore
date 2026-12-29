@@ -112,6 +112,20 @@ test('a shelf options page under Home shelves is deeper: one back row, back to H
 	await expect(back).toHaveCount(0);
 });
 
+test('Password under Account is deeper too: its fields on the right, one h1, back to Account', async ({ world }) => {
+	const jo = await world.openPhone('Jo');
+	expect((await jo.request.post('/api/me/keep')).ok()).toBe(true);
+	await jo.setViewportSize(WIDE);
+	await jo.goto('/you/account/password');
+	const pw = right(jo, en.join.login.password);
+	await expect(pw.locator('[data-screen="G-32"]')).toBeVisible();
+	await expect(row(jo, ACCOUNT)).toHaveAttribute('aria-current', 'page');
+	await expect(jo.getByRole('heading', { level: 1 })).toHaveCount(1);
+	await jo.locator(`${SPLIT} .sdet .dhd`).click();
+	await expect(jo).toHaveURL(/\/you\/account$/);
+	await expect(right(jo, ACCOUNT).locator('[data-region="account-state"]')).toBeVisible();
+});
+
 test('at 820 × 1180: one pane at a time, back and Esc return to the list, and focus to its row', async ({ world }) => {
 	const jo = await world.openPhone('Jo');
 	await profile(jo, TALL);
