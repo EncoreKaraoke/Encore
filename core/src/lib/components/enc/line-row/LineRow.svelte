@@ -369,18 +369,9 @@
 			{#if away}<span class="you" aria-hidden="true">{w.you}</span>{/if}
 		{/if}
 		{#if hasMenu || gripOn || gripSlot}
+			<!-- Flat rows show ⠿ before ⋯; the DOM keeps that order too, so Tab follows what is drawn (QA-08). -->
 			<div class="ctl">
-				{#if hasMenu}
-					<button
-						type="button"
-						class="more"
-						bind:this={moreBtn}
-						aria-haspopup="menu"
-						aria-expanded={menuOpen}
-						aria-label={w.moreAria(label)}
-						onclick={() => (menuOpen = !menuOpen)}><More aria-hidden="true" /></button
-					>
-				{/if}
+				{#if hasMenu && !flat}{@render moreButton()}{/if}
 				{#if gripOn}
 					<button
 						type="button"
@@ -398,8 +389,20 @@
 				{:else if gripSlot}
 					<span class="slot" aria-hidden="true"></span>
 				{/if}
+				{#if hasMenu && flat}{@render moreButton()}{/if}
 			</div>
 		{/if}
+		{#snippet moreButton()}
+			<button
+				type="button"
+				class="more"
+				bind:this={moreBtn}
+				aria-haspopup="menu"
+				aria-expanded={menuOpen}
+				aria-label={w.moreAria(label)}
+				onclick={() => (menuOpen = !menuOpen)}><More aria-hidden="true" /></button
+			>
+		{/snippet}
 		{#if now && link}<span class="chev" aria-hidden="true"></span>{/if}
 		{#if fixOn}
 			<div class="fix" data-region="row-fix">
@@ -500,9 +503,6 @@
 	.row.flat.mine {
 		background: var(--enc-color-surface-pressed);
 	}
-	.flat .ctl {
-		flex-direction: row-reverse;
-	}
 	/* Now (ENC-NGNOW-003, the prototype's `.row` and `.row.me`): to the page's edges, square, yours in the mine fill
 	   with a quiet left edge; the You tag in small caps; your rows end in a › to Your song. */
 	.row.now {
@@ -519,6 +519,10 @@
 		min-width: var(--enc-space-lg);
 		font-weight: var(--enc-font-weight-regular);
 		color: var(--enc-color-text-dim);
+	}
+	/* Dim on the mine fill is 4.48 : 1, under AA's 4.5 (QA-08). */
+	.row.now.yours .pl {
+		color: var(--enc-color-text-secondary);
 	}
 	.you {
 		flex: none;
