@@ -166,7 +166,8 @@ test.describe('previewed', () => {
 		const before = sent.length;
 		await page.context().setOffline(true);
 		await expect(page.locator('[data-region="conn-banner"]')).toBeVisible({ timeout: 15_000 });
-		await keep(page).click();
+		// Offline the switch is aria-disabled (#6322), so the tap is forced, as a finger's would land.
+		await keep(page).click({ force: true });
 		// The toast is S-01 §6's tapToast (#4990).
 		await expect(page.locator('[data-sonner-toaster]').getByText(en.state.conn.tapToast)).toBeVisible();
 		expect(sent.length).toBe(before);
@@ -183,6 +184,33 @@ test.describe('previewed', () => {
 		await signOut(page).click();
 		await ask(page).getByRole('button', { name: a.signOutConfirm.yes }).click();
 		await expect(toastSaying(page, en.errors.rate_limited)).toBeVisible();
+	});
+
+	test('#6322, #6267 S-01 §6: offline, Sign out other phones and Log out say why and ask nothing; a tap toasts', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Sam');
+		expect((await page.request.post('/api/me/keep')).ok()).toBe(true);
+		const login = { username: `sam${Date.now().toString(36)}`, password: 'singalong42' };
+		expect((await page.request.put('/api/me/password', { data: login })).status()).toBe(200);
+		const sent = writes(page);
+		await page.goto('/you/account');
+		await hydrated(page);
+		await page.context().setOffline(true);
+		await expect(page.locator('[data-region="conn-banner"]')).toBeVisible({ timeout: 15_000 });
+		const why = new RegExp(`^${en.state.conn.tapToast}$`);
+		const logOut = page.locator(`${G31} [data-row="logout"] button[data-confirm-row]`);
+		for (const row of [signOut(page), logOut]) {
+			await expect(row).toHaveAttribute('aria-disabled', 'true');
+			await expect(row).not.toHaveAttribute('disabled');
+			await expect(row).toHaveAccessibleDescription(why);
+		}
+		await signOut(page).click({ force: true });
+		await expect(toastSaying(page, en.state.conn.tapToast)).toBeVisible();
+		await expect(page.locator('[data-confirm-row="open"]')).toHaveCount(0);
+		expect(sent).toEqual([]);
+		await page.context().setOffline(false);
+		await expect(signOut(page)).not.toHaveAttribute('aria-disabled', { timeout: 15_000 });
 	});
 
 	test('G-31-AT-08, AT-09: Back, the heading, Keep in order; Space toggles Keep; the switch runs no animation under reduced motion', async ({

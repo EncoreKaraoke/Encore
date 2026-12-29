@@ -289,6 +289,7 @@
 						question={t.confirm.delCrate.titleGeneric}
 						keep={t.room.screen.keep}
 						act={t.confirm.delCrate.yes}
+						offline={!online}
 						onconfirm={del}
 					/>
 				</SettingsGroup>

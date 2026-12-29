@@ -229,6 +229,7 @@
 							question={ask.remove(person.firstName).ask}
 							keep={t.state.cancel}
 							act={ask.remove(person.firstName).act}
+							offline={party.connection !== 'online'}
 							onconfirm={remove}
 						/>
 					</SettingsGroup>

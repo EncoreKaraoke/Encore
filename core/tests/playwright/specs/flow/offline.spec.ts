@@ -16,9 +16,8 @@ const UP = '[data-screen="G-24"]';
 const DISABLED: Record<string, [string, RegExp | null]> = {
 	// S-01 §6 (#4983): Button's `offline`, aria-disabled with the tap's toast as its reason, no line beside it.
 	'/playlists': [`button:has-text("${en.playlist.list.new}")`, new RegExp(`^${en.state.conn.tapToast}$`)],
-	// ENC-NGSET-011: Leave is Profile's, asked in its row, and offline the row is disabled.
-	// shortcut: an in-row ask has no offline reason yet; check the tap's toast as its description once #6267 lands.
-	'/profile': ['[data-region="profile-leave"] [data-confirm-row]', null]
+	// ENC-NGSET-011, #6267: Leave is Profile's, asked in its row; offline the row is aria-disabled with the tap's toast.
+	'/profile': ['[data-region="profile-leave"] [data-confirm-row]', new RegExp(`^${en.state.conn.tapToast}$`)]
 };
 
 /** Every `cmd` op the page sends, read as it leaves its socket; `twice` sends each one again with its opId. */
