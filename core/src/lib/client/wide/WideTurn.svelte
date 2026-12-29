@@ -7,7 +7,7 @@
   others go first, so Not yet is the band's alone. `upafter` (#6237) is "You're up after this" and the song's time
   left, with no actions. After your song on Now (now-b-after): Find a song, then Save to a playlist for it. Partner
   not ready on Now (now-up-partner): the song with the other singer, "<name> isn't ready.", Start anyway and Move us
-  later. -->
+  later. Ready on Now (now-next-ready): "Ready. Waiting for <singer on stage>." and /turn's I'm not ready after all. -->
 <script lang="ts">
 	import { untrack, type Snippet } from 'svelte';
 	import { formatClock } from '$lib/clock';
@@ -87,6 +87,9 @@
 		);
 		if (!sent) pending = null;
 	}
+	// Ready, waiting on Now (now-next-ready): /turn's ready tag, who it waits for being the singer on stage (else the TV).
+	const readyOnNow = $derived(onNow && shape === 'next' && !!deckTurn?.ready);
+	const stageName = $derived((now && party.personView(now.singer.singerId)?.firstName) || '');
 	function notYet(): void {
 		if (!deckId || pending) return;
 		pending = 'later';
@@ -258,6 +261,10 @@
 	<h2 class="nturn" data-now-turn={partnerOut ? 'partner' : shape}>{@render lines()}</h2>
 	{#if partnerOut && mate}
 		<p class="plate" data-region="turn-partner" role="status">{t.turn.up.partnerTitle(mate.firstName)}</p>
+	{:else if readyOnNow}
+		<p class="plate" data-region="turn-ready" role="status">
+			{stageName ? t.turn.deck.readyTag(stageName) : t.turn.deck.readyTagTv}
+		</p>
 	{/if}
 {:else}
 	<button type="button" class="bturn" data-band-song aria-label={t.wide.bandSong(head.big)} onclick={openNowInPlace}>
@@ -276,6 +283,15 @@
 	{#if asking}
 		<Button variant="secondary" size="tap" onclick={onkeep}>{w.keepSinging}</Button>
 		<Button variant="danger" size="tap" offline={offline} onclick={endMine}>{w.endIt}</Button>
+	{:else if readyOnNow}
+		<!-- The plate says ready; the one way back is /turn's own (G-23). -->
+		<Button
+			variant="secondary"
+			size="tap"
+			loading={pending === 'ready'}
+			offline={offline}
+			onclick={() => setReady(false)}>{t.turn.notReady}</Button
+		>
 	{:else if shape === 'next'}
 		<Button
 			variant={deckTurn?.ready ? 'secondary' : 'primary'}

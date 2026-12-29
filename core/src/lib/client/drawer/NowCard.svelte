@@ -135,13 +135,13 @@
 		>
 			<i style:--p={frac.toFixed(3)}></i>
 		</div>
-		<!-- Now (layout B) shows the time left alone, and where it paused once it has. -->
+		<!-- Now (layout B) shows the time left alone, and once paused who paused it (now-singing-paused), else where. -->
 		<div class="time">
 			{#if paused || !page}
-				<span>
-					{#if paused}<Pause aria-hidden="true" />{d.pausedAt(formatClock(elapsedSec))}{:else}{formatClock(
-							elapsedSec
-						)}{/if}
+				<span data-region={paused ? 'now-paused' : undefined}>
+					{#if paused}<Pause aria-hidden="true" />{page && n.pausedBy
+							? t.turn.singing.paused(n.pausedBy.firstName)
+							: d.pausedAt(formatClock(elapsedSec))}{:else}{formatClock(elapsedSec)}{/if}
 				</span>
 			{/if}
 			<span class="left">{formatRemaining(elapsedSec, n.durationSec)}</span>
