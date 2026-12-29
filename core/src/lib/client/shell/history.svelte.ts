@@ -65,9 +65,11 @@ export const closeNowInPlace = (): void => {
 export const openSheet = (path: string, sheet: string): void => pushState(path, { sheet, ...keepSinging() });
 
 /** G-14: New playlist, or Rename for list `id`, a sheet on this page's own URL. Back closes it; a cold load never
- *  reopens it. */
-export const openPlaylistName = (id?: string): void =>
-	pushState('', { sheet: 'playlist-name', ...(id ? { playlist: id } : {}) });
+ *  reopens it. On the canvas it is a centre page with its own URL instead (#6047, spot-playlist-name). */
+export function openPlaylistName(id?: string): void {
+	if (!layout.canvas) return pushState('', { sheet: 'playlist-name', ...(id ? { playlist: id } : {}) });
+	pushTo(id ? resolve('/(client)/playlists/[id]/name', { id }) : resolve('/(client)/playlists/new'));
+}
 
 /** G-14 in song mode, from G-15's New playlist: the new list gets `song` first. `saveCold` says G-15 came from a cold
  *  load, so there is no song sheet under it to go back to. */

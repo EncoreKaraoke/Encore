@@ -29,12 +29,17 @@
 		await backOne();
 		await goto(`${home}?edit`, { replaceState: true });
 	}
+	// #6047 (spot-playlist-name): Rename's page goes over the playlist, not over this one, so Save and Back return there.
+	async function rename() {
+		await backOne();
+		openPlaylistName(id);
+	}
 </script>
 
 <EncPushPage title={p.page.menu} parent={home}>
 	<ul class="rows" data-screen="G-13-menu">
 		<li>
-			<button type="button" class="row" disabled={!pl} onclick={() => openPlaylistName(id)}
+			<button type="button" class="row" disabled={!pl} onclick={() => void rename()}
 				><span>{p.page.rename}</span><span class="go" aria-hidden="true">›</span></button
 			>
 		</li>

@@ -2853,7 +2853,10 @@ C-01 Room settings.
 - **Tablet and wide** (ENC-WIDE-011): over 37.5em the page is centred two phones wide and the lists go two-up. From
   64em it starts at the content column's left edge, and the title is the display size (R2-07, R2-08).
   With the side panel open the column narrows and nothing else changes.
-- New playlist opens G-14's sheet, and Keep for next time opens G-31's `/you/account` (DL-BLD-191). The empty
+- **Canvas** (#6047, spot-playlists): the title is the body face at title size beside Back, and the lists are one
+  column of flat ruled rows (`PlaylistLine`'s `flat`: no art, no fill, the name over the count, then ›), with New
+  playlist as the first row.
+- New playlist opens G-14's sheet (on the canvas its page), and Keep for next time opens G-31's `/you/account` (DL-BLD-191). The empty
   box's line bolds **Save to playlist**, as G-13's does.
 
 ### Playlist (G-13)
@@ -2894,6 +2897,10 @@ C-01 Room settings.
   display size, and Add all and Rename take their natural width. Delete
   playlist is a quiet underlined link (R2-07 to R2-09). With a mouse the grip waits for the row's hover or focus,
   keeping its 44 px, and ⋯ always shows. A mouse drag never swipes (C-ROW-05, G-13-AT-11).
+- **Canvas** (#6047, spot-playlist and spot-playlist-edit): the header is Back, the list's name and ⋯ (Playlist
+  options, a centre page), with the mosaic at a row's art size under it. Edit order's header is Back, which leaves the
+  mode, and "Edit order", with the list's name under it. Options' Rename steps back to the list first, so Save and
+  Back from Rename land on the list, never on Options.
 
 ### New or rename playlist (G-14)
 
@@ -2924,6 +2931,10 @@ cold load never reopens it. G-12's New playlist opens it new, and G-13's Rename 
 - **Tablet and wide** (ENC-WIDE-011; G-15, G-16 and G-17's sheets the same): over 37.5em it is a bottom sheet 1.6
   phones wide, centred. From 64em it is the centred 546 px dialog with no grab zone (C-SHT-03), over the side panel
   when that is open, and the panel stays mounted under it.
+- **Canvas** (#6047, spot-playlist-name): `openPlaylistName` pushes a centre page instead, `/playlists/new` or
+  `/playlists/{id}/name` (the same component with `page`), titled by its `<h1>`, the Name and Ideas labels hidden
+  visually. Back is the entry before, else the list or Playlists. Create takes the page's entry for the new list, so
+  Back from it is Playlists. Song mode stays the sheet.
 
 ### Add to playlist (G-15)
 
