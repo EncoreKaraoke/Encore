@@ -11,6 +11,7 @@ import type { Screen } from './screens';
 import type { TvExtraKey, TvExtrasAdmin } from './tv-extras';
 import type { EndAfterState, EndedState } from './night';
 import type { SignColour } from './sign-colour';
+import type { SeeAllShelfId } from './shelves';
 import type { VocalRange } from './process/song-profile';
 
 export type { RoomSettings, TvLyricsSettings, TvOnScreenSettings } from './settings';
@@ -222,6 +223,8 @@ export interface RoomView {
 	boxWarnings: { id: string; key: string }[];
 	checks: Check[];
 	featuredCrateId: string | null;
+	/** #6231: a built-in shelf featured by hand, first on every phone's home; null is none. */
+	featuredShelf: SeeAllShelfId | null;
 	cratesRev: number;
 	screens: Screen[];
 	boxAdmin?: { firstName: string };

@@ -27,6 +27,7 @@ const NEUTRAL: Omit<RoomFacts, keyof Named> = {
 	host: null,
 	handover: {},
 	featuredCrateId: null,
+	featuredShelf: null,
 	cratesRev: 0,
 	boxAdmin: null,
 	beat: () => undefined,

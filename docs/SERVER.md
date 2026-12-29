@@ -2456,7 +2456,8 @@ on now. A live session from an earlier room is 401 `not_joined`, so it sees no s
 
 - **`GET /api/room/shelves?phase=`** sends Discover's shelves in the order it renders them, the prototype's:
   `featured-crate`, `room-loves`, `sung-tonight`, `crates`, `your-playlists`, `you-sang-last-time`. A history shelf
-  is sent only from 3 songs (DL-BLD-54): one or two read as broken in a row.
+  is sent only from 3 songs (DL-BLD-54): one or two read as broken in a row. A featured shelf (#6231) is sent first,
+  ahead of the lead crate, and only once; Ready tonight then shows from 1 song.
   - **The lead crate** (`featured-crate`): the featured crate, else the first crate guests can browse that is linked
     to `phase` (`warmup`, `peak` or `late`; absent is the room's phase). It is titled with the crate's name, its
     songs in the crate's order. Only a crate guests can browse leads (D-09, 3 ready): a featured one that falls under
@@ -2783,6 +2784,12 @@ gone, and no "Saved songs" playlist is made, so a playlist exists only once some
   - **Stopping.** Stopping a hand pick lets the current phase's linked crate take over at once; stopping the phase's
     own pick leaves the slot empty until the next phase starts. Hiding or deleting the featured crate stops featuring
     it the same way.
+  - **A featured shelf** (#6231). `PUT /api/room/featured-shelf { shelf }` features one of the built-in shelves
+    (`room-loves`, `ready-tonight`, `you-sang-last-time`, `sung-tonight`) by hand, in `rooms.featured_shelf`, or
+    stops with `null`; anything else is `400`. It needs `canRoom('crates')`, as a crate does. One thing is featured
+    at a time: a shelf ends a crate featured by hand (the phase's crate takes the slot back), and a crate by hand ends
+    the shelf. End the night's close ends it too. Every phone gets `room.patch { featuredShelf }` and refetches its
+    shelves. No notice and no T-10 card yet: what the TV shows for a shelf is a design question (#6231).
 - **Starters.** `GET /api/room/crates/suggestions` returns the names Belters, Duets, Warm-up and Last call, less any
   the room already has; a chip is a plain `POST`. Names from library tags and history wait for a tag source.
 

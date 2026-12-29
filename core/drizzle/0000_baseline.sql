@@ -595,6 +595,7 @@ CREATE TABLE `rooms` (
 	`featured_crate_id` text,
 	`featured_by` text,
 	`featured_at` integer,
+	`featured_shelf` text,
 	FOREIGN KEY (`host_singer_id`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE set null,
 	FOREIGN KEY (`featured_by`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE set null
 );

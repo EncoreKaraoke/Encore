@@ -271,6 +271,35 @@ test('#3815: Ready tonight, standing in with no other shelf, is sent from 1 song
 	expect(shelvesFor(readyOnly(3, 3)).map((s) => s.id)).toEqual(['room-loves']);
 });
 
+test('#6231: a featured built-in shelf leads, ahead of the lead crate, once, and on its own minimum', () => {
+	const lib = ['a', 'b', 'c'].map((id) => media(id));
+	const three = () => lib.map((m) => m.id);
+	const src = (featured: ShelfSource['featuredShelf'], lastTime = three): ShelfSource => ({
+		roomLoves: three,
+		sungTonight: three,
+		lastTime,
+		library: () => lib,
+		plays: () => new Map(),
+		leadCrate: () => ({ name: 'Belters', songIds: ['a', 'b', 'c'] }),
+		hasCrates: () => false,
+		hasPlaylists: () => false,
+		featuredShelf: featured
+	});
+	expect(shelvesFor(src(() => 'you-sang-last-time')).map((s) => s.id)).toEqual([
+		'you-sang-last-time',
+		'featured-crate',
+		'room-loves',
+		'sung-tonight'
+	]);
+	// Ready tonight, otherwise only a stand-in, leads when featured.
+	expect(shelvesFor(src(() => 'ready-tonight')).map((s) => s.id)[0]).toBe('ready-tonight');
+	// A featured shelf this phone has too few songs for is not sent: the rest keep their order.
+	const one = () => ['a'];
+	const few = src(() => 'you-sang-last-time', one);
+	expect(shelvesFor(few).map((s) => s.id)).toEqual(['featured-crate', 'room-loves', 'sung-tonight']);
+	expect(shelvesFor(src(() => null)).map((s) => s.id)[0]).toBe('featured-crate');
+});
+
 test('D-10: you sang last time is a kept person’s previous night, for the phone that proves it; a guest never gets one', async () => {
 	const app = installApp(['a', 'b', 'c', 'd']);
 	const { person, token } = app.people.create('Jo', 1, T0);

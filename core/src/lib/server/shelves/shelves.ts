@@ -33,6 +33,8 @@ export interface ShelfSource {
 	hasCrates: () => boolean;
 	/** The caller has a playlist: the `your-playlists` marker shelf is sent. */
 	hasPlaylists: () => boolean;
+	/** #6231: the built-in shelf the room featured by hand. Absent is none. */
+	featuredShelf?: () => SeeAllShelfId | null;
 	/** Can anything in the room make songs now (`WorkerHub.canMake`)? Absent is yes. */
 	canMake?: () => boolean;
 	/** Did making this song fail, with nothing queued again (`jobs.songFailed`)? Absent is no. */
@@ -105,18 +107,23 @@ export interface ShelfLists {
 	list: (id: SeeAllShelfId) => Song[];
 	hasCrates: boolean;
 	hasPlaylists: boolean;
+	/** #6231: the built-in shelf the room featured by hand, sent first; absent or null is none. */
+	featured?: SeeAllShelfId | null;
 }
 
 /** Discover's shelves in the order it renders them (D-10, the prototype's): the lead crate, room loves, sung tonight,
  *  crates, your playlists, you sang last time. A history shelf under SHELF_MIN songs is not sent; Ready tonight only
  *  stands in when there is no other song shelf, and then from 1 song: early in a night, or on a new box, 1 or 2
- *  ready songs are all there is to sing (#3815). */
+ *  ready songs are all there is to sing (#3815). A featured built-in shelf (#6231) leads, ahead of the lead crate, on
+ *  the same minimum (Ready tonight from 1), and isn't sent twice. */
 export function shelvesOf(l: ShelfLists): Shelf[] {
 	const out: Shelf[] = [];
 	const add = (id: SeeAllShelfId, min = SHELF_MIN) => {
+		if (out.some((s) => s.id === id)) return;
 		const songs = l.list(id);
 		if (songs.length >= min) out.push(shelf(id, songs));
 	};
+	if (l.featured) add(l.featured, l.featured === 'ready-tonight' ? 1 : SHELF_MIN);
 	if (l.lead) out.push(l.lead);
 	add('room-loves');
 	add('sung-tonight');
@@ -132,7 +139,8 @@ export const shelvesFor = (src: ShelfSource): Shelf[] =>
 		lead: leadShelf(src),
 		list: (id) => listFor(src, id),
 		hasCrates: src.hasCrates(),
-		hasPlaylists: src.hasPlaylists()
+		hasPlaylists: src.hasPlaylists(),
+		featured: src.featuredShelf?.() ?? null
 	});
 
 /** One See-all page of 50. `cursor` is the offset the previous page's `next` gave; `f` is only ever `ready`. */

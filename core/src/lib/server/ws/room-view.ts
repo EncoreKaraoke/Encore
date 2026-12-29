@@ -112,6 +112,7 @@ export function createRoomView({ app, tv, presence, broadcast, cheersNow, sentCh
 			host: hostNow(app),
 			phase: app.phases.view(),
 			featuredCrateId: app.rooms.featured(app.activeRoomId).crateId,
+			featuredShelf: app.rooms.featuredShelf(app.activeRoomId),
 			cratesRev: app.cratesRev ?? 0,
 			boxAdmin: app.people.adminName(),
 			handover: inviteViews(app),

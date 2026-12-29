@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "2b1895d3-4bf4-4d68-80e2-0daf384fc797",
+  "id": "949169f5-8f78-46ce-820b-5f4a0b5eb905",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -4287,6 +4287,13 @@
         "featured_at": {
           "name": "featured_at",
           "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "featured_shelf": {
+          "name": "featured_shelf",
+          "type": "text",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false

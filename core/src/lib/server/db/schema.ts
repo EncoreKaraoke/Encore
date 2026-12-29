@@ -55,7 +55,9 @@ export const rooms = sqliteTable(
 		// hand; null with a crate set means the night's phase featured it (DL-BLD-56).
 		featuredCrateId: text('featured_crate_id'),
 		featuredBy: participantRef('featured_by', 'set null'),
-		featuredAt: integer('featured_at')
+		featuredAt: integer('featured_at'),
+		// #6231: a built-in shelf featured by hand, first on every phone's home; null is none.
+		featuredShelf: text('featured_shelf')
 		// The night going on (its phase, Start the party, End the night, One more song) is on its `nights` row (#5429).
 	},
 	(t) => ({ codeIdx: uniqueIndex('rooms_code_idx').on(t.code) })

@@ -298,8 +298,10 @@ function closeNight(app: NightEndDeps, at: number): void {
 	app.screens?.restoreAll?.();
 	// A crate featured by hand was tonight's pick: it ends with the night (#4880). The phase is warm-up again, so its
 	// linked crate is featured as at any phase start, replacing a later phase's. `crates` is absent only in unit harnesses.
+	// A featured shelf was tonight's pick too (#6231).
 	if (app.crates) {
 		if (app.rooms.featured(app.activeRoomId).by) unfeatureHand(app);
+		app.rooms.setFeaturedShelf(app.activeRoomId, null);
 		featureForPhase(app, 'warmup');
 	}
 	// Phones online through the close are last night's now (#4811): the roster drops them at once, not a sweep later.

@@ -14,6 +14,7 @@ import {
 	type ServerEvent
 } from '../../contract';
 import { toRoomSettings } from '../../contract/settings';
+import type { SeeAllShelfId } from '../../contract/shelves';
 import { fairRoundsOf } from '../../contract/queue/queue-order';
 import { stageSingerIdsOf } from '../../contract/queue/rotation';
 import {
@@ -99,6 +100,8 @@ export interface RoomFacts {
 	phase: PhaseView;
 	/** The featured crate (D-09); null is none. */
 	featuredCrateId: string | null;
+	/** #6231: the built-in shelf featured by hand; null is none. */
+	featuredShelf: SeeAllShelfId | null;
 	/** D-42: the room's crate revision. */
 	cratesRev: number;
 	/** The box admin's name (`people.adminName()`, D-14's "Ask Ruth"); null when no login is an admin's. */
@@ -171,6 +174,7 @@ function roomOf(sync: Sync, facts: RoomFacts): RoomView {
 		boxWarnings: facts.boxWarnings,
 		checks: facts.checks,
 		featuredCrateId: facts.featuredCrateId,
+		featuredShelf: facts.featuredShelf,
 		cratesRev: facts.cratesRev,
 		...(adminFirst && { boxAdmin: { firstName: adminFirst } }),
 		screens: facts.screens,
