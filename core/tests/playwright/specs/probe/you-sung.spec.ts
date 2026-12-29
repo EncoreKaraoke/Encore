@@ -185,3 +185,42 @@ test('wide: Yours has Sung before and Your nights with their counts; Sung before
 	await page.getByRole('button', { name: en.nav.back }).click();
 	await expect(page).toHaveURL(/:\d+\/$/);
 });
+
+/** The CSS font family of the first match, to tell the body face from the sign face. */
+const face = (page: Page, sel: string) =>
+	page
+		.locator(sel)
+		.first()
+		.evaluate((el) => getComputedStyle(el).fontFamily);
+
+test('wide (spot-sung, spot-you-song): titles in the body face, rows under Back, the song page has no artist line', async ({
+	world
+}) => {
+	const page = await world.openPhone('Lu');
+	await stub(page);
+	for (const [w, h] of [
+		[1180, 820],
+		[820, 1180]
+	] as const) {
+		await page.setViewportSize({ width: w, height: h });
+		await page.goto('/you/sung');
+		const head = '.enc-canvas [data-region="push-head"]';
+		await expect(page.locator(`${head} h1`)).toHaveText(en.search.sungBefore);
+		const body = await face(page, '.enc-canvas');
+		expect(await face(page, `${head} h1`)).toBe(body);
+		// The first row's art starts under Back, as r6 lines them up.
+		const back = await page.locator(`${head} button`).first().boundingBox();
+		const art = await page.locator(`${ROWS} .art[data-size="row"]`).first().boundingBox();
+		expect(Math.abs(art!.x - back!.x)).toBeLessThanOrEqual(2);
+
+		await page.locator(ROWS).first().locator('button.open').click();
+		await expect(page).toHaveURL(/\/you\/sung\/dq$/);
+		await expect(page.locator(`${head} h1`)).toHaveText('Dancing Queen');
+		await expect(page.locator(head)).not.toContainText('ABBA');
+		const song = '[data-screen="NG-044-song"]';
+		expect(await face(page, `${head} h1`)).toBe(body);
+		expect(await face(page, `${song} h2`)).toBe(body);
+		await expect(page.locator(song).getByRole('button', { name: en.search.row.add })).toBeInViewport();
+		if (shotDir) await page.screenshot({ path: `${shotDir}/you-song-${w}.png` });
+	}
+});

@@ -3154,6 +3154,9 @@ canvas's Yours row (`wide/YoursDoors.svelte`, whose Sung before and Your nights 
   the latest answer moves the rows, and a failed save puts back the server's value with "Couldn't save". Then Add to
   the line, which waits saying "In the line" while it is already yours there, and is absent for a song the room
   can't play. Back re-reads Sung before, so the row reads the new key (AT-BE-05). A song you never sang says so.
+- **Canvas** (#6047, r6 spot-sung and spot-you-song): both titles are in the body face beside Back, and Sung
+  before's rows put their art under Back. The song's page has its title alone (the artist line is left out), and
+  Your setting is in the body face. r6's "Most recent first" label is left out: the order needs no words.
 
 ### Your nights (G-33)
 

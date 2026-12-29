@@ -25,7 +25,9 @@
 	import { pushTo } from '$lib/client/shell/push/push';
 	import { AddSong } from '$lib/client/songs/add.svelte';
 	import { guideName } from '$lib/client/turn/turnState';
+	import { inCanvas } from '$lib/components/enc/canvas';
 
+	const canvas = inCanvas();
 	type Entry = MeSongs['songs'][number];
 	const s = t.you.sung;
 	const adder = new AddSong();
@@ -68,7 +70,10 @@
 	}
 </script>
 
-<EncPushPage title={t.search.sungBefore} parent={resolve('/you')}>
+<!-- The canvas titles the page in the body face, as r6's spot-sung does; the phone keeps the push page's own. -->
+{#snippet head()}<h1 class="title" tabindex="-1">{t.search.sungBefore}</h1>{/snippet}
+
+<EncPushPage title={t.search.sungBefore} parent={resolve('/you')} header={canvas ? head : undefined}>
 	<div data-screen="NG-044-sung" class="sung">
 		<Loading pending={songs === undefined} label={t.state.loading.generic} shape="rows" count={5}>
 			{#if songs === null}
@@ -138,13 +143,18 @@
 		gap: var(--enc-space-sm);
 		justify-items: start;
 	}
-	/* Wide: the rows stay in the centre column's reading width (spot-sung). */
+	.title {
+		margin: 0;
+		font-family: inherit;
+		font-weight: var(--enc-font-weight-semibold);
+		font-stretch: normal;
+		font-size: var(--enc-font-size-phone-title);
+		overflow-wrap: anywhere;
+	}
+	/* Wide: the rows stay in the centre column's reading width, their art under Back (spot-sung). */
 	@media (width >= 64em) {
 		.sung {
 			max-width: calc(var(--enc-size-phone) * 1.8);
-		}
-		.rows {
-			margin-inline: 0;
 		}
 	}
 </style>
