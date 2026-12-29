@@ -64,6 +64,7 @@
 	const rows = $derived(pl ? rowsOf(pl, adder.mine) : []);
 	const ready = $derived(rows.filter((r) => !r.gone && r.item.state === 'ready').length);
 	const editing = $derived(page.url.searchParams.has('edit'));
+	const heading = $derived(one.status === 'gone' ? p.page.goneHeading : (pl?.name ?? ''));
 	let said = $state('');
 
 	// Read on arrival, and again whenever this phone is someone else (or `me` arrives after the page).
@@ -210,13 +211,21 @@
 </script>
 
 <main data-screen="G-13" class="g13">
-	<div class="top" data-region="page-header">
-		{#if editing}
+	<div class="top" class:bar={canvas} data-region="page-header">
+		{#if editing && !canvas}
 			<span></span>
 			<Button variant="secondary" size="tap" data-done onclick={() => void setEditing(false)}>{p.page.done}</Button>
+		{:else if editing}
+			<!-- #6047 (spot-playlist-edit): on the canvas Edit order is titled, and Back leaves the mode. -->
+			<Button variant="secondary" size="icon" aria-label={t.nav.back} data-done onclick={() => void setEditing(false)}
+				><Back aria-hidden="true" /></Button
+			>
+			<h1 tabindex="-1">{p.page.editOrder}</h1>
 		{:else}
 			<Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={back}><Back aria-hidden="true" /></Button
 			>
+			<!-- #6047 (spot-playlist): on the canvas the name sits in the header, beside Back. -->
+			{#if canvas}<h1 tabindex="-1">{heading}</h1>{/if}
 			{#if pl}
 				<Button
 					variant="secondary"
@@ -245,7 +254,7 @@
 		{#if pl && one.status !== 'gone'}
 			<PlaylistMosaic songs={rows.filter((r) => !r.gone).map((r) => r.view.song)} />
 		{/if}
-		<h1 tabindex="-1">{one.status === 'gone' ? p.page.goneHeading : (pl?.name ?? '')}</h1>
+		{#if !canvas}<h1 tabindex="-1">{heading}</h1>{:else if editing && pl}<p class="name">{pl.name}</p>{/if}
 		{#if pl && one.status !== 'gone'}<p class="meta">{p.page.ready(pl.count, ready)}</p>{/if}
 	</div>
 
@@ -353,6 +362,31 @@
 		justify-content: space-between;
 		gap: var(--enc-space-sm);
 		min-height: var(--enc-size-tap);
+	}
+	/* #6047 (spot-playlist): the canvas's header is Back, the name, then ⋯ at the end, as a centre page's. */
+	.top.bar {
+		justify-content: start;
+	}
+	.top.bar h1 {
+		flex: 1 1 0;
+		margin: 0;
+		font-family: inherit;
+		font-weight: var(--enc-font-weight-semibold);
+		font-stretch: normal;
+		font-size: var(--enc-font-size-phone-title);
+	}
+	/* Under it the mosaic at a row's art size; in Edit order the name follows it. */
+	.bar + .head :global([data-region='mosaic']) {
+		width: var(--enc-size-art-row);
+	}
+	.name {
+		margin: var(--enc-space-xs) 0 0;
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-bold);
+		font-stretch: condensed;
+		font-size: var(--enc-font-size-phone-page);
+		line-height: var(--enc-font-line-height-tight);
+		overflow-wrap: anywhere;
 	}
 	.head {
 		display: grid;

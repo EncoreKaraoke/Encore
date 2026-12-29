@@ -1,10 +1,12 @@
 // ENC-NGW-011 on an ENCORE_FIXTURES=1 build: the canvas's solo pages (wide.md §2 `SoloPage`). Join, the night ended,
-// removed, waking, can't make songs, error and not found each show one 32rem column centred both ways, with no top
+// removed, waking, can't make songs, error and not found (and Log in, G-04) each show one 32rem column centred both ways, with no top
 // band, Line or band. Each page's baselines are checked against the r6 shots (`r6-spot-<page>-*`) in the PR that
 // changes them.
 import type { Browser, Page } from '@playwright/test';
 import { test, expect, expectScreen } from '../../world/flow-room';
 import type { World } from '../../world/fixtures';
+import { en } from '$lib/copy/en';
+import { deviceWords } from '$lib/components/enc/device-words';
 
 const CHROME = ['[data-region="top-band"]', '[data-region="line-pane"]', '[data-region="nowbar"]'];
 
@@ -21,6 +23,13 @@ interface Solo {
 const SOLO: Solo[] = [
 	{ name: 'join-code', screen: 'G-02', col: '[data-screen="G-02"] .col', joined: false, path: '/join' },
 	{ name: 'join', screen: 'G-01', col: '[data-screen="G-01"] .col', joined: false, path: '/join/PINE42?at=arrive' },
+	{
+		name: 'join-login',
+		screen: 'G-04',
+		col: '[data-screen="G-04"] .col',
+		joined: false,
+		path: '/join/PINE42/login?at=arrive'
+	},
 	{
 		name: 'join-full',
 		screen: 'S-11',
@@ -99,3 +108,41 @@ for (const [w, h] of [
 				if (!solo.joined) await page.context().close();
 			}
 		});
+
+test('AT-W-31: Log in from Welcome back takes the column on its own entry; Cancel and Back give it back', async ({
+	world,
+	browser
+}) => {
+	const page = await phone(world, browser, false);
+	try {
+		await page.setViewportSize({ width: 1180, height: 820 });
+		await page.goto('/join/PINE42?at=arrive&state=returning');
+		await expectScreen(page, 'G-03');
+		const l = en.join.login;
+		const open = async () => {
+			await page.locator('[data-screen="G-03"]').getByRole('button', { name: l.cta, exact: true }).click();
+			await expectScreen(page, 'G-04');
+			await expect(page.getByRole('dialog')).toHaveCount(0);
+			await expect(page.locator('[data-screen="G-03"]')).toHaveCount(0);
+			// The canvas says "this device" (AT-W-29).
+			await expect(page.getByRole('heading', { level: 1, name: deviceWords(l.title) })).toBeFocused();
+			expect(new URL(page.url()).pathname).toBe('/join/PINE42/login');
+		};
+		await open();
+		const login = page.locator('[data-screen="G-04"]');
+		// The page's stack, in r6's order.
+		await expect(login.getByRole('button')).toHaveText([l.cta, l.reset, en.state.cancel]);
+		await login.getByRole('button', { name: l.reset }).click();
+		await expect(page.getByRole('heading', { level: 1, name: l.reset })).toBeAttached();
+		await expect(login.getByLabel(l.code)).toBeVisible();
+		await login.getByRole('button', { name: en.state.cancel }).click();
+		await expectScreen(page, 'G-03');
+		expect(new URL(page.url()).pathname).toBe('/join/PINE42');
+		await open();
+		await page.goBack();
+		await expectScreen(page, 'G-03');
+		await expect(page.locator('[data-screen="G-04"]')).toHaveCount(0);
+	} finally {
+		await page.context().close();
+	}
+});

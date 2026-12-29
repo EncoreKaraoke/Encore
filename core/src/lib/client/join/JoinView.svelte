@@ -56,6 +56,7 @@
 	} from '$lib/client/join/name';
 	import { motion } from '$lib/design/motion';
 	import LoginSheet from '$lib/client/join/LoginSheet.svelte';
+	import { layout } from '$lib/client/layout.svelte';
 	import { forgetThisPhone } from '$lib/client/playlists/cache';
 	import { announceSession, onSessionChange } from '$lib/session-channel';
 	import { closeSheetTo, openSheet, openSheetCold } from '$lib/client/shell/history.svelte';
@@ -417,6 +418,9 @@
 			>
 		{/snippet}
 	</MomentShell>
+{:else if layout.canvas && loginOpen}
+	<!-- ENC-NGW-011: on the canvas G-04 takes the join's column on its own entry; Cancel or Back gives it back. -->
+	<LoginSheet inline open prefill={loginName} onclose={() => void closeLogin()} onin={loggedIn} />
 {:else if back && you}
 	<main data-region="moment" data-screen="G-03" class="g01">
 		<div class="col">
@@ -553,7 +557,7 @@
 	</main>
 {/if}
 
-{#if data.view === 'name' && preview}
+{#if data.view === 'name' && preview && !layout.canvas}
 	<LoginSheet open={loginOpen} prefill={loginName} onclose={() => void closeLogin()} onin={loggedIn} />
 {/if}
 

@@ -126,6 +126,9 @@ const STATE_ROUTES: Record<
 	'confirm/endsong': { path: '/turn', state: 'singing,confirm-endsong', needsAt: true },
 	// `#singing` is Sam's own song; at a moment where Sam isn't up (`#singing` alone is arrive), the turn is theo's.
 	singing: { path: '/turn', state: 'singing', at: 'theo' },
+	// G-23 (#5646): On deck is the drawer's subpage at `/now/deck`, not 01 §2's `/turn`.
+	next: { path: '/now/deck', needsAt: true, overCell: true, only: ['G-23'] },
+	'next/open': { path: '/now/deck', state: 'deck-open', needsAt: true, overCell: true, only: ['G-23'] },
 	// S-06-AT-04: the confirms G-37 opens from You, each its own fixture state over `/you` (01 §7.1). S-06's pairs
 	// only: G-37's and G-33's compare the page under them too, which is G-29's to match.
 	'confirm/leave': { path: '/you', state: 'confirm-leave', only: ['S-06'] },

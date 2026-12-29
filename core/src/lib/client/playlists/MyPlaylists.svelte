@@ -23,7 +23,10 @@
 	import DiscoverBack from '$lib/client/wide/DiscoverBack.svelte';
 	import { here } from '$lib/client/wide/here';
 	import { focusOnArrival } from '$lib/client/shell/focus';
+	import { layout } from '$lib/client/layout.svelte';
 
+	// #6047 (spot-playlists): the canvas's page is flat rows under a compact header.
+	const flat = $derived(layout.canvas);
 	const p = t.playlist.list;
 	const bold = t.song.saveTo;
 	const online = $derived(party.connection === 'online');
@@ -54,7 +57,7 @@
 	const newPlaylist = () => openPlaylistName();
 </script>
 
-<main data-screen="G-12" class="g12">
+<main data-screen="G-12" class="g12" class:flat={flat}>
 	<div class="top" data-region="page-header">
 		<DiscoverBack />
 		<h1 tabindex="-1">{t.nav.playlists}</h1>
@@ -89,7 +92,9 @@
 				>
 				<ul class="rows">
 					{#each list as pl (pl.id)}
-						<li><PlaylistLine playlist={pl} href={resolve('/(client)/playlists/[id]', { id: pl.id })} /></li>
+						<li>
+							<PlaylistLine playlist={pl} flat={flat} href={resolve('/(client)/playlists/[id]', { id: pl.id })} />
+						</li>
 					{/each}
 				</ul>
 			{/if}
@@ -228,5 +233,37 @@
 		h1 {
 			font-size: var(--enc-font-size-phone-display);
 		}
+	}
+	/* The canvas (#6047, spot-playlists): the title in the body face beside Back, then one column of ruled rows, New
+	   playlist the first of them. */
+	.g12.flat {
+		gap: var(--enc-space-md);
+	}
+	.flat h1 {
+		font-family: inherit;
+		font-weight: var(--enc-font-weight-semibold);
+		font-stretch: normal;
+		font-size: var(--enc-font-size-phone-title);
+	}
+	.flat [data-region='playlists'] {
+		gap: 0;
+	}
+	.flat .go {
+		font-size: var(--enc-font-size-phone-title);
+	}
+	.flat .rows {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0;
+	}
+	.flat [data-region='playlists'] :global(.new) {
+		min-height: var(--enc-size-row);
+		padding-inline: 0;
+		border: 0;
+		border-radius: 0;
+		border-bottom: 1px solid var(--enc-color-border-subtle);
+		background: none;
+		font-family: inherit;
+		font-weight: var(--enc-font-weight-regular);
+		font-stretch: normal;
 	}
 </style>
