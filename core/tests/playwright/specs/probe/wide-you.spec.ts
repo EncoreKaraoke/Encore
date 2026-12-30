@@ -64,7 +64,9 @@ test.describe('previewed', () => {
 		await expect(page.getByRole('link', { name: 'Warm-ups, 0 songs' })).toBeVisible();
 	});
 
-	test('Rename from Playlist options is a centre page; Save name goes back with the new name', async ({ world }) => {
+	test('Rename from Playlist options is a centre page; Save name lands on the list with the new name', async ({
+		world
+	}) => {
 		const page = await world.openPhone('Cy');
 		const id = await listOf(world, page, 'Warm-ups');
 		await page.setViewportSize(CANVAS);
@@ -77,8 +79,8 @@ test.describe('previewed', () => {
 		await expect(field).toHaveValue('Warm-ups');
 		await field.fill('Big nights');
 		await page.getByRole('button', { name: p.name.saveName }).click();
-		await expect(page).toHaveURL(new RegExp(`/playlists/${id}/options$`));
-		await page.goBack();
+		// #6047: Rename went over the list, not over Options, so Save lands on the list.
+		await expect(page).toHaveURL(new RegExp(`/playlists/${id}$`));
 		await expect(page.locator('[data-region="page-header"] h1')).toHaveText('Big nights');
 	});
 
