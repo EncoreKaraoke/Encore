@@ -50,6 +50,8 @@ export const provider: ListProvider = {
 		terms: {
 			listTtlSec: 6 * 3600,
 			persist: true,
+			// The data is CC0 (above): a week-old chart beats none while it is down.
+			staleSec: 7 * 86_400,
 			images: true,
 			attribution: { text: 'ListenBrainz', url: 'https://listenbrainz.org', linkEachTrack: false },
 			termsUrl: 'https://metabrainz.org/social-contract'

@@ -1,6 +1,7 @@
 // Outside lists as their providers have them (#6103, #6104): which providers are on (every one off until an admin
 // turns it on), their lists, and one list's tracks, unmatched. The providers only parse; this file and `host.ts` do
 // the rest for all of them. Core matches the tracks (its `lists/service.ts`). See docs/SERVER.md#outside-lists.
+import type { JsonFile } from './files';
 import { ProviderHost, TermsCache, type HostDeps } from './host';
 import {
 	LIST_KINDS,
@@ -26,7 +27,14 @@ export interface CatalogDeps {
 	host: HostDeps;
 	now: () => number;
 	on: OnStore;
+	/** The service's files: the persist providers' lists and the month counts. Unset (core in process): memory only. */
+	files?: { cache: JsonFile; budget: JsonFile };
 }
+
+/** One list's answer: the list (`stale` when it is the last good copy of a provider that can't answer now), null for
+ *  no such list or its provider off, `down`, or the seconds until a provider that is holding off answers again. */
+export type ListAnswer =
+	{ list: ListRef; tracks: ExternalTrack[]; stale?: true } | null | 'down' | { retryAfterSec: number };
 
 /** `<provider>:<key>`, as a phone sends it back. */
 const LIST_ID = /^([a-z][a-z0-9-]{1,23}):(.{1,80})$/s;
@@ -66,9 +74,9 @@ export class Catalog {
 
 	constructor(providers: ListProvider[], deps: CatalogDeps) {
 		this.#providers = providers;
-		this.#host = new ProviderHost(deps.host);
+		this.#host = new ProviderHost(deps.host, deps.files?.budget);
 		this.#on = deps.on;
-		this.#cache = new TermsCache(deps.now);
+		this.#cache = new TermsCache(deps.now, deps.files?.cache);
 	}
 
 	#onIds(): Set<string> {
@@ -158,7 +166,9 @@ export class Catalog {
 					} catch (err) {
 						if (err instanceof ProviderError) this.#host.record(p.info, err);
 						else console.error(`[lists] ${p.info.id}: browse failed`);
-						return [];
+						// Its last good answer where the terms allow one stale, else it is left out.
+						const old = (this.#cache.stale(p.info, key) as ProviderList[] | undefined) ?? [];
+						return old.map((l) => this.#ref(p, l));
 					}
 					this.#cache.set(p.info, key, lists);
 				}
@@ -197,26 +207,29 @@ export class Catalog {
 		return shelvesFrom((q) => this.browse(q), picked, limit);
 	}
 
-	/** One list and its tracks as the provider has them; null for no such list (or its provider is off); `down` when
-	 *  the provider didn't answer and nothing of it is kept. */
-	async list(id: string): Promise<{ list: ListRef; tracks: ExternalTrack[] } | null | 'down'> {
+	/** One list and its tracks as the provider has them (`ListAnswer`). A provider that can't answer gives its last good
+	 *  copy, marked stale, where its terms allow one; else `down`, or how long it is holding off. */
+	async list(id: string): Promise<ListAnswer> {
 		const m = LIST_ID.exec(id);
 		const p = m && this.#providers.find((x) => x.info.id === m[1]);
 		if (!m || !p || !this.#usable(p)) return null;
-		let fetched = this.#cache.get(p.info, `l:${m[2]}`) as Fetched | undefined;
+		const key = `l:${m[2]}`;
+		let fetched = this.#cache.get(p.info, key) as Fetched | undefined;
 		if (!fetched) {
 			try {
 				fetched = (await p.tracks(m[2]!, this.#host.ctx(p.info))) ?? undefined;
 			} catch (err) {
-				if (err instanceof ProviderError) {
-					this.#host.record(p.info, err);
-					return err.why === 'refused' ? null : 'down';
-				}
-				console.error(`[lists] ${p.info.id}: tracks failed`);
+				if (err instanceof ProviderError) this.#host.record(p.info, err);
+				else console.error(`[lists] ${p.info.id}: tracks failed`);
+				if (err instanceof ProviderError && err.why === 'refused') return null;
+				const old = this.#cache.stale(p.info, key) as Fetched | undefined;
+				if (old) return { list: this.#ref(p, old.list), tracks: old.tracks, stale: true };
+				if (err instanceof ProviderError && err.why === 'rate_limited')
+					return { retryAfterSec: Math.max(1, err.retryAfterSec ?? 30) };
 				return 'down';
 			}
 			if (!fetched) return null;
-			this.#cache.set(p.info, `l:${m[2]}`, fetched);
+			this.#cache.set(p.info, key, fetched);
 		}
 		return { list: this.#ref(p, fetched.list), tracks: fetched.tracks };
 	}

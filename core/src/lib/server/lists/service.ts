@@ -15,10 +15,10 @@ import type {
 import type { EncoreApp } from '../app';
 import { perApp } from '../per-app';
 import { libraryFor, songIn, type CatalogDeps } from '../songs/catalog';
-import { Catalog } from '../../../../../lists/src/catalog';
+import { Catalog, type ListAnswer } from '../../../../../lists/src/catalog';
 import type { HostDeps } from '../../../../../lists/src/host';
 import { Lookups, memoryStore, type MatchStore } from '../../../../../lists/src/lookups';
-import type { BrowseQuery, ExternalTrack, ListProvider } from '../../../../../lists/src/types';
+import type { BrowseQuery, ListProvider } from '../../../../../lists/src/types';
 import { ListsClient } from './client';
 import { matchAll, type AskMatches } from './matcher';
 import { allProviders } from './registry';
@@ -109,10 +109,12 @@ export class RemoteListsService {
 async function detailOf(
 	app: ListsDeps,
 	ask: AskMatches,
-	fetched: { list: ListRef; tracks: ExternalTrack[] } | null | 'down',
+	fetched: ListAnswer,
 	viewer: string
 ): Promise<ListDetail | null | 'down'> {
 	if (!fetched || fetched === 'down') return fetched;
+	// A provider holding off reads as down to a phone: the list route's 503 already says when to ask again.
+	if ('retryAfterSec' in fetched) return 'down';
 	// Only a song the box can make is a match: a Spotify row is metadata only.
 	const library = libraryFor(app, viewer).filter((x) => x.source === 'youtube' || x.source === 'local');
 	const states = await matchAll(app, library, fetched.tracks, ask);

@@ -4,6 +4,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { Catalog, type OnStore } from './catalog';
+import { jsonFile } from './files';
 import { MATCH_BODY_MAX, api } from './http';
 import { Lookups, fileStore as matchStore } from './lookups';
 import { providersFrom } from './registry';
@@ -42,10 +43,13 @@ const env = process.env;
 const data = resolve(env.ENCORE_LISTS_DATA ?? './data');
 mkdirSync(data, { recursive: true, mode: 0o700 });
 const { token, note } = resolveToken(env);
+// Only a provider whose terms say `persist` ever reaches lists-cache.json (host.ts); the month counts go in budget.json.
+const files = { cache: jsonFile(join(data, 'lists-cache.json')), budget: jsonFile(join(data, 'budget.json')) };
 const catalog = new Catalog(await providers(), {
 	host: { fetch: (url, init) => fetch(url, init), now: Date.now, env, sleep: (ms) => Bun.sleep(ms) },
 	now: Date.now,
-	on: fileStore(data)
+	on: fileStore(data),
+	files
 });
 const matches = matchStore(data);
 const lookups = new Lookups({
@@ -67,10 +71,16 @@ const server = Bun.serve({
 	maxRequestBodySize: MATCH_BODY_MAX,
 	fetch: api({ catalog, lookups, token, allowedHosts: env.ENCORE_ALLOWED_HOSTS, version: env.ENCORE_VERSION ?? 'dev' })
 });
-// The last second's answers are written before the process goes.
+// The last second's writes land before the process goes.
 for (const signal of ['SIGTERM', 'SIGINT'] as const)
 	process.on(signal, () => {
-		matches.flush();
+		for (const f of [matches, files.cache, files.budget])
+			try {
+				f.flush();
+			} catch {
+				// One file that cannot be written costs only itself: the others still land, and the process still goes.
+				console.warn('[lists] a file could not be written on exit');
+			}
 		process.exit(0);
 	});
 if (note) console.log(`[lists] ${note}`);

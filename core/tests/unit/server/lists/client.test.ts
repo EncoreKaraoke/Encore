@@ -76,7 +76,8 @@ test('the client answers as the catalog does: providers, on/off, lists, options,
 	expect(await client.browse({ limit: 5 })).toEqual(await catalog.browse({ limit: 5 }));
 	expect(await client.options()).toEqual(catalog.options());
 	expect(await client.shelves(PICK, 5)).toEqual(await catalog.shelves(PICK, 5));
-	expect(await client.list('fourth:mix:1')).toEqual(await catalog.list('fourth:mix:1'));
+	// The catalog's answer can also be a hold-off, which the client reads as down; a fresh list is the same.
+	expect((await client.list('fourth:mix:1')) as unknown).toEqual(await catalog.list('fourth:mix:1'));
 	expect(await client.list('fourth:nope')).toBeNull();
 	// The token rides only in the header, never in a URL.
 	for (const r of calls) {
@@ -107,6 +108,17 @@ test('no token yet, a wrong one, a dead service or a bad URL: no outside lists, 
 	}
 	// Only the wrong token reached the service; with no token or no URL nothing was sent at all.
 	expect(new Set(calls.map((r) => r.headers.get('authorization')))).toEqual(new Set([`Bearer ${'x'.repeat(32)}`]));
+});
+
+test("a provider holding off (the service's 429) reads as down, as a dead one does", async () => {
+	const held = (async () =>
+		Response.json(
+			{ error: { code: 'rate_limited' } },
+			{ status: 429, headers: { 'retry-after': '7' } }
+		)) as unknown as typeof fetch;
+	expect(await new ListsClient('http://lists:3100', { ENCORE_LISTS_TOKEN: TOKEN }, held).list('fourth:mix:1')).toBe(
+		'down'
+	);
 });
 
 test("the service's token file, read when it appears and again after a 401", async () => {
