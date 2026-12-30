@@ -354,6 +354,24 @@ const ROUND_LINES = {
 		['jo', 'rolling-deep'],
 		['sam', 'toxic'],
 		['jo', 'africa']
+	],
+	// ENC-NGYOU-001 (AT-YOU-03): five singers three rounds deep, Sam's last song the 15th.
+	'long-line': [
+		['jo', 'dancing-queen'],
+		['priya', 'shallow'],
+		['alex', 'toxic'],
+		['kai', 'zombie'],
+		['sam', 'valerie'],
+		['jo', 'rolling-deep'],
+		['priya', 'africa'],
+		['alex', 'wonderwall'],
+		['kai', 'hey-ya'],
+		['sam', 'toxic'],
+		['jo', 'zombie'],
+		['priya', 'hey-ya'],
+		['alex', 'valerie'],
+		['kai', 'africa'],
+		['sam', 'rolling-deep']
 	]
 } as const;
 
@@ -875,7 +893,7 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 		const later = s.turns.filter((x) => x.mine && x.singer.singerId === s.me?.singerId).slice(2);
 		for (const x of later) Object.assign(x, { out: true, place: null, etaMin: null });
 	}
-	if (name === 'solo-5' || name === 'rounds') roundsLine(s, ROUND_LINES[name]);
+	if (name === 'solo-5' || name === 'rounds' || name === 'long-line') roundsLine(s, ROUND_LINES[name]);
 	if (name === 'before-fail') for (const t of s.turns) if (t.status === 'picking') t.status = 'preparing';
 	if (name === 'partner-missing') {
 		myTurnOnStage(s, nowMs, 'priya');

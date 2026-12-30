@@ -19,7 +19,6 @@ import { tvLyricsUrl } from '$lib/server/tv/tv-snapshot';
 import { buildFixture, fixtureMeHasTurn, parseFixtureRequest, type FixtureRequest } from '$lib/server/dev/fixtures';
 import { LONG63, reactionBursts, STRESS_NAMES } from '$lib/server/dev/fixture-people';
 import { EXPIRED_CODE, ROTATED_CODE } from '$lib/server/dev/fixture-tv-states';
-import { fixtureAddAllPreview } from '$lib/server/dev/fixture-lists';
 import { routeEvent } from '../http/route-event';
 
 const FIXTURES = at('tests/fixtures/party');
@@ -785,14 +784,6 @@ describe('client and admin overrides and states', () => {
 		await handleFixture(free);
 		expect(heldRead(free.locals)).toBeNull();
 		expect(heldRead({})).toBeNull();
-	});
-
-	test("G-16: Add all's count of a served list is the prototype sheet's, and an unknown list has none", () => {
-		const room = buildFixture(req({ at: 'theo', states: [] }), T);
-		const none = { needPrep: 0, already: 0, dontFit: 0 };
-		expect(fixtureAddAllPreview(room, 'pl-road')).toEqual({ ...none, ready: 5, cantMake: 1 });
-		expect(fixtureAddAllPreview(room, 'pl-maybe')).toMatchObject({ needPrep: 1 });
-		expect(fixtureAddAllPreview(room, 'nope')).toBeNull();
 	});
 
 	test('paused and idle', () => {

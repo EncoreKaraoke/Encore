@@ -1,11 +1,14 @@
 <!-- G-08 Crate: one hand-made collection as a list with Add on every song. G-07's page with a by line in place of its
   sub line: the top row (Back, the crate's name, Search), "Alex's crate" and Edit crate, All / Ready now, then the rows. Edit crate is the page's one room control (`crates`, D-02): locked, it keeps
   its place with a lock that opens C-24's sheet; offline, it waits. Add is G-05's; a row's body opens G-10's sheet.
-  Back with no in-app entry goes to Discover. On the canvas (ENC-NGW-006) a centre page: ListHero with "Crate · from
-  Alex", Edit crate and Add a random one; one column of rows. shortcut: a banned song's popup is G-06's. -->
+  Back with no in-app entry goes to Discover. The rows are flat with ⋯ on the phone and the canvas alike. On the phone
+  (ENC-NGRM-002, list-crate) the head is ListHead's, its kicker naming who made the crate. On the canvas (ENC-NGW-006,
+  r6 `spot-list-crate`) a centre page: ListHero with "Crate · from Alex", Edit crate and Add a random one. shortcut: a
+  banned song's popup is G-06's. -->
+
 <script lang="ts">
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
-	import { firstChip, focusOnArrival, keepRowFocus } from '$lib/client/shell/focus';
+	import { firstChip, focusOnArrival } from '$lib/client/shell/focus';
 	import { focusPageHeading } from '$lib/components/enc/page-heading';
 	import { hasAppEntryBefore } from '$lib/client/shell/back';
 	import { resolve } from '$app/paths';
@@ -19,19 +22,19 @@
 	import { openLocked } from '$lib/client/host/locked.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
-	import SongCard from '$lib/components/enc/song-card/SongCard.svelte';
 	import FilterChips from '$lib/components/enc/chips/FilterChips.svelte';
 	import EmptyCard from '$lib/components/enc/empty/EmptyCard.svelte';
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Lock from '$lib/components/enc/icons/Lock.svelte';
 	import Music from '$lib/components/enc/icons/Music.svelte';
-	import Search from '$lib/components/enc/icons/Search.svelte';
 	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
 	import { filterOf } from '$lib/client/discover/see-all';
 	import { songViewOf } from '$lib/party/song-view';
-	import { openSongSheet } from '$lib/client/shell/history.svelte';
 	import { editOf, emptyOf, type CrateLoad } from './crate';
 	import { layout } from '$lib/client/layout.svelte';
+	import { SEP } from '$lib/text/dots';
+	import ListHead from '$lib/client/discover/ListHead.svelte';
+	import FlatSongRows from '$lib/client/discover/FlatSongRows.svelte';
 	import ListHero from '$lib/client/wide/ListHero.svelte';
 	import NoneReadyPlate from '$lib/client/wide/NoneReadyPlate.svelte';
 	import Plus from '$lib/components/enc/icons/Plus.svelte';
@@ -104,6 +107,7 @@
 
 	// G-05 §7's Add, with C2 `mine` and `added`. A banned song's popup names it; the crate still lists it (D-49).
 	const adder = new AddSong();
+	const heading = $derived(data === null ? t.browse.error : (data?.name ?? ''));
 
 	// ENC-NGW-006 (r6 `spot-list-crate`): on the canvas a centre page, ListHero under the title, with Add a random one:
 	// a ready song of the crate's not already yours in the line, as the artist list's.
@@ -125,19 +129,41 @@
 	<Button variant="primary" size="tap" onclick={random}><Plus aria-hidden="true" />{t.song.artistList.random}</Button>
 {/snippet}
 
-<main data-region="crate" class="crate">
-	<div class="top" data-region="crate-head">
-		<Button variant="secondary" size="icon" aria-label={t.browse.back} onclick={back}
-			><Back aria-hidden="true" /></Button
+{#snippet editCrate(id: string)}
+	{#if edit === 'link'}
+		<a class="lnk" href={resolve(`/room/crates/${id}`)}>{t.crate.edit}</a>
+	{:else if edit === 'locked'}
+		<button type="button" class="lnk lk" aria-label={t.crate.editLocked(hostName)} onclick={() => openLocked('crates')}
+			><Lock aria-hidden="true" />{t.crate.edit}</button
 		>
-		<!-- A crate that didn't load names that, so arrival's focus never lands on a nameless heading (#5001). -->
-		<h1 class="big" tabindex="-1">{data === null ? t.browse.error : (data?.name ?? '')}</h1>
-		{#if !canvas}
-			<Button variant="secondary" size="icon" href={resolve('/search')} aria-label={t.browse.search}
-				><Search aria-hidden="true" /></Button
+	{:else}
+		<button type="button" class="lnk" disabled aria-describedby={offId}>{t.crate.edit}</button>
+		<span id={offId} class="sub off"><Wifi aria-hidden="true" />{t.state.conn.chip}</span>
+	{/if}
+{/snippet}
+
+<main data-region="crate" class="crate" class:phone={!canvas}>
+	<!-- A crate that didn't load names that, so arrival's focus never lands on a nameless heading (#5001). -->
+	{#if canvas}
+		<div class="top" data-region="crate-head">
+			<Button variant="secondary" size="icon" aria-label={t.browse.back} onclick={back}
+				><Back aria-hidden="true" /></Button
 			>
-		{/if}
-	</div>
+			<h1 class="big" tabindex="-1">{heading}</h1>
+		</div>
+	{:else}
+		<!-- ENC-NGRM-002 (list-crate): the kicker names who made it; Edit crate sits under the meta. -->
+		<ListHead
+			kicker={maker ? t.crate.from(maker.firstName) : t.room.crateEdit.title}
+			title={heading}
+			meta={data ? [t.search.scope.songs(all.length), t.discover.crateReady(readyCount)].join(SEP) : undefined}
+			backLabel={t.browse.back}
+			onback={back}
+			region="crate-head"
+		>
+			{#if data}<div class="by" data-region="crate-by">{@render editCrate(data.id)}</div>{/if}
+		</ListHead>
+	{/if}
 	<!-- Mounted from the start, so the failure is announced when it lands: the heading's text changes under focus,
 	  which nothing reads out. Visually hidden, as the heading already shows it. A live region, not an empty `alert`. -->
 	<p class="vh" aria-live="assertive" aria-atomic="true" data-region="crate-error-live">
@@ -159,23 +185,8 @@
 				>
 			</div>
 		{:else if data}
-			{@const id = data.id}
-			{#snippet editCrate()}
-				{#if edit === 'link'}
-					<a class="lnk" href={resolve(`/room/crates/${id}`)}>{t.crate.edit}</a>
-				{:else if edit === 'locked'}
-					<button
-						type="button"
-						class="lnk lk"
-						aria-label={t.crate.editLocked(hostName)}
-						onclick={() => openLocked('crates')}><Lock aria-hidden="true" />{t.crate.edit}</button
-					>
-				{:else}
-					<button type="button" class="lnk" disabled aria-describedby={offId}>{t.crate.edit}</button>
-					<span id={offId} class="sub off"><Wifi aria-hidden="true" />{t.state.conn.chip}</span>
-				{/if}
-			{/snippet}
 			{#if canvas}
+				{@const id = data.id}
 				<ListHero
 					art={views[0]}
 					meta={t.song.artistList.count(all.length, readyCount)}
@@ -183,14 +194,9 @@
 				>
 					{#snippet kind()}
 						<span data-region="crate-by">{maker ? t.crate.from(maker.firstName) : t.crate.kind}</span>
-						{@render editCrate()}
+						{@render editCrate(id)}
 					{/snippet}
 				</ListHero>
-			{:else}
-				<div class="by" data-region="crate-by">
-					{#if maker}<span class="sub">{t.crate.byline(maker.firstName)}</span>{/if}
-					{@render editCrate()}
-				</div>
 			{/if}
 
 			<div data-region="browse-filters">
@@ -206,22 +212,7 @@
 			</div>
 
 			{#if views.length}
-				<!-- #4999: a row that leaves Ready now while it holds focus hands it to the next row. -->
-				<ul class="rows" data-region="browse-list" use:keepRowFocus>
-					{#each views as song (song.id)}
-						<li>
-							<SongCard
-								song={song}
-								layout="row"
-								added={adder.added.has(song.id)}
-								mine={adder.mine.has(song.id)}
-								onopen={(id) => openSongSheet(id)}
-								onadd={() => adder.add(song)}
-								onmine={() => adder.dup()}
-							/>
-						</li>
-					{/each}
-				</ul>
+				<FlatSongRows songs={views} adder={adder} />
 			{:else if emptyOf(f, all.length) === 'empty'}
 				<div data-region="browse-empty">
 					<EmptyCard icon={Music} title={t.browse.empty.title}>
@@ -234,13 +225,11 @@
 			{:else if canvas}
 				<NoneReadyPlate onshowall={showAll} />
 			{:else}
-				<div data-region="browse-empty">
-					<EmptyCard icon={Music} title={t.browse.noneReady.title}>
-						{#snippet actions()}
-							<Button variant="primary" size="tap" onclick={showAll}>{t.browse.noneReady.action}</Button>
-						{/snippet}
-					</EmptyCard>
-				</div>
+				<!-- list-none's plate, as See all's. -->
+				<p class="plate" data-region="browse-empty">
+					<b>{t.browse.noneReady.title}</b>
+					<button type="button" class="lnk" onclick={showAll}>{t.browse.noneReady.action}</button>
+				</p>
 			{/if}
 		{/if}
 	</Loading>
@@ -337,34 +326,31 @@
 	.lnk.lk {
 		color: var(--enc-color-text-secondary);
 	}
+	/* The phone (ENC-NGRM-002, list-crate): the head's own gaps, Edit crate in its flow under the meta. */
+	.crate.phone {
+		gap: var(--enc-space-md);
+	}
+	.crate.phone .by {
+		margin-top: 0;
+	}
+	/* list-none's plate: the line, then Show all at its end; it wraps under at 320. */
+	.plate {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: var(--enc-space-2xs) var(--enc-space-sm);
+		margin: 0;
+		padding: var(--enc-space-md);
+		border: var(--enc-border-line) dashed var(--enc-color-border-strong);
+		border-radius: var(--enc-radius-row);
+		background: var(--enc-color-surface-raised);
+	}
 	.lnk:disabled {
 		cursor: not-allowed;
 		opacity: var(--enc-opacity-disabled);
 	}
-	.rows {
-		display: grid;
-		gap: var(--enc-space-2xs);
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-	/* Wider than a phone, song lists go two-up (WIDE.md, ENC-WIDE-004). */
-	@media (width >= 37.5em) {
-		.rows {
-			grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--enc-size-phone) * 0.9)), 1fr));
-			gap: var(--enc-space-2xs) var(--enc-space-md);
-			min-width: 0;
-		}
-		/* Two rows side by side are one height, as the prototype's grid items stretch (as See all's). */
-		.rows > li {
-			display: grid;
-		}
-	}
-	/* ENC-NGW-006: a centre page takes the centre column's own edges (r6 `spot-list-crate`), its rows one column. */
+	/* ENC-NGW-006: a centre page takes the centre column's own edges (r6 `spot-list-crate`). */
 	:global(.enc-canvas) .crate {
 		padding: 0;
-	}
-	:global(.enc-canvas) .rows {
-		grid-template-columns: minmax(0, 1fr);
 	}
 </style>

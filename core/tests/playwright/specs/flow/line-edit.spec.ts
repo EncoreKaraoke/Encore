@@ -206,7 +206,8 @@ test('LINE-EDIT-18, 19 (G-20-AT-09): Undo after the song on stage changed says i
 		await expect(undo).toBeVisible(TOAST);
 		// The song on stage moves on before the tap: Zed's ends, Yan's starts.
 		await sendPlayerCommand(sam, { cmd: 'skip' });
-		await expect(sam.locator(LINE)).not.toContainText('Yan', TOAST);
+		// Yan's song is on stage now, Now's line's "Now singing", not a row (ENC-NGNOW-003).
+		await expect(rowOf(sam, 'Yan')).toHaveCount(0, TOAST);
 		// The toast turns too late the moment the stage moves, with no tap to wait for (G-20 §7, #4964).
 		// LINE-EDIT-18
 		const late = toast(sam).getByText(en.toast.tooLate(en.toast.why.songChanged));

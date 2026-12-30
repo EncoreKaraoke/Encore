@@ -141,14 +141,12 @@ const STATE_ROUTES: Record<
 	// H-07-AT-04's `H-07/sheet`: a row's deep-link sheet (`/line?row=<turnId>`); `nope` is a row that's gone.
 	'hostrow/t2': { path: '/line', query: 'row=t2', at: 'arrive', state: 'joined', seedOnly: true },
 	'hostrow/nope': { path: '/line', query: 'row=nope', at: 'arrive', state: 'joined', seedOnly: true },
-	// G-14 and G-16 have no URL of their own: their fixture states open them on load, G-14 over Discover as the
-	// prototype's cold hash draws it, G-16 over its list (G-13). G-36's door opens over Help, where the app has it.
+	// G-14 has no URL of its own: its fixture state opens it on load, over Discover as the prototype's cold hash draws
+	// it. G-16's Add all is cut (NG-059, ENC-NGBE-090), so its pairs are the prototype's only. G-36's door opens over
+	// Help, where the app has it.
 	newlist: { path: '/', state: 'new-list' },
 	'newlist/song:valerie': { path: '/', query: 'song=valerie', state: 'new-list' },
 	'newlist/rename:pl-road': { path: '/', query: 'list=pl-road', state: 'new-list' },
-	...Object.fromEntries(
-		['pl-road', 'pl-shower', 'pl-maybe'].map((id) => [`addall/${id}`, { path: `/playlists/${id}`, state: 'add-all' }])
-	),
 	admin: { path: '/you/help', state: 'admin-door', only: ['G-36'] },
 	// The confirms the prototype opens by hash have no URL (AR-34): each is a fixture state over its page (01 §7.1).
 	'confirm/rmguest:priya': { path: '/room/people/priya', state: 'confirm-rmguest' },

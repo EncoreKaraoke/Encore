@@ -113,7 +113,7 @@ test('LINE-EDIT-37…41 (G-20-AT-10, H-06-AT-07): Alex`s locked line opens C-24 
 		await phone.getByRole('button', { name: 'Undo' }).click();
 		await expect.poll(() => singers(phone), TOAST).toEqual(START);
 		// LINE-EDIT-41: Mine is your own order, which no lock reaches (03 §1.5).
-		await phone.getByRole('button', { name: en.line.mine(2) }).click();
+		await phone.getByRole('button', { name: en.line.mineN(2) }).click();
 		await expect(phone.locator('[data-view="mine"] button.grip')).toHaveCount(2);
 	} finally {
 		await phone.context().close();
@@ -166,9 +166,10 @@ test('#5310 (H-06 §7, §11): a lock landing mid-drag puts the row back and send
 		await openLine(sam);
 		const wu = rowOf(sam, 'Wu');
 		const title = await titleOf(sam, 'Wu');
-		// By pointer: Wu's row follows the finger up, and the lock lands before it is let go.
+		// By pointer: Wu's row follows the finger up, and the lock lands before it is let go. Now's line sits under the
+		// song card, so the mouse goes to the grip by `hover`, which scrolls it in and waits for it to hold still.
+		await wu.locator('button.grip').hover();
 		const grip = await wu.locator('button.grip').boundingBox();
-		await sam.mouse.move(grip!.x + grip!.width / 2, grip!.y + grip!.height / 2);
 		await sam.mouse.down();
 		await sam.mouse.move(grip!.x + grip!.width / 2, grip!.y - 60, { steps: 4 });
 		await expect(wu).toHaveClass(/\bdrag\b/);

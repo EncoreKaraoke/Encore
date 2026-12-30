@@ -18,7 +18,6 @@
 </script>
 
 <script lang="ts">
-	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
@@ -52,11 +51,11 @@
 	import { upAfterLeft } from '$lib/client/now/now-turn';
 	import { pill as pillOf } from './pill';
 	import { sendCheer } from '$lib/client/cheer/send';
-	import { nowPull, onPullOpen } from './now-pull.svelte';
 	import { pushTo } from '$lib/client/shell/push/push';
 
-	/** `onTurn`: /turn's own bar (G-18 R10), a phone's only (the canvas sends /turn home). It has no drawer of its own, so
-	 *  the pill opens `/now` or `/line`, which draw it; and no Get ready, since this is where Get ready goes. `tabs`: as
+	/** `onTurn`: /turn's own bar (G-18 R10), and the On deck page's (`/now/deck`), a phone's only (the canvas sends
+	 *  /turn home). Its pill pushes Now, as every
+	 *  phone bar's does; it has no Get ready, since this is where Get ready goes. `tabs`: as
 	 *  NowBar's. `band`: the canvas's foot, where you at rest get WideBand (ENC-NGW-003). */
 	let {
 		tab,
@@ -105,7 +104,18 @@
 			return [];
 		}
 	}
-	// Opening the drawer clears the dot.
+	// Opening Now, or the canvas's panel from a drawer entry, clears the dot and the hint.
+	function nowOpened(): void {
+		hintShown = null;
+		if (!device.seenHints.has('drawer-opened')) device.seeHint('drawer-opened');
+		if (!dot || seen.has(dot.key)) return;
+		seen.add(dot.key);
+		try {
+			sessionStorage.setItem(SEEN_KEY, JSON.stringify([...seen]));
+		} catch {
+			// private mode: the dot just comes back on reload
+		}
+	}
 	$effect(() => {
 		if (!page.state.drawer || !dot || seen.has(dot.key)) return;
 		seen.add(dot.key);
@@ -194,26 +204,18 @@
 
 	function openFromPill(_part?: 'song' | 'line', from?: 'row'): void {
 		// #5495: while you sing the bar is the mini-bar, and its row opens your song's sheet over this page (#5515). The
-		// handle and the pull-up still open the drawer, so the line and its controls stay in reach (#5615).
+		// handle still opens Now, so the line and its controls stay in reach (#5615).
 		// Your intro and a song that didn't play are Now's (#5906): the sheet is for the song itself.
 		const sung = party.now?.state !== 'intro' && party.now?.state !== 'failed';
 		if (me.kind === 'singing' && from === 'row' && sung) return void openSinging();
-		// ENC-NGNOW-001 (AT-NOW-01): on a phone the pill's row pushes Now. The handle and the pull-up still open the
-		// drawer, so the line keeps its place until it moves onto Now (ENC-NGNOW-003).
-		// NG-037 rule 6: Now has your turn's states (ENC-NGNOW-004, #5906), so your intro and a song that didn't play open
-		// it too. Singing keeps its sheet above, the phone's lyrics, until Now has them (#6264).
-		if (from === 'row' && !layout.canvas && !onTurn) return pushTo(resolve('/now'));
-		const at = opensAt(me, !!party.me?.isHost);
-		if (!onTurn) openDrawer(at);
-		else void goto(at === 'line' ? resolve('/line') : resolve('/now'));
+		// ENC-NGNOW-001 (AT-NOW-01), ENC-NGBE-090: on a phone the pill pushes Now, which has the song, the line and your
+		// turn (NG-037 rule 6, #5906). Singing keeps its sheet above, the phone's lyrics, until Now has them (#6264).
+		if (!layout.canvas) {
+			nowOpened();
+			return pushTo(resolve('/now'));
+		}
+		openDrawer(opensAt(me, !!party.me?.isHost));
 	}
-	// G-18 §6: dragging the pill up shows the drawer under the finger, on a phone where the drawer is (#4962).
-	// /turn's bar has no drawer under it, so it pulls nothing.
-	// The bar takes its handler back as it unmounts, so the module holds no unmounted layout (#5290).
-	$effect(() => {
-		if (!untrack(() => onTurn)) return onPullOpen(openFromPill);
-	});
-	const pull = $derived(!layout.canvas && !onTurn ? nowPull : undefined);
 	// #5615: the singer's Pause on the mini-bar, as the drawer's (the singer's always; a duet partner's is the room's).
 	// Offline it hides, as End does.
 	const canPause = $derived(
@@ -258,11 +260,11 @@
 					reactions: party.room?.settings.tvOnScreen.cheers !== false,
 					elapsedSec: playheadSec(party.now, nowMs),
 					onopen: openFromPill,
-					// The canvas's side panel; elsewhere the drawer.
-					expanded: layout.canvas ? layout.panelOpen : !!page.state.drawer,
+					// The canvas's side panel; the phone's Now is a page, with no bar over it.
+					expanded: layout.canvas && layout.panelOpen,
 					// D-06, NEW-08: one op carries `n` claps; the stream is the button's, the count the server's.
 					oncheer: (n: number) => void sendCheer({ kind: 'clap' }, n),
-					// G-23 (DL-BLD-205): Get ready opens the drawer on its On deck subpage.
+					// G-23 (DL-BLD-205): Get ready opens On deck: the side panel's, or on a phone its page.
 					...(onTurn ? {} : { onready: () => openDrawer('deck') }),
 					mySong,
 					justSang,
@@ -271,8 +273,7 @@
 					...(canPause ? { onpause: togglePause } : {}),
 					covered: !!page.state.singing,
 					party: partyName,
-					nextName,
-					...(pull ? { pull } : {})
+					nextName
 				}
 			: undefined
 	);

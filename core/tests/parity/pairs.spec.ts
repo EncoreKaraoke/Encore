@@ -59,14 +59,24 @@ import { soundOn } from '../playwright/world/tv-room';
  *  no longer run. */
 const SHEET_GONE =
 	"ENC-NGSET-011: You's Leave, Log out and Delete history ask in their rows on Profile and Account (NG-069), so /you opens no confirm sheet";
+const SCREEN_PAGES_GONE =
+	"ENC-NGSET-090: a screen's page and Add a screen's redirect to Screens, where both open in their rows (AT-SET-16, 17, 35)";
 const REMOVED = new Map([
 	[
 		'G-35',
 		"ENC-NGSET-011: Phone settings (/you/phone) redirects to Profile; its switches are Profile's rows (AT-SET-26)"
 	],
+	['C-08 One screen', SCREEN_PAGES_GONE],
+	['C-08 One screen 2', SCREEN_PAGES_GONE],
+	['C-08 Screen gone', SCREEN_PAGES_GONE],
+	['C-09', SCREEN_PAGES_GONE],
 	['S-06 Leave (plain)', SHEET_GONE],
 	['S-06 No Undo', SHEET_GONE],
-	['S-06 Wide (centred dialog)', SHEET_GONE]
+	['S-06 Wide (centred dialog)', SHEET_GONE],
+	[
+		'G-32 set (no login yet)',
+		"ENC-NGSET-011: Password is a page under Account (settings.md `password`), so the prototype's sheet has no match"
+	]
 ]);
 const removed = (p: { screen: string; name: string }) => REMOVED.has(p.screen) || REMOVED.has(`${p.screen} ${p.name}`);
 const PAIRS = GENERATED.filter((p) => !removed(p));
@@ -514,9 +524,6 @@ const ROW_ONE_LINE =
 const C05_TILES = "EncoreUI-Assets#34: at 320 each style tile's empty description `<small>` makes it 2.4 px taller";
 const C03_ROWS =
 	"EncoreUI-Assets#34: each (i) row's closed-pop `<small>` makes it 2.4 px taller, so the rows below move";
-// ENC-NGSET-005 (intended diff): a screen's row opens in place on Screens (AT-SET-16), where the pinned prototype draws
-// C-08's one-screen sheet; a cold `/room/screens/{id}` is Screens with that row open, and an id not there opens nothing.
-const C08_IN_ROW = "ENC-NGSET-005: a screen's row opens in place on Screens; the prototype draws the one-screen sheet";
 // ENC-NGSET-005 (AT-SET-17): Add a screen is the dashed row ending the list and opens there with the invite, where the
 // prototype pins a primary button above the Now bar and opens C-09's sheet over the page.
 const C08_ADD_ROW =
@@ -582,6 +589,7 @@ const TWIN_WHOLE =
 	"#4148: at 320 a twin row wraps whole buttons, each label on one line, where the prototype's sit side by side and break their labels";
 const DOTS_WHOLE =
 	"#4219: a guest phone's dot lines break only between items (DotLine), a line row's later line too, so a dotted item wraps whole onto its own line where the prototype's breaks inside it";
+const ACCOUNT_FLAT = 'ENC-NGSET-011: Account has no state plate or group title (settings.md `account`)';
 const S07_DOTS =
 	"#4148: S-07's recap is a DotLine (#3865), so at 320 a wrapped line never ends on its dot; the prototype's leaves the dot at the line's end";
 const SING_START =
@@ -641,9 +649,11 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'A-17 with a host:': { p390: A17_ORDER, t768: A17_ORDER, w1024: A17_ORDER, w1280: A17_ORDER },
 	'A-12 With 1 report': { p390: `${ROW_VALUE} (Move all the words)` },
 	'A-12 No report': { p390: `${ROW_VALUE} (Move all the words)` },
-	// ENC-NGSET-011 (settings.md `account`, AT-SET-27): a kept phone's Account ends in Log out on this phone and Delete
-	// your history, asked in their rows; the prototype keeps them on You.
+	// ENC-NGSET-011 (settings.md `account`, AT-SET-27): Account is one flat group with no state plate or group title,
+	// and a kept phone's ends in Log out on this phone and Delete your history, asked in their rows; the prototype keeps
+	// the plate and the title, and those two on You.
 	'G-31 kept': { p390: "Account's Log out and Delete your history rows (ENC-NGSET-011)" },
+	'G-31 not kept': { p390: ACCOUNT_FLAT, p320: ACCOUNT_FLAT },
 	// The rows that fit at 320 and no wider phone: "Away 12 min" and "Here since 21:10" beside Tonight, and Account's
 	// "Tonight". Each passes at 390, where the prototype keeps them beside too.
 	'C-11 Someone else, no host': { p320: ROW_VALUE },
@@ -813,7 +823,6 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	},
 	'G-10 Last call, might not make it': { p320: DOTS_WHOLE },
 	'G-15 last call': { p320: DOTS_WHOLE },
-	'G-31 not kept': { p320: DOTS_WHOLE },
 	'G-24 Singing': {
 		p390: SING_SHEET,
 		p320: TWIN_WHOLE,
@@ -978,15 +987,13 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// The tablet's sheet shows Sam's 8th row whole without scrolling; the phones' are short of it and scroll as before.
 	'G-20 Packed, scrolled to 8th': { t768: YOUR_ROW_NEAR },
 	'C-10 Packed': { p390: C10_PACKED, p320: C10_PACKED, t768: C10_PACKED, w1024: C10_PACKED, w1440: C10_PACKED },
-	...Object.fromEntries(
-		[
-			['C-08 One screen', C08_IN_ROW],
-			['C-08 One screen 2', C08_IN_ROW],
-			['C-08 Screen gone', C08_IN_ROW],
-			['C-08 Default (TV in sync, Kitchen tablet 0.8 s behind)', C08_ADD_ROW],
-			['C-09 Waiting', C08_ADD_ROW]
-		].map(([k, why]) => [k, { p390: why, p320: why, t768: why, w1024: why, w1280: why }])
-	),
+	'C-08 Default (TV in sync, Kitchen tablet 0.8 s behind)': {
+		p390: C08_ADD_ROW,
+		p320: C08_ADD_ROW,
+		t768: C08_ADD_ROW,
+		w1024: C08_ADD_ROW,
+		w1280: C08_ADD_ROW
+	},
 	// Lean PR 9 (#3548): the Host group's sheets and pages match; these wait for the copy their other half owns.
 	// The hub under the sheet is C-01's no-host card, as C-01's own 320 marks.
 	'C-22 No host: Take host?': { p320: 'Take host wraps under the no-host text at 320 (C-01 §3)' },
@@ -997,11 +1004,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 // The wide matrix (#2141): at 1024 and 1440 these C pairs' diffs show the same causes as at 1280, so each takes its
 // 1280 reason. C-01 marks its own split widths (splitKnown).
 for (const [k, vps] of [
-	['C-08 One screen', ['w1440']],
-	['C-08 One screen 2', ['w1440']],
-	['C-08 Screen gone', ['w1440']],
 	['C-08 Default (TV in sync, Kitchen tablet 0.8 s behind)', ['w1440']],
-	['C-09 Waiting', ['w1440']],
 	['C-03 Sound works (default)', ['w1024']],
 	['C-03 Split', ['w1024', 'w1440']],
 	['C-13 Default, 7 songs', ['w1024', 'w1440']],
@@ -1055,6 +1058,18 @@ for (const [k, vps, why] of [
 	['G-05 Last call', ['p390', 'p320'], PIN_GEAR]
 ] as const)
 	for (const vp of vps) (PHONE_KNOWN[k] ??= {})[vp] = why;
+// ENC-NGYOU-001: under 64em the You tab is the next-gen hero, Tonight's slice of the line and three doors, its Name and
+// colour and Account rows Profile's (you.md §2); the prototype draws the old chip and About you. From 64em it is
+// today's page. These replace the pairs' NO_YOU_ROW and G29_ROWS marks under 64em.
+const NG_YOU =
+	'ENC-NGYOU-001 (intended diff): the hero, Tonight and the doors under 64em; the prototype draws the chip and About you';
+for (const k of [
+	'G-29 default, no host, tonight only',
+	'G-29 someone-else-host (Alex, 1 locked)',
+	'G-29 late phase',
+	'G-29 packed (long names)'
+])
+	for (const vp of ['p390', 'p320', 't768'] as const) (PHONE_KNOWN[k] ??= {})[vp] = NG_YOU;
 // ENC-NGRM-001: the phone's Room tab is hero B (no pin or search door, Surprise me its own row) and its shelves are
 // EncRail, so every pair drawn on it or over it differs from the old prototype's Discover.
 const ROOM_HERO =
@@ -1078,8 +1093,16 @@ for (const k of [
 	'S-01 Wide'
 ])
 	for (const vp of ['p390', 'p320'] as const) (PHONE_KNOWN[k] ??= {})[vp] ??= ROOM_HERO;
-for (const k of ['G-28 No invites', 'G-21 Swap flow at 200 %', 'G-23 On deck, after Priya & Mina at 200 %'])
-	(PHONE_KNOWN[k] ??= {}).p320 ??= ROOM_HERO;
+for (const k of ['G-28 No invites', 'G-21 Swap flow at 200 %']) (PHONE_KNOWN[k] ??= {}).p320 ??= ROOM_HERO;
+// ENC-NGRM-003 (#5912): on the phone, swap mode is one slim line in the Room tab's hero. A run is listed once, so the
+// reason joins any it already has.
+const SWAP_LINE =
+	'ENC-NGRM-003 (intended diff): swap mode is one slim line in the hero ("Pick a song for …", "Pick a ready song · spot kept") and no toast; the prototype draws the plate and the toast';
+for (const k of ['G-05 Swapping a pick', 'G-21 Swap flow', 'G-25 Discover turn-swap plate'])
+	for (const vp of ['p390', 'p320'] as const) {
+		const marks = (PHONE_KNOWN[k] ??= {});
+		marks[vp] = marks[vp] ? `${marks[vp]}; ${SWAP_LINE}` : SWAP_LINE;
+	}
 // ENC-NGYOU-002: the next-gen Playlists and playlist page (you.md, NG-058 to NG-060); the prototypes are pinned.
 const NEW_ROW = '#6208 (intended diff): "+ New playlist ›" heads Playlists; the prototype draws it under the lists';
 const NG_LIST =
@@ -1098,6 +1121,35 @@ for (const [k, vps, why] of [
 	]
 ] as const)
 	for (const vp of vps) (PHONE_KNOWN[k] ??= {})[vp] = why;
+// ENC-NGBE-090 (#5936): the phone has no drawer. Cold /line is Now, and /now/deck is Now or, with your turn next, the On
+// deck page; the prototype draws the drawer over Discover. A run is listed once, so the reason joins any it has.
+const NO_DRAWER =
+	'ENC-NGBE-090 (intended diff): the phone has no drawer, so /line and /now/deck are Now (On deck its own page); the prototype draws the drawer';
+for (const k of [
+	'C-24 Locked ⋯ items / Room sheet',
+	'G-05 Swapping a pick',
+	'G-18 Drawer open at The line',
+	'G-19 Covered by the drawer',
+	'G-20 Everyone, Sam 3rd',
+	'G-20 Mine (3 songs + failed Zombie)',
+	'G-20 Packed, scrolled to 8th',
+	'G-20 Empty',
+	'G-21 Menu on your first song (Move up disabled, Let others go first present)',
+	'G-21 Swap flow',
+	'G-23 On deck, after Priya & Mina',
+	'G-23 No partner yet (open duet unclaimed)',
+	'G-27 Compact Clap',
+	'H-05 Compact card',
+	'H-06 No host: every row editable',
+	'H-06 Alex host, line open (only Skip locked)',
+	"H-07 Menu, someone else's row, no host",
+	'H-07 Menu, own row, line locked',
+	'S-05 With the drawer open (above its top edge)'
+])
+	for (const vp of ['p390', 'p320'] as const) {
+		const marks = (PHONE_KNOWN[k] ??= {});
+		marks[vp] = marks[vp] ? `${marks[vp]}; ${NO_DRAWER}` : NO_DRAWER;
+	}
 
 /** #5852 PR 13: a part that draws differently from the prototype's wherever it shows, marked once. Each mark names
  *  the part, why, and the pairs (with their sizes) that render it where it moves the page enough to fail; a pair's
@@ -1345,12 +1397,13 @@ async function openFirstMineMenu(page: Page): Promise<void> {
 }
 
 /** G-21's Swap flow: Mine's first song (Valerie), ⋯ › Swap song (the prototype's Swap for another song, #4656),
- *  then Discover with its swap plate. */
+ *  then Discover with its swap plate (the phone app's slim line, ENC-NGRM-003). */
 async function startSwap(page: Page): Promise<void> {
 	await openFirstMineMenu(page);
 	await page.getByRole('menuitem', { name: /^Swap (song|for another song)$/ }).click();
 	await page
-		.getByText(/^Swapping\b/)
+		.getByText(/^(Swapping\b|Pick a song for )/)
+		.filter({ visible: true })
 		.first()
 		.waitFor();
 }
@@ -1389,10 +1442,15 @@ async function removeYours(page: Page, message: string): Promise<void> {
 	await still(page);
 }
 
-/** G-25: the failed turn's Pick another song, so Discover is in turn-swap mode under its plate. */
+/** G-25: the failed turn's Pick another song, so Discover is in turn-swap mode under its plate (the phone app's slim
+ *  line, ENC-NGRM-003). */
 async function pickAnother(page: Page): Promise<void> {
 	await page.getByRole('button', { name: 'Pick another song' }).click();
-	await page.getByText('Pick a ready song instead').first().waitFor();
+	await page
+		.getByText('Pick a ready song instead')
+		.or(page.getByText('Pick a ready song · spot kept'))
+		.first()
+		.waitFor();
 }
 
 /** The app's TV draws as its socket's snapshot lands and its fit settles: read until it has drawn its hero and the
@@ -1795,7 +1853,8 @@ const TEXT_200: { screen: string; name: string; whole?: string; step?: (page: Pa
 	{ screen: 'G-21', name: 'Swap flow', whole: '[data-region="swap-plate"]', step: startSwap },
 	{ screen: 'G-13', name: 'empty (new list)', whole: '[data-region="songs"]' },
 	{ screen: 'G-13', name: 'gone', whole: 'h1' },
-	{ screen: 'G-23', name: 'On deck, after Priya & Mina', whole: '[data-slot="button"]' },
+	// G-23's On deck is retired here (#5936): Encore has one text size (#5848), and On deck's own page (ENC-NGBE-090)
+	// fits 320 px at it (p15-phone-reflow's On deck); only a 32 px root pushes it past the edge.
 	{
 		screen: 'S-01',
 		name: "You're up (count holds, R4C-05)",
@@ -1913,6 +1972,8 @@ const NGSH_WIDE =
 const NGSH_BANNER_WIDE =
 	"unmarked: ENC-NGSH-004's slim-line banner mark is the phone's; beside the panel it is the same line, with no wide style";
 const ROOM_WIDE = "unmarked: ENC-NGRM-001's hero is the phone's; from 37.5em the Room tab keeps the canvas's pin";
+const DRAWER_WIDE =
+	"unmarked: ENC-NGBE-090's no-drawer mark is the phone's; from 37.5em /line is the canvas's side panel, which runs at phone sizes only (ENC-NGW-001)";
 const WHO_WIDE =
 	"unmarked: ENC-NGSET-008's mark is the phone's; from 37.5em a client pair is the canvas, which runs at phone sizes only (ENC-NGW-001)";
 const W1440 = ['@w1440'];
@@ -1935,6 +1996,8 @@ const MATRIX_UNMARKED: [string, string, string[]][] = [
 	['S-08-AT-05: S-08 Removed by Alex', NGSH_WIDE, W1440],
 	['S-08 Removed, (Alex is host)', NGSH_WIDE, W1440],
 	['G-05 Swapping a pick', ROOM_WIDE, WIDE_ALL],
+	['G-18 Drawer open at The line', DRAWER_WIDE, W1440_ALL],
+	['G-19 Covered by the drawer', DRAWER_WIDE, W1440_ALL],
 	['G-20 Everyone, Sam 3rd', ROOM_WIDE, W1440_ALL],
 	['G-20 Mine (3 songs + failed Zombie)', ROOM_WIDE, W1440_ALL],
 	['G-21 Menu on your first song (Move up disabled, Let others go first present)', ROOM_WIDE, W1440_ALL],

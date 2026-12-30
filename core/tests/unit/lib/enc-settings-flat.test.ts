@@ -89,10 +89,35 @@ describe('ENC-NGSET-002 in-row parts (#6116)', () => {
 	test('a confirm row starts as one button in error ink, with no dialog', () => {
 		const out = draw(Confirm, { ...w.end, label: w.end.row, question: w.end.ask, onconfirm: async () => {} });
 		expect(buttons(out)).toHaveLength(1);
-		expect(out).toContain(`>${w.end.row}</button>`);
+		expect(out).toContain(`>${w.end.row}</span></button>`);
 		expect(out).toContain('data-confirm-row');
 		expect(out).not.toContain('role="dialog"');
 		expect(out).not.toContain(w.end.ask);
+		expect(out).not.toContain('role="switch"');
+	});
+
+	test('a switch confirm row (ENC-NGSET-011, Keep me on this phone) is one switch in body ink, its state read', () => {
+		const props = { ...w.end, label: w.end.row, question: w.end.ask, onconfirm: async () => {} };
+		const on = draw(Confirm, { ...props, toggle: { on: true, onon: async () => {} } });
+		expect(buttons(on)).toHaveLength(1);
+		expect(on).toMatch(/role="switch"[^>]*aria-checked="true"/);
+		expect(on).toMatch(/class="row[^"]*\bplain\b/);
+		expect(on).toContain('class="tgl');
+		const off = draw(Confirm, { ...props, toggle: { on: false, onon: async () => {} } });
+		expect(off).toMatch(/aria-checked="false"/);
+	});
+
+	test('#6267: offline, a confirm row is aria-disabled (not disabled) and described by the tap toast', () => {
+		const props = { ...w.end, label: w.end.row, question: w.end.ask, onconfirm: async () => {} };
+		const out = draw(Confirm, { ...props, offline: true });
+		const row = buttons(out)[0] ?? '';
+		expect(row).toContain('aria-disabled="true"');
+		expect(row).not.toMatch(/\sdisabled(=|\s|>)/);
+		const id = /aria-describedby="([^"]+)"/.exec(row)?.[1];
+		expect(out).toContain(`<span id="${id}" hidden="">${KIT_WORDS.tapOffline}</span>`);
+		const online = buttons(draw(Confirm, props))[0];
+		expect(online).not.toContain('aria-disabled');
+		expect(online).not.toContain('aria-describedby');
 	});
 
 	test('an edit row shows its value as a pill named by the label and value; a create row is the ＋ tile', () => {
@@ -119,5 +144,19 @@ describe('ENC-NGSET-002 in-row parts (#6116)', () => {
 		const undo = draw(Pending, { label: w.askedHost('Sam'), action: w.undo, onaction: () => {} });
 		expect(undo).toContain(w.askedHost('Sam'));
 		expect(undo).not.toContain('class="t2');
+	});
+
+	test('#6335: offline, a wait and an edit row are aria-disabled (not disabled) and described by the tap toast', () => {
+		const wait = draw(Pending, { label: w.askedHost('Sam'), action: w.undo, onaction: () => {}, offline: true });
+		const pill = draw(Field, { label: w.name, value: 'Den', button: w.save, onsave: async () => {}, offline: true });
+		for (const out of [wait, pill]) {
+			const b = buttons(out)[0] ?? '';
+			expect(b).toContain('aria-disabled="true"');
+			expect(b).not.toMatch(/\sdisabled(=|\s|>)/);
+			const id = /aria-describedby="([^"]+)"/.exec(b)?.[1];
+			expect(out).toContain(`<span id="${id}" hidden="">${KIT_WORDS.tapOffline}</span>`);
+		}
+		const live = buttons(draw(Pending, { label: w.askedHost('Sam'), action: w.undo, onaction: () => {} }))[0];
+		expect(live).not.toContain('aria-disabled');
 	});
 });

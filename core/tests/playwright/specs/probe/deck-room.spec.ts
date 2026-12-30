@@ -1,5 +1,5 @@
 // G-23 On deck in a real room, previewed (DL-BLD-58): the cases that need the room's own ack or `/turn`'s guard, which
-// the fixture room (flow/deck.spec.ts) can't give. On deck is the Now bar drawer's subpage, `/now/deck` (DL-BLD-205). Zed sings a long song, Sam is next, Kai behind him.
+// the fixture room (flow/deck.spec.ts) can't give. On deck is the phone's `/now/deck` page (DL-BLD-205, ENC-NGBE-090). Zed sings a long song, Sam is next, Kai behind him.
 import { test, expect, type World } from '../../world/fixtures';
 import { queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
@@ -26,7 +26,7 @@ async function room(world: World, guideMix = true) {
 }
 
 test.describe('previewed', () => {
-	test('G-23-AT-03: the pill’s Get ready pushes the drawer’s On deck; Back is Discover, Get ready still on; Forward is On deck with no second flicker', async ({
+	test('G-23-AT-03: the pill’s Get ready pushes the On deck page; Back is Discover, Get ready still on; Forward is On deck with no second flicker', async ({
 		world
 	}) => {
 		test.setTimeout(240_000);
@@ -40,7 +40,7 @@ test.describe('previewed', () => {
 		const length = await sam.evaluate(() => history.length);
 		await ready.click();
 		await sam.waitForURL((u) => u.pathname === '/now/deck');
-		await expect(sam.getByRole('dialog', { name: en.drawer.label }).locator(DECK)).toBeVisible();
+		await expect(sam.locator(`[data-region="deck-page"] ${DECK}`)).toBeVisible();
 		expect(await sam.evaluate(() => history.length), 'Get ready pushed /now/deck').toBe(length + 1);
 		await sam.goBack();
 		await sam.waitForURL((u) => u.pathname === '/');

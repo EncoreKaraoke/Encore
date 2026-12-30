@@ -50,7 +50,9 @@ async function makeCrate(world: World, page: Page, name: string, queries: string
 	return id;
 }
 
-const row = (page: Page, title: string) => page.locator('[data-song-card="row"]', { hasText: title });
+// A card's row, or on the phone's list pages a flat row (ENC-NGRM-002).
+const row = (page: Page, title: string) =>
+	page.locator(':is([data-song-card="row"], [data-song-row])', { hasText: title });
 const placed = (title: string) => new RegExp(`^Added ${title}\\. You're \\d+(st|nd|rd|th), about \\d+ min\\.$`);
 const added = (title: string) => new RegExp(`^Added ${title}\\b`);
 
@@ -90,11 +92,11 @@ test('flow 02, a song on a shelf: Add says your place and time; Add again says i
 	await expect(mine).toBeVisible({ timeout: 10_000 });
 	await mine.click();
 	await expect(toast(sam).getByText(en.errors.duplicate)).toBeVisible();
-	// G-05-AT-13 (#4910): its See the line opens The line at Mine (AR-33).
+	// G-05-AT-13 (#4910): its See the line opens The line at Mine: on a phone Now's (ENC-NGBE-090).
 	await toast(sam).getByRole('button', { name: en.toast.seeLine }).click();
-	await expect(sam).toHaveURL(/\/line$/);
+	await expect(sam).toHaveURL(/\/now$/);
 	const view = sam.locator('[data-region="line"] [role="group"]');
-	await expect(view.getByRole('button', { name: en.line.mine(1) })).toHaveAttribute('aria-pressed', 'true');
+	await expect(view.getByRole('button', { name: en.line.mineN(1) })).toHaveAttribute('aria-pressed', 'true');
 	await worker.stop();
 });
 
@@ -135,8 +137,9 @@ test('flow 02, a crate: its tile is G-08 with who made it, and Add on a row; See
 	await tiles.getByRole('link', { name: /Belters/ }).click();
 	await expectScreen(sam, 'G-08');
 	await expect(sam.getByRole('heading', { level: 1 })).toHaveText('Belters');
-	await expect(sam.locator('[data-region="crate-by"]')).toContainText(en.crate.byline('Sam'));
-	await row(sam, titles[2]!).getByRole('button', { name: /^Add / }).click();
+	await expect(sam.locator('[data-region="crate-head"]')).toContainText(en.crate.from('Sam'));
+	// A flat row's Add is the keyboard's (a tap swipes or taps +).
+	await row(sam, titles[2]!).getByRole('button', { name: /^Add / }).press('Enter');
 	await expect(toast(sam).getByText(added(titles[2]!))).toBeVisible({ timeout: 10_000 });
 	await sam.goBack();
 	await expectScreen(sam, 'G-05');
@@ -153,8 +156,8 @@ test('flow 02, See all on a shelf: G-07 lists the whole shelf, and a row adds', 
 	await sam.locator(SHELF).getByRole('link', { name: d.seeAll }).click();
 	await expectScreen(sam, 'G-07');
 	await expect(sam.getByRole('heading', { level: 1, name: en.shelf['ready-tonight'].title })).toBeVisible();
-	await expect(sam.locator('[data-region="browse-list"] [data-song-card="row"]')).toHaveCount(3);
-	await row(sam, titles[0]!).getByRole('button', { name: /^Add / }).click();
+	await expect(sam.locator('[data-region="browse-list"] [data-song-row]')).toHaveCount(3);
+	await row(sam, titles[0]!).getByRole('button', { name: /^Add / }).press('Enter');
 	await expect(toast(sam).getByText(added(titles[0]!))).toBeVisible({ timeout: 10_000 });
 	await worker.stop();
 });
@@ -209,7 +212,7 @@ test('flow 02, a song that needs prep with a worker on: it says so, and Add puts
 		await sam.setViewportSize(PHONE);
 		await sam.goto(`/crates/${id}`);
 	}
-	await row(sam, title).getByRole('button', { name: /^Add / }).click();
+	await row(sam, title).getByRole('button', { name: /^Add / }).press('Enter');
 	// #5160: with or without the box's figure, whichever its history gives.
 	await expect(toast(sam).getByText(`Added. Getting ${title} ready`, { exact: false })).toBeVisible({
 		timeout: 10_000

@@ -8,17 +8,14 @@ import { test, expect } from '../../world/fixtures';
 import { queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { toast, toastSaying } from '../../world/toast';
-import { accountRow, ask, leaveRow } from '../../world/exits';
+import { accountRow, ask, keepSwitch, leaveRow } from '../../world/exits';
 import { en } from '$lib/copy/en';
-import { splitDots } from '$lib/copy/sep';
 import { deviceWords } from '$lib/components/enc/device-words';
 import { quality, watchQuality } from '../../../parity/quality';
 
 const DIALOG = ':is([role="dialog"], [role="alertdialog"])';
 const IR = en.confirm.inRow;
 const ACCOUNT = '[data-screen="G-31"]';
-/** The state plate's Tonight line, read as its DotLine draws it (the dots are `::before`). */
-const TONIGHT = splitDots(en.you.account.stateTonight).join('');
 type Exit = 'leave' | 'logout' | 'delhist';
 const EXITS: Record<Exit, { path: string; act: string; keep: string }> = {
 	leave: { path: '/profile', act: IR.leave('').act, keep: IR.leave('').keep },
@@ -163,12 +160,13 @@ test.describe('previewed', () => {
 		await expect(row(page, 'logout')).toHaveCount(0);
 		await expect(row(page, 'delhist')).toHaveCount(0);
 		await expect(page.locator(`${ACCOUNT} h1`)).toBeFocused();
-		await expect(page.locator('[data-region="account-state"]')).toContainText(TONIGHT);
+		await expect(keepSwitch(page)).not.toBeChecked();
 		await expect(page).toHaveURL(/\/you\/account$/);
 		await shot(page, 'logged-out');
 		// The room's own view agrees after a reload: this phone is not kept.
 		await page.reload();
-		await expect(page.locator('[data-region="account-state"]')).toContainText(TONIGHT);
+		await expect(page.locator(`${ACCOUNT} h1`)).toBeFocused({ timeout: 15_000 });
+		await expect(keepSwitch(page)).not.toBeChecked();
 		await expect(row(page, 'logout')).toHaveCount(0);
 	});
 
@@ -180,11 +178,13 @@ test.describe('previewed', () => {
 		await pastNights(page);
 		await page.goto('/you');
 		const nightsRow = page
-			.locator('[data-screen="G-29"] [data-region="group-about"]')
+			.locator('[data-screen="G-29"] [data-region="group-doors"]')
 			.getByRole('link', { name: new RegExp(en.you.nights.title) });
 		await expect(nightsRow).toContainText('2');
+		// ENC-NGYOU-001: Account is Profile's row.
+		await page.goto('/profile');
 		await page
-			.locator('[data-screen="G-29"]')
+			.locator('[data-screen="profile"]')
 			.getByRole('link', { name: new RegExp(`^${en.you.account.title}`) })
 			.click();
 		await expect(row(page, 'delhist')).toBeEnabled({ timeout: 15_000 });

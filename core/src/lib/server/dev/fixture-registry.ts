@@ -205,6 +205,8 @@ export const STATES = {
 	/** #5675: the line is Jo 3, Priya 1 and Sam 2 in mixed rounds (Dancing Queen, Shallow, Valerie, Rolling in the Deep,
 	 *  Toxic, Africa), as the design's exploration draws it. */
 	rounds: 'rounds',
+	/** ENC-NGYOU-001 (AT-YOU-03): Jo, Priya, Alex, Kai and Sam three songs each, round by round; Sam's last is 15th. */
+	'long-line': 'long-line',
 	/** H-06 at `duet`: before the song on stage ends, so before Kai's song fails (party.js `failures`, `after: 'song'`):
 	 *  Kai's turn is still being made, not picking another, as the phone prototype draws it. */
 	'before-fail': 'before-fail',
@@ -243,11 +245,10 @@ export const STATES = {
 	'failed-retried': 'failed-retried',
 	/** S-10: any `(client)` page with Can't make songs open over it; the layout opens it on load (with `maker=off`). */
 	cantmake: 'cantmake',
-	/** G-14, G-16, G-36's door: sheets with no URL of their own, opened on load over the page (the layout, and Help for
-	 *  the door). `new-list` is New playlist, Rename with `list=<id>`, song mode with `song=<mediaId>`; `add-all` is
-	 *  over `/playlists/<id>`; `admin-door` over `/you/help`. The room is unchanged. */
+	/** G-14, G-36's door: sheets with no URL of their own, opened on load over the page (the layout, and Help for the
+	 *  door). `new-list` is New playlist, Rename with `list=<id>`, song mode with `song=<mediaId>`; `admin-door` is over
+	 *  `/you/help`. The room is unchanged. */
 	'new-list': 'new-list',
-	'add-all': 'add-all',
 	'admin-door': 'admin-door',
 	/** G-35 §5's Can't buzz: `/profile` drawn as a phone with no `navigator.vibrate` would (the page reads the state);
 	 *  the room is unchanged. */

@@ -6,23 +6,13 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
-	import type { ShelfId } from '$lib/party/phone-view';
 	import { device } from '$lib/client/device.svelte';
-	import { HOME_SHELVES, featurable } from '$lib/client/discover/discover';
+	import { HOME_SHELVES, featurable, shelfTitleOf as titleOf } from '$lib/client/discover/discover';
 	import EncPushPage from '$lib/client/shell/push/EncPushPage.svelte';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 
 	const s = t.wide.shelves;
-	const shelfCopy = t.shelf as Partial<Record<ShelfId, { title: string }>>;
-	const titleOf = (id: ShelfId): string =>
-		id === 'featured-crate'
-			? t.room.crates.featured
-			: id === 'crates'
-				? t.discover.moreCratesNone
-				: id === 'your-playlists'
-					? t.playlist.list.title
-					: (shelfCopy[id]?.title ?? id);
 </script>
 
 <EncPushPage title={s.title} parent={resolve('/profile')}>

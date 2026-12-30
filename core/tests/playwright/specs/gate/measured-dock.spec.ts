@@ -15,7 +15,8 @@ import { setSafeAreaInsets } from './measured-design-support';
 import type { Page } from '@playwright/test';
 
 const BAR = '[data-region="nowbar"]';
-const SURFACES = ['/', '/search', '/crates', '/line', '/playlists', '/you'];
+// Not /line: on a phone it is Now (ENC-NGBE-090), which has no Now bar.
+const SURFACES = ['/', '/search', '/crates', '/playlists', '/you'];
 
 interface Reading {
 	token: number;

@@ -77,9 +77,7 @@
 			type="button"
 			class="c"
 			disabled={offline}
-			aria-label={combo
-				? t.cheer.comboAria(t.cheer.forAria(cheerLabel(c), name), combo)
-				: t.cheer.forAria(cheerLabel(c), name)}
+			aria-label={t.cheer.forAria(cheerLabel(c), name)}
 			data-cheer={c.kind === 'emoji' ? c.emoji : c.kind}
 			data-sent={pressed && sameCheer(pressed, c) ? '' : undefined}
 			data-pulse={pulse !== null && c.kind === pulse ? '' : undefined}

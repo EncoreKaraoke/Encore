@@ -1,4 +1,4 @@
-// ENC-LINE-120 (G-20; D-04, D-38, AR-22, AR-23, AR-24, QA-12): The line in the drawer on a real build, previewed
+// ENC-LINE-120 (G-20; D-04, D-38, AR-22, AR-23, AR-24, QA-12): The line on Now (ENC-NGBE-090) on a real build, previewed
 // (DL-BLD-58), in a real room: Zed sings, then Yan (On deck), Sam and Xi wait, Sam with a second song for the next
 // round. Only Yan may move Yan's On deck row or put a row in front of it (proposal 14), so Sam's moves are below it.
 // shortcut: no fixtures run in this build, so the `?at=` and `?state=` cases (AT-01, AT-02, AT-04, AT-05, AT-09, AT-10)
@@ -41,11 +41,11 @@ async function room(world: World) {
 }
 
 const rows = (page: Page) => page.locator(`${LINE} [data-line-row]`);
-const mineBtn = (page: Page) => page.locator(LINE).getByRole('button', { name: en.line.mine(2) });
+const mineBtn = (page: Page) => page.locator(LINE).getByRole('button', { name: en.line.mineN(2) });
 const ops = (cmds: Cmd[], op: string) => cmds.filter((c) => c.op.op === op);
 const more = (page: Page, i: number) => rows(page).nth(i).locator('button[aria-haspopup="menu"]');
 
-/** Opens row i's ⋯ once the drawer has stopped sliding (it slides in on open and again on Back), so the tap can't miss. */
+/** Opens row i's ⋯ once the line has stopped moving (Now slides in on open and again on Back), so the tap can't miss. */
 async function openMore(page: Page, i: number) {
 	let last = '';
 	await expect
@@ -63,11 +63,11 @@ async function openMore(page: Page, i: number) {
 	await expect(more(page, i)).toHaveAttribute('aria-expanded', 'true');
 }
 
-/** From Discover, the pill's handle opens the drawer at The line (Sam is in it). */
+/** From Discover, the pill's handle pushes Now, whose line this is (ENC-NGBE-090: the phone has no drawer). */
 async function openLine(page: Page) {
 	await page.goto('/');
 	await page.locator('[data-region="nowbar"] .handle').click();
-	await expect(page).toHaveURL(/\/line$/);
+	await expect(page).toHaveURL(/\/now$/);
 	await expect(page.locator(LINE)).toBeVisible();
 }
 
@@ -100,7 +100,7 @@ test.describe('previewed', () => {
 		expect(ops(cmds, 'line.move')[0]!.op).toMatchObject({ toIndex: 2 });
 		await expect(rows(sam).nth(2)).toContainText(song);
 		await expect(toast(sam).getByText(en.toast.lineMoved)).toBeVisible({ timeout: 10_000 });
-		// The toast's Undo takes the tap over the open drawer, which stays open.
+		// The toast's Undo takes the tap; Now stays.
 		await sam.getByRole('button', { name: 'Undo' }).click();
 		await expect.poll(() => ops(cmds, 'line.undo').length).toBe(1);
 		await expect(rows(sam).nth(1)).toContainText(song, { timeout: 10_000 });
@@ -108,7 +108,7 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
-	test('G-20-AT-03: Mine lists your songs with when each goes; switching views adds no entry, so Back closes the drawer', async ({
+	test('G-20-AT-03: Mine lists your songs with when each goes; switching views adds no entry, so Back leaves Now', async ({
 		world
 	}) => {
 		test.setTimeout(240_000);
@@ -118,9 +118,9 @@ test.describe('previewed', () => {
 		await mineBtn(sam).click();
 		await expect(mineBtn(sam)).toHaveAttribute('aria-pressed', 'true');
 		await expect(rows(sam)).toHaveCount(2);
-		// Only the next song is numbered; the later one says its round.
-		await expect(rows(sam).nth(0).locator('.pl')).toHaveText('2');
-		await expect(rows(sam).nth(1).locator('.later .it')).toHaveText(['Next round', /^about \d+ min$/]);
+		// Now's Mine rows say their round and how far off (ENC-NGNOW-003); the "·" between is DotLine's CSS.
+		await expect(rows(sam).nth(0)).toContainText(/This round\s*in \d+ songs?/);
+		await expect(rows(sam).nth(1)).toContainText(/Round 2/);
 		expect(await sam.evaluate(() => history.length)).toBe(entries);
 		await sam.goBack();
 		await expect(sam).toHaveURL(/:\d+\/$/);
@@ -128,7 +128,7 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
-	test('G-21-AT-03: Mine’s ⋯ › Save to playlist opens G-15 over the line; Back closes it with the drawer at Mine, and Back again closes the drawer', async ({
+	test('G-21-AT-03: Mine’s ⋯ › Save to playlist opens G-15 over the line; Back closes it with Now at Mine, and Back again leaves Now', async ({
 		world
 	}) => {
 		test.setTimeout(240_000);
@@ -141,7 +141,7 @@ test.describe('previewed', () => {
 		await expect(sam.getByRole('dialog', { name: en.song.saveTo })).toBeVisible();
 		await sam.goBack();
 		await expect(sam.getByRole('dialog', { name: en.song.saveTo })).toHaveCount(0);
-		await expect(sam).toHaveURL(/\/line$/);
+		await expect(sam).toHaveURL(/\/now$/);
 		await expect(mineBtn(sam)).toHaveAttribute('aria-pressed', 'true');
 		await expect(rows(sam)).toHaveCount(2);
 		await sam.goBack();
@@ -163,7 +163,7 @@ test.describe('previewed', () => {
 		await expect(sam).toHaveURL(/\/save\//);
 		await expect(sam.getByRole('dialog', { name: en.song.saveTo })).toBeVisible();
 		await sam.goBack();
-		await expect(sam).toHaveURL(/\/line$/);
+		await expect(sam).toHaveURL(/\/now$/);
 		await expect(sam.locator(LINE)).toBeVisible();
 		// Remove the first of Sam's songs from its ⋯: focus goes to the ⋯ of the row that takes its place.
 		if ((await mineBtn(sam).getAttribute('aria-pressed')) !== 'true') await mineBtn(sam).click();

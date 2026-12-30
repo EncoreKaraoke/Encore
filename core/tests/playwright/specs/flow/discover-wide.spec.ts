@@ -122,6 +122,29 @@ test('#6043: a crate is a centre page; Add a random one adds one of its songs', 
 	await expect(page.locator('[data-sonner-toast]').first()).toBeVisible();
 });
 
+// ENC-NGW-006 (r6 `spot-shelf`, `spot-list-crate`): on the canvas, See all's and a crate's songs are flat rows with
+// ⋯, the phone's, edge to edge of the column; ⋯ opens the row menu, and Add puts the song in the line.
+for (const path of ['/browse/tonight?at=arrive&state=joined', '/crates/belters?at=arrive&state=joined'])
+	test(`#6043: ${path.split('?')[0]}'s songs are flat rows with ⋯ on the canvas`, async ({ world }) => {
+		const page = await world.openPhone('Sam');
+		await page.setViewportSize({ width: 1180, height: 820 });
+		await page.goto(path);
+		const rows = page.locator('[data-region="browse-list"] [data-song-row]');
+		await expect(rows.first()).toBeVisible({ timeout: 15_000 });
+		await expect(page.locator('[data-region="browse-list"] [data-song-card]')).toHaveCount(0);
+		const list = (await page.locator('[data-region="browse-list"]').boundingBox())!;
+		const hero = (await page.locator('[data-region="list-hero"]').boundingBox())!;
+		expect(Math.round(list.x), 'the rows start at the column edge').toBe(Math.round(hero.x));
+		await rows
+			.first()
+			.getByRole('button', { name: /^More for / })
+			.click();
+		await expect(page.getByRole('menuitem', { name: 'Save' })).toBeVisible();
+		await page.keyboard.press('Escape');
+		await rows.getByRole('button', { name: /^Add / }).first().press('Enter');
+		await expect(page.locator('[data-sonner-toast]').first()).toBeVisible();
+	});
+
 // The two centre pages against committed baselines at r6's sizes.
 for (const [name, path] of [
 	// Sung tonight, as r6's: "Newest first" leads its count.

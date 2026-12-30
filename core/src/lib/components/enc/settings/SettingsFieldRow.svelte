@@ -6,6 +6,7 @@
 	import Plus from '../icons/Plus.svelte';
 	import Alert from '../icons/Alert.svelte';
 	import { kitWordsIfAny } from '../kit-words';
+	import { tapOfflineSoon } from '../disclosure/tap-offline';
 
 	interface Props {
 		label: string;
@@ -18,10 +19,16 @@
 		/** The ＋ row that ends a list ("Add a screen", "New crate"); editing, `label` names the field. */
 		create?: string;
 		maxlength?: number;
-		/** Resolves to close the row; throws to keep it open with what was typed. */
-		onsave: (value: string) => Promise<void>;
+		/** A password asked under the field and sent with it ("Current password", Account's Username). */
+		proof?: string;
+		/** Resolves to close the row, or to the line that keeps it open and says why (`proof`: that password was wrong,
+		 *  so it is cleared and focused); throws to keep it open with Couldn't save. */
+		onsave: (value: string, proof: string) => Promise<void | { line: string; proof?: boolean }>;
+		/** S-01 §6 (#6335): offline the row (and Save, if open) is aria-disabled with the connection's reason, and a tap
+		 *  toasts it. */
+		offline?: boolean;
 	}
-	let { label, value = '', button, placeholder, create, maxlength, onsave }: Props = $props();
+	let { label, value = '', button, placeholder, create, maxlength, proof, onsave, offline = false }: Props = $props();
 
 	const id = $props.id();
 	// Outside a shell (a unit render) there are no words, and a refusal shows no line.
@@ -30,11 +37,18 @@
 	let draft = $state('');
 	let busy = $state(false);
 	let refused = $state(false);
+	let why = $state('');
+	let secret = $state('');
 	let opener = $state<HTMLButtonElement | null>(null);
 	let field = $state<HTMLInputElement | null>(null);
+	let proofField = $state<HTMLInputElement | null>(null);
 
+	const off = $derived(offline ? { 'aria-disabled': true, 'aria-describedby': `${id}-o` } : {});
 	async function start(): Promise<void> {
+		if (offline) return tapOfflineSoon();
 		draft = create ? '' : value;
+		secret = '';
+		why = '';
 		editing = true;
 		await tick();
 		field?.focus();
@@ -43,18 +57,25 @@
 	async function stop(): Promise<void> {
 		editing = false;
 		refused = false;
+		secret = '';
 		await tick();
 		opener?.focus();
 	}
 	async function save(e: SubmitEvent): Promise<void> {
 		e.preventDefault();
+		if (offline) return tapOfflineSoon();
 		const v = draft.trim();
 		if (busy || !v) return;
 		busy = true;
 		refused = false;
+		why = '';
 		try {
-			await onsave(v);
-			await stop();
+			const no = await onsave(v, secret);
+			if (!no) return void (await stop());
+			why = no.line;
+			if (no.proof) secret = '';
+			await tick();
+			(no.proof ? proofField : field)?.focus();
 		} catch {
 			// Refused: the row stays open with what was typed and says so (AR-22); `onsave` may also say why.
 			refused = true;
@@ -77,23 +98,36 @@
 			autocomplete="off"
 			onkeydown={(e) => e.key === 'Escape' && (e.preventDefault(), void stop())}
 		/>
-		<button type="submit" class="go" aria-busy={busy || undefined}>{button}</button>
-		{#if refused && words}
-			<small class="err" role="alert"><Alert aria-hidden="true" />{words.settingsRow.couldntSaveShort}</small>
+		<button type="submit" class="go" aria-busy={busy || undefined} {...off}>{button}</button>
+		{#if proof}
+			<label for="{id}-p" class="l proof">{proof}</label>
+			<input
+				bind:this={proofField}
+				bind:value={secret}
+				id="{id}-p"
+				class="f"
+				type="password"
+				autocomplete="current-password"
+				onkeydown={(e) => e.key === 'Escape' && (e.preventDefault(), void stop())}
+			/>
+		{/if}
+		{#if why || (refused && words)}
+			<small class="err" role="alert"><Alert aria-hidden="true" />{why || words?.settingsRow.couldntSaveShort}</small>
 		{/if}
 	</form>
 {:else if create}
-	<button bind:this={opener} type="button" class="row add" onclick={start}
+	<button bind:this={opener} type="button" class="row add" onclick={start} {...off}
 		><span class="plus" aria-hidden="true"><Plus /></span>{create}</button
 	>
 {:else}
 	<div class="row">
 		<span class="l" id="{id}-l">{label}</span>
-		<button bind:this={opener} type="button" class="pill" aria-labelledby="{id}-l {id}-v" onclick={start}
+		<button bind:this={opener} type="button" class="pill" aria-labelledby="{id}-l {id}-v" onclick={start} {...off}
 			><span id="{id}-v">{value}</span></button
 		>
 	</div>
 {/if}
+{#if offline && words}<span id="{id}-o" hidden>{words.tapOffline}</span>{/if}
 
 <style>
 	.row {
@@ -114,6 +148,10 @@
 	}
 	.edit {
 		flex-wrap: wrap;
+	}
+	/* The proof takes its own line under the value and Save. */
+	.proof {
+		flex-basis: 100%;
 	}
 	/* A refusal, under the field: the row's own line, as SettingsRow says Couldn't save. */
 	.err {
@@ -191,5 +229,9 @@
 	.plus :global(svg) {
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
+	}
+	button[aria-disabled='true'] {
+		cursor: not-allowed;
+		color: var(--enc-color-text-secondary);
 	}
 </style>

@@ -168,8 +168,9 @@ async function stageASound(world: World): Promise<Stage> {
 		.poll(
 			async () => {
 				const rows = await phone.locator(`[data-region="line"] ${SEL.queueGrip}`).count();
-				// The Now bar's line exists only with a song on, so its count is the term.
-				const playing = await phone.locator(SEL.npStripTitle).count();
+				// The Now bar's line exists only with a song on, so its count is the term. On a phone /line is Now
+				// (ENC-NGBE-090), which hides the bar and shows the song under Now singing.
+				const playing = await phone.locator(`${SEL.npStripTitle}, [data-region="line-live-song"]`).count();
 				return rows + playing;
 			},
 			{
@@ -276,7 +277,7 @@ test('pause holds the playhead and resume continues from it', async ({ world }) 
 			})
 			.toBeGreaterThan(0.5);
 
-		// PAUSE. Pressed by accessible name in the drawer song card's Playback group (H-05), and the name IS the state.
+		// PAUSE. Pressed by accessible name in Now's song card Playback group (H-05), and the name IS the state.
 		await phone.goto('/now');
 		const playback = phone.locator('[data-region="song-card"]').getByRole('group', { name: 'Playback' });
 		await expect(playback).toBeVisible({ timeout: 15_000 });

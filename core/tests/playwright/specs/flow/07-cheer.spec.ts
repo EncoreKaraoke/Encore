@@ -1,11 +1,12 @@
 // ENC-QA-012: flow 07, cheer and react (flows/07-cheer.md), step by step on phone viewports. Zed sings and Fay, who
-// isn't singing, cheers from the Now bar (G-18) and the drawer's song card (G-27); the TV (T-04) shows Fay's name
+// isn't singing, cheers from the Now bar (G-18) and Now's song card (G-27); the TV (T-04) shows Fay's name
 // and Zed's own card gets the ripple. A real room, so every op runs on the server; the empty step (nothing playing)
 // is the `late` fixture moment.
-// Where the flow and the screen specs differ, the screen spec wins (G-27): the toggle is "+4" (› in the flow); offline
-// the pill has no Clap at all, and the card's buttons are disabled; the ripple reads "1 person cheered · Fay just now"
+// Where the flow and the screen specs differ, the screen spec wins (G-27): the card's row is Now's cheers row, with no
+// toggle (› in the flow); offline the pill has no Clap at all, and the card's buttons are disabled; the ripple reads "1 person cheered · Fay just now"
 // (the flow's "cheers so far").
 import type { Page } from '@playwright/test';
+import { en } from '$lib/copy/en';
 import { test, expect, expectScreen, firstSnapshot, type FlowRoom } from '../../world/flow-room';
 import type { World } from '../../world/fixtures';
 import { readySong, queueReady } from '../../world/actors';
@@ -19,7 +20,8 @@ const RX = '[data-region="reactions"]';
 const SINGING = '[data-turn-screen="singing"]';
 const QUICK = { timeout: 3_000 };
 
-const rx = (page: Page, name: RegExp) => page.locator(RX).getByRole('button', { name });
+const CHEERS = '[data-region="cheers-row"]';
+const ch = (page: Page, name: RegExp) => page.locator(CHEERS).getByRole('button', { name });
 const pillClap = (page: Page) => page.locator(BAR).getByRole('button', { name: /^Clap for Zed/ });
 
 /** Zed's song ready and queued (`seconds` long), Fay browsing; both phones at 390 on Discover, the TV
@@ -51,16 +53,19 @@ async function zedOnStage(fay: Page) {
 	return (kind: string, n = 1) => ({ op: 'react', turnId, kind, n });
 }
 
-/** The pill's handle opens the drawer: someone not in the line lands on the song card at /now. */
+/** The pill's handle pushes Now, whose song card heads the page (ENC-NGBE-090: the phone has no drawer). */
 async function openCard(page: Page) {
 	await page.locator(`${BAR} .handle`).click();
 	await expect(page).toHaveURL(/\/now$/);
-	// G-18's drawer shell, open over the page.
-	await expect(page.locator('[data-drawer]')).toBeVisible();
+	await expect(page.locator('[data-region="now-page"]')).toBeVisible();
 	await expectScreen(page, 'G-27');
 }
 
-test('flow 07: a song plays; the pill’s Clap sends, the TV shows my name, the card’s Clap and +4 send, too many taps rest, the singer gets the ripple, offline greys it out', async ({
+/** Now's ⌄ Close, top-left. */
+const closeNow = (page: Page) =>
+	page.locator('[data-region="now-page"]').getByRole('button', { name: en.state.close }).click();
+
+test('flow 07: a song plays; the pill’s Clap sends, the TV shows my name, the card’s Clap and On fire send, too many taps rest, the singer gets the ripple, offline greys it out', async ({
 	world
 }) => {
 	test.setTimeout(240_000);
@@ -94,45 +99,31 @@ test('flow 07: a song plays; the pill’s Clap sends, the TV shows my name, the 
 		});
 	});
 
-	await test.step('tap the pill → Drawer, song card: Clap and +4', async () => {
+	// ENC-NGBE-090: the phone's drawer and its +4 accordion are gone; Now's cheers row (ENC-NGNOW-006) is the card's.
+	// The accordion stays the canvas side panel's.
+	await test.step('tap the pill → Now, song card: the cheers row, Clap first', async () => {
 		await openCard(fay);
-		await expect(rx(fay, /^Clap for Zed/)).toBeVisible({ timeout: 10_000 });
-		await expect(rx(fay, /^\+4\s· More reactions: Love, On fire, Star, Again!$/)).toBeVisible();
-		await expect(fay.locator(RX)).toHaveAccessibleName('Reactions for Zed. One tap sends it');
+		await expect(fay.locator(CHEERS)).toHaveAccessibleName(en.cheer.rowAria);
+		await expect(ch(fay, /^Clap for Zed/)).toBeVisible({ timeout: 10_000 });
+		for (const name of ['Love', 'On fire', 'Star']) await expect(ch(fay, new RegExp(`^${name} for Zed`))).toBeVisible();
 	});
 
 	await test.step('tap Clap on the card → Send a clap', async () => {
-		await rx(fay, /^Clap for Zed/).click();
+		await ch(fay, /^Clap for Zed/).click();
 		await expect.poll(reacts).toEqual([r('clap'), r('clap')]);
-		await expect(fay.locator(`${RX} [role="status"]`)).toHaveText('Sent: Clap');
 	});
 
-	await test.step('tap +4 → Love, On fire, Star, Again! in the same row; the toggle turns to Fewer', async () => {
-		await rx(fay, /More reactions/).click();
-		await expect(fay.locator(`${RX} [aria-expanded]`)).toHaveAttribute('aria-expanded', 'true');
-		await expect(fay.locator(`${RX} [aria-expanded]`)).toHaveAccessibleName('Fewer reactions');
-		for (const name of ['Love', 'On fire', 'Star', 'Again!'])
-			await expect(rx(fay, new RegExp(`^${name} for Zed`))).toBeVisible();
-	});
-
-	await test.step('pick one → Send it', async () => {
-		await rx(fay, /^On fire for Zed/).click();
+	await test.step('tap On fire → Send it', async () => {
+		await ch(fay, /^On fire for Zed/).click();
 		await expect.poll(reacts).toEqual([r('clap'), r('clap'), r('fire')]);
-		await expect(fay.locator(`${RX} [role="status"]`)).toHaveText('Sent: On fire');
 	});
 
-	await test.step('tap Fewer → back to the song card: Clap and +4', async () => {
-		await rx(fay, /^Fewer reactions/).click();
-		await expect(rx(fay, /^Love for/)).toHaveCount(0);
-		await expect(rx(fay, /More reactions/)).toBeVisible();
-	});
-
-	await test.step('Esc → back to the Now bar', async () => {
-		await fay.keyboard.press('Escape');
+	await test.step('⌄ Close → back to the Now bar', async () => {
+		await closeNow(fay);
 		await expect(fay).not.toHaveURL(/\/now$/);
 		await expectScreen(fay, 'G-18');
 		await expect(pillClap(fay)).toBeVisible();
-		// The drawer's one entry, gone back over: Esc pushes nothing.
+		// Now's one entry, gone back over: Close pushes nothing.
 		expect(await fay.evaluate(() => history.length)).toBe(entries + 1);
 	});
 
@@ -141,7 +132,8 @@ test('flow 07: a song plays; the pill’s Clap sends, the TV shows my name, the 
 		await fay.waitForTimeout(1_600);
 		const before = reacts().length;
 		for (let i = 0; i < 6; i++) await pillClap(fay).click();
-		await expect(pillClap(fay)).toHaveAccessibleName('Clap for Zed, 6');
+		// #6285: the name holds still through the combo; the badge counts.
+		await expect(pillClap(fay)).toHaveAccessibleName('Clap for Zed');
 		await expect(fay.locator(`${BAR} [data-combo-badge]`)).toHaveText('×6');
 		const sent = () => reacts().slice(before) as unknown as { n: number }[];
 		await expect.poll(() => sent().reduce((a, o) => a + o.n, 0)).toBe(6);
@@ -158,14 +150,14 @@ test('flow 07: a song plays; the pill’s Clap sends, the TV shows my name, the 
 		await zed.locator(`${BAR} .open`).click();
 		await expect(zed.locator(SINGING)).toBeVisible();
 		await expect(zed.locator(`${SINGING} [data-region="turn-cheers"]`)).toContainText(/1 person cheered.*Fay just now/);
-		await expect(zed.locator(RX)).toHaveCount(0);
+		await expect(zed.locator(`${RX}, ${CHEERS}`)).toHaveCount(0);
 	});
 
 	await test.step('Not connected → Cheer greyed out, Reconnecting', async () => {
 		await openCard(fay);
 		await fay.context().setOffline(true);
-		await expect(rx(fay, /^Clap for Zed/)).toBeDisabled({ timeout: 6_000 });
-		await fay.keyboard.press('Escape');
+		await expect(ch(fay, /^Clap for Zed/)).toBeDisabled({ timeout: 6_000 });
+		await closeNow(fay);
 		// #4080: the connection banner says Reconnecting…; the bar no longer repeats it.
 		await expect(fay.locator('[data-region="conn-banner"]')).toContainText('Reconnecting…', { timeout: 6_000 });
 		await expect(pillClap(fay)).toHaveCount(0);
@@ -230,26 +222,15 @@ async function countPulses(page: Page): Promise<() => Promise<{ cheers: number; 
 	});
 }
 
-test('G-27-AT-11 (R3-05): opened from the pill at The line, a cheer wave pulses nothing; at /now it does', async ({
-	room
-}) => {
+test('G-27-AT-11 (R3-05): a cheer wave at /now pulses its tile in Now’s cheers row', async ({ room }) => {
 	const { guest } = await room.open('theo', { guest: '/', host: '/search', tv: '/tv?ui=next' });
 	const page = guest.page;
 	await page.setViewportSize(PHONE);
 	const seen = await countPulses(page);
-	await page.reload();
-	// Sam is in the line, so the pill's handle opens the drawer at The line, its song card and reactions above it.
-	await page.locator(`${BAR} .handle`).click();
-	await expect(page).toHaveURL(/\/line$/);
-	await expect(page.locator(RX)).toBeVisible();
 	// The wave, loaded after the page's own load (a `?at=` load serves the moment again, without it).
 	const wave = () => room.load('theo', undefined, { reactions: '30' });
-	await wave();
-	// Three seconds of it reach the page (one cheers delta a second).
-	const base = (await seen()).cheers;
-	await expect.poll(async () => (await seen()).cheers - base, { timeout: 15_000 }).toBeGreaterThanOrEqual(3);
-	expect((await seen()).pulses, 'a pulse ran at The line').toBe(0);
-	// The same wave at /now pulses its tile in Now's cheers row (ENC-NGNOW-006 replaced the accordion there).
+	// ENC-NGNOW-006 replaced the accordion there. The drawer's line, where the wave pulsed nothing, is gone
+	// (ENC-NGBE-090): on a phone The line is Now's, so the pulse is this one.
 	await page.goto('/now?at=theo');
 	await expect(page.locator('[data-region="cheers-row"]')).toBeVisible();
 	// The page's own `?at=` load serves the moment again without the wave, and on a slow runner it can land after

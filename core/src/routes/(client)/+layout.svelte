@@ -1,8 +1,7 @@
 <!-- (client) (01 §3, AR-09): the shell, the shared PartyClient, the banner slot, the Toaster, the Now bar (G-18) with
-  the app navigation (G-19), and the drawer it opens with the song card and its reactions (G-27) over The line (G-20).
-  The room controls (H-05) are the card's playback row and the Room row and sheet. ENC-NGF-001: under
-  breakpoint.tablet the page, bar and drawer are PhoneShell; from it, WideShell's canvas (ENC-NGW-001), where the drawer
-  is the Line pane and the side panel (ENC-WIDE-002). This hub keeps what both share. -->
+  the app navigation (G-19). ENC-NGF-001: under breakpoint.tablet the page and bar are PhoneShell, whose bar pushes Now
+  (ENC-NGBE-090: no drawer); from it, WideShell's canvas (ENC-NGW-001), with the Line pane and the side panel
+  (ENC-WIDE-002) holding the song card, On deck and the Room row. This hub keeps what both share. -->
 <script module lang="ts">
 	// vite.config.ts `define`: true in dev and fixture builds only.
 	declare const __ENCORE_FIXTURES__: boolean | undefined;
@@ -16,23 +15,15 @@
 	import PhoneShell from '$lib/client/shell/PhoneShell.svelte';
 	import WideShell from '$lib/client/shell/WideShell.svelte';
 	import PartyNowCard from '$lib/client/drawer/PartyNowCard.svelte';
-	import PartyLine from '$lib/client/drawer/PartyLine.svelte';
 	import PartyRoom from '$lib/client/drawer/PartyRoom.svelte';
 	import PartyDeck, { deckTurnId } from '$lib/client/turn/PartyDeck.svelte';
 	import { partShown, type DrawerPart } from '$lib/client/drawer/snaps';
 	import PartyBecomeHost from '$lib/client/host/PartyBecomeHost.svelte';
 	import PartyTakeHost from '$lib/client/host/PartyTakeHost.svelte';
-	import PartyAddScreen from '$lib/client/room/PartyAddScreen.svelte';
 	import { untrack } from 'svelte';
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import {
-		closeOverlay,
-		openDrawer,
-		openDuetCold,
-		openSheetCold,
-		useLandedUrl
-	} from '$lib/client/shell/history.svelte';
+	import { closeOverlay, openDuetCold, openSheetCold, useLandedUrl } from '$lib/client/shell/history.svelte';
 	import { useBuildReload } from '$lib/client/shell/build-reload';
 	import { usePushTransition } from '$lib/client/shell/push/push';
 	import { cameBack, noteEntry } from '$lib/client/shell/back';
@@ -71,13 +62,6 @@
 	$effect(() => {
 		if (saving) void saveSheet.load();
 	});
-	// G-16: Add all, a sheet on G-13's own URL, loaded the first time it opens (AR-08).
-	const addAllSheet = lazySheet('add-all', () => import('$lib/client/playlists/AddAllSheet.svelte'));
-	const addingAll = $derived(page.state.sheet === 'add-all' ? page.state.playlist : undefined);
-	$effect(() => {
-		if (addingAll) void addAllSheet.load();
-	});
-
 	// G-28: Sing together, and an invite's answer, loaded the first time either opens (AR-08). A cold `/duet/…` renders
 	// Discover with the sheet over it (AR-32).
 	const duetSheet = lazySheet('duet', () => import('$lib/client/duet/DuetSheet.svelte'));
@@ -121,12 +105,11 @@
 		const q = page.url.searchParams;
 		const states = q.getAll('state').flatMap((s) => s.split(','));
 		if (states.includes('cantmake')) openSheetCold('cantmake');
-		// D-32: G-14 and G-16 have no URL of their own, so their fixture states open them on load.
+		// D-32: G-14 has no URL of its own, so its fixture state opens it on load.
 		const list = q.get('list') ?? undefined;
 		const song = q.get('song') ?? undefined;
 		if (states.includes('new-list'))
 			openSheetCold('playlist-name', { ...(list && { playlist: list }), ...(song && { song }) });
-		if (states.includes('add-all') && page.params.id) openSheetCold('add-all', { playlist: page.params.id });
 	});
 
 	// ENC-NGSH-001 (AT-SH-02): Profile and its pages keep the tab that was lit when they were pushed.
@@ -196,14 +179,10 @@
 				layout.panelOpen = true;
 			});
 	});
-	// WIDE decision 9: narrowing with the panel open keeps it open as the drawer, on an entry of its own, unless the
-	// drawer's entry is the one already up (the panel came from it).
+	// Narrowing with the panel open closes it: the phone has no drawer to keep it in (ENC-NGBE-090), and the bar
+	// pushes Now.
 	$effect(() => {
-		if (!wide && layout.panelOpen)
-			untrack(() => {
-				layout.panelOpen = false;
-				if (!page.state.drawer) openDrawer(layout.drawerAt);
-			});
+		if (!wide && layout.panelOpen) untrack(() => (layout.panelOpen = false));
 	});
 	// G-23 (DL-BLD-205): On deck shows only while it has your next turn; otherwise the drawer shows its parts, on the
 	// same entry, and Undo brings it back.
@@ -211,7 +190,7 @@
 	// G-23-AT-04: your turn on stage takes On deck's entry for You're up (G-24), as `turn.you-up` does from anywhere.
 	// On the canvas the band is You're up (ENC-NGW-004): the panel shows the song, and the page stays.
 	$effect(() => {
-		const onDeck = wide ? sided && layout.drawerAt === 'deck' : page.state.drawer === 'deck';
+		const onDeck = wide ? sided && layout.drawerAt === 'deck' : page.route.id === '/(client)/now/deck';
 		const n = party.now;
 		const me = party.me?.singerId;
 		if (!onDeck || !n || !me || (n.singer.singerId !== me && n.partner?.singerId !== me)) return;
@@ -225,7 +204,6 @@
 <svelte:window onpageshow={(e) => void (cameBack(e) && invalidateAll())} />
 
 {#snippet card()}<div data-region="song-card"><PartyNowCard /></div>{/snippet}
-{#snippet line()}<PartyLine />{/snippet}
 {#snippet room()}<PartyRoom />{/snippet}
 {#snippet deck()}<PartyDeck />{/snippet}
 
@@ -242,15 +220,7 @@
 				>{@render children()}</WideShell
 			>
 		{:else}
-			<PhoneShell
-				tab={current}
-				inert={cantMakeOpen || singingUp}
-				partOf={partOf}
-				card={card}
-				line={line}
-				room={room}
-				deck={deck}>{@render children()}</PhoneShell
-			>
+			<PhoneShell tab={current} inert={cantMakeOpen || singingUp}>{@render children()}</PhoneShell>
 			<UpBanner />
 		{/if}
 		{#if songSheet.component && songId}
@@ -264,7 +234,6 @@
 		{/if}
 		<PartyBecomeHost />
 		<PartyTakeHost />
-		<PartyAddScreen />
 		{#if cantMake.component && cantMakeOpen}<cantMake.component onclose={closeOverlay} />{/if}
 		<SingingOverlay />
 	{/if}
@@ -282,8 +251,5 @@
 	{/if}
 	{#if saveSheet.component && saving}
 		{#key saving}<saveSheet.component id={saving} onclose={closeOverlay} />{/key}
-	{/if}
-	{#if addAllSheet.component && addingAll}
-		{#key addingAll}<addAllSheet.component id={addingAll} onclose={closeOverlay} />{/key}
 	{/if}
 </EncShell>

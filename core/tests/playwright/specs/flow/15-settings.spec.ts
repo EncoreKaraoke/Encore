@@ -17,6 +17,7 @@ import type { MeNights, NightRecap } from '$lib/contract/nights';
 import { TEST_HOST_KEY } from '../../world/core';
 import { goOffline, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { ask as openAsk } from '../../world/exits';
 import { en } from '$lib/copy/en';
 import { deviceWords } from '$lib/components/enc/device-words';
 import { t as adminEn } from '$lib/copy/en-admin';
@@ -110,9 +111,11 @@ for (const size of SIZES)
 			await you.click();
 			await expectScreen(page, 'G-29');
 			// ENC-NGSET-011: Phone settings' switches are Profile's own rows now, and Help and about is Profile's door.
+			// ENC-NGYOU-001: under 64em You holds no settings, so Name and colour (Profile's hero) and Account are Profile's.
+			const wide = size.width >= 1024;
 			for (const [from, name, path, id] of [
-				['/you', 'Name and colour', '/you/name', 'G-30'],
-				['/you', 'Account', '/you/account', 'G-31'],
+				wide ? ['/you', 'Name and colour', '/you/name', 'G-30'] : ['/profile', en.you.name.edit, '/you/name', 'G-30'],
+				[wide ? '/you' : '/profile', 'Account', '/you/account', 'G-31'],
 				['/you', 'Your nights', '/you/nights', 'G-33'],
 				['/profile', 'Help and about', '/you/help', 'G-36']
 			] as const)
@@ -167,12 +170,12 @@ for (const size of SIZES)
 			await page.route(`**/api/me/nights/${NIGHT.id}`, (r) => r.fulfill(json(NIGHT)));
 			expect((await page.request.post('/api/me/keep')).ok()).toBe(true);
 
-			await test.step('Account → Log in on other phones: the password sheet', async () => {
+			await test.step('Account → Password: its page', async () => {
 				await page.goto('/you/account');
 				await expectScreen(page, 'G-31');
 				await page
 					.locator('[data-screen="G-31"]')
-					.getByRole('link', { name: new RegExp(`^${said(page, en.you.account.loginElsewhere)}`) })
+					.getByRole('link', { name: new RegExp(`^${en.join.login.password}`) })
 					.click();
 				await expect(page).toHaveURL(/\/you\/account\/password$/);
 				await expectScreen(page, 'G-32');
@@ -293,12 +296,14 @@ for (const size of SIZES)
 				await expect(plate).toContainText('Try another, like Priya B.');
 			});
 
-			await test.step('a free name → Saved, back on You with it', async () => {
+			await test.step('a free name → Saved, back on You (Profile on the canvas) with it', async () => {
 				await field.fill('Sammy');
 				await field.press('Enter');
 				await expect(page.locator(TOAST)).toContainText('Saved. The TV and the line show Sammy now.');
-				await expect(page).toHaveURL(/\/you$/);
-				await expect(page.locator(YOU)).toContainText('Sammy');
+				// ENC-NGSET-015: on the canvas Name and colour is Profile's right side, and Save lands on Profile.
+				const canvas = size.width > 600;
+				await expect(page).toHaveURL(canvas ? /\/profile$/ : /\/you$/);
+				await expect(page.locator(canvas ? '[data-region="profile-hero"]' : YOU)).toContainText('Sammy');
 			});
 		});
 
@@ -309,9 +314,8 @@ for (const size of SIZES)
 			const keep = page.locator('[data-screen="G-31"]').getByRole('switch', { name: said(page, en.you.account.keep) });
 			await keep.click();
 			await expect(keep).toHaveAttribute('aria-checked', 'true');
-			await expect(page.locator('[data-screen="G-31"] [data-region="account-state"]')).toHaveText(
-				said(page, en.you.account.stateKept)
-			);
+			// Kept, Log out and Delete your history show.
+			await expect(page.locator('[data-region="account-exits"] [data-row="logout"]')).toBeVisible();
 		});
 
 		test('G-31 §11 (#4973): a second tap on Keep while it saves is ignored, not the Forget confirm', async ({
@@ -327,16 +331,17 @@ for (const size of SIZES)
 			await page.goto('/you/account');
 			await expectScreen(page, 'G-31');
 			const keep = page.locator('[data-screen="G-31"]').getByRole('switch', { name: said(page, en.you.account.keep) });
-			// Hydrated (G-31 focuses its heading on mount): a click before that sends nothing (#4092).
-			await expect(page.locator('[data-screen="G-31"] h1')).toBeFocused({ timeout: 15_000 });
+			// Hydrated (the page focuses its heading on mount: G-31's, or Profile's on the canvas, ENC-NGSET-015): a click
+			// before that sends nothing (#4092).
+			await expect(page.locator('h1:focus')).toHaveCount(1, { timeout: 15_000 });
 			await keep.click();
 			await expect(keep).toHaveAttribute('aria-busy', 'true');
 			await keep.click();
-			await expect(page.getByRole('alertdialog')).toHaveCount(0);
+			await expect(openAsk(page)).toHaveCount(0);
 			release();
 			await expect(keep).not.toHaveAttribute('aria-busy', 'true');
 			await expect(keep).toHaveAttribute('aria-checked', 'true');
-			await expect(page.getByRole('alertdialog')).toHaveCount(0);
+			await expect(openAsk(page)).toHaveCount(0);
 		});
 
 		test('flow 15: a guest: a room rule, not locked → saved by itself, a quiet tick; locked by a host → Alex is the host', async ({

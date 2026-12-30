@@ -2,8 +2,8 @@
   people (`person.upsert` / `.remove`, keyed by id), in one list: the host, you, then by when each joined, and anyone
   away last. Each row is a navigate row with the C7 chip (slot colour, name, "(you)") over "Host", "Away 12 min" or
   "2 in line", and opens C-11 at `/room/people/{id}`. Only you: the empty card with Show the join code (kept, RoT
-  §3.1.6). Nothing here writes, so under a lock (the C-24 plate) or offline the rows stay links. See
-  docs/FRONTEND.md#c-10-people. -->
+  §3.1.6), which pushes Screens with Add a screen open in its row (ENC-NGSET-090). Nothing here writes, so under a
+  lock (the C-24 plate) or offline the rows stay links. See docs/FRONTEND.md#c-10-people. -->
 <script lang="ts">
 	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import { tick } from 'svelte';
@@ -11,6 +11,7 @@
 	import { party } from '$lib/party/store.svelte';
 	import type { PersonView } from '$lib/party/types';
 	import { openAddScreen } from '$lib/client/shell/history.svelte';
+	import { openLocked } from '$lib/client/host/locked.svelte';
 	import RoomShell from '$lib/client/room/RoomShell.svelte';
 	import { everyoneOf, inLineOf, lineOf } from '$lib/client/room/people';
 	import { Button } from '$lib/components/ui/button';
@@ -26,6 +27,8 @@
 	);
 	const everyone = $derived(everyoneOf(views, meId));
 	const alone = $derived(everyone.length <= 1);
+	// With Screens locked, Show the join code says who locked it here (C-24's toast) and opens nothing.
+	const showCode = () => (party.me?.capabilities.screens === 'locked' ? openLocked('screens') : openAddScreen());
 
 	// "Away 12 min" moves on once a minute (§7).
 	let now = $state(Date.now());
@@ -52,13 +55,13 @@
 	});
 </script>
 
-<!-- Nothing here writes, so the shell's fieldset never turns Show the join code off (C-09 opens offline and locked). -->
+<!-- Nothing here writes, so the shell's fieldset never turns Show the join code off (it says why when it can't open). -->
 <RoomShell title={t.line.everyone} back="/room" control="people" screen="C-10" ownOffline ownLocked>
 	<div class="people" bind:this={page}>
 		{#if alone}
 			<div class="empty" data-region="people-empty">
 				<h3>{k.emptyTitle}</h3>
-				<Button variant="quiet" block onclick={openAddScreen}><Qr aria-hidden="true" />{k.showCode}</Button>
+				<Button variant="quiet" block onclick={showCode}><Qr aria-hidden="true" />{k.showCode}</Button>
 			</div>
 		{/if}
 		<div data-region="people-everyone">

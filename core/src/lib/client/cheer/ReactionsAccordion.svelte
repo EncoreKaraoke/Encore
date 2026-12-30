@@ -108,9 +108,7 @@
 						data-rx={m.id}
 						data-sent={sent === m.id || undefined}
 						data-pulse={pulse === m.id || undefined}
-						aria-label={combo
-							? t.cheer.comboAria(t.cheer.forAria(m.label, name), combo)
-							: t.cheer.forAria(m.label, name)}
+						aria-label={t.cheer.forAria(m.label, name)}
 						disabled={off}
 						{@attach holdToCheer(
 							() => m.id,

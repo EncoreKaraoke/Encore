@@ -1,7 +1,7 @@
 // AT-W-30 (F-12, wide.md "Home shelves"): on the canvas the home has no shelf cog; Profile has a Home shelves row,
 // whose page gives each shelf Show on home (this phone only) and a crate shelf Feature on every phone, which opens
 // Crates. On a real build, previewed, in a room where Sam made Belters and Duets (three ready songs each), so Discover
-// shows them as More crates. Under 64em nothing changes: the ⋯ stays and Profile has no such row.
+// shows them as More crates. Under 64em nothing changes: the cog stays and Profile has no such row.
 import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { readySong } from '../../world/actors';
@@ -33,7 +33,7 @@ async function room(world: World) {
 	return sam;
 }
 
-const cog = (page: Page) => page.locator(`${MORE} button[aria-haspopup="menu"]`);
+const cog = (page: Page) => page.locator(`${MORE} a[data-cog-for]`);
 const shelfRow = (page: Page) => page.getByRole('link', { name: new RegExp(`^${s.title}`) });
 
 test.describe('previewed', () => {
@@ -54,7 +54,8 @@ test.describe('previewed', () => {
 		await shot(sam, 'profile-1180x820');
 		await shelfRow(sam).click();
 		await expect(sam).toHaveURL(/\/profile\/shelves$/);
-		await expect(sam.getByRole('heading', { level: 1, name: s.title })).toBeVisible();
+		// ENC-NGSET-015: on Profile's right side, named by its lit row.
+		await expect(sam.locator('[data-region="settings-split"]').getByRole('region', { name: s.title })).toBeVisible();
 		const page = sam.locator(PAGE);
 		await expect(page.locator('[data-shelf]')).toHaveCount(7);
 		await expect(page.getByRole('switch', { name: s.show })).toHaveCount(7);
@@ -99,7 +100,7 @@ test.describe('previewed', () => {
 		await expect(sam.locator(MORE)).toBeVisible({ timeout: 15_000 });
 	});
 
-	test('AT-W-30: under 64em the crate ⋯ stays and Profile has no Home shelves row', async ({ world }) => {
+	test('AT-W-30: under 64em the crate cog stays and Profile has no Home shelves row', async ({ world }) => {
 		test.setTimeout(240_000);
 		const sam = await room(world);
 		await sam.setViewportSize({ width: 390, height: 844 });

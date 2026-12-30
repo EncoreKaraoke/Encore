@@ -45,7 +45,7 @@ const ops = (cmds: Cmd[], op: string) => cmds.filter((c) => c.op.op === op);
 const items = (page: Page) => page.locator('[role="menu"] [role="menuitem"]');
 
 /** From Discover, the pill opens The line on a phone (Now's); the canvas shows it as its Line pane. Then Mine
- *  ("Mine · 2" on Now, "Mine (2)" in the drawer, "Mine 2" in the wide form). */
+ *  ("Mine · 2" on Now, "Mine 2" in the wide form). */
 async function openMine(page: Page) {
 	await page.goto('/');
 	if ((page.viewportSize()?.width ?? 0) < 600) await page.locator('[data-region="nowbar"] .open').click();
@@ -220,7 +220,8 @@ test.describe('previewed', () => {
 		await rows(sam).nth(0).locator('button.more').click();
 		await sam.getByRole('menuitem', { name: en.line.menuSwap }).click();
 		await expect(sam).toHaveURL(/:\d+\/$/);
-		await expect(toast(sam).getByText(en.toast.mineSwapPick)).toBeVisible();
+		// ENC-NGRM-003: on the phone the swap line says it, and no toast repeats it.
+		await expect(toast(sam).getByText(en.toast.mineSwapPick)).toHaveCount(0);
 		const plate = sam.locator('[data-region="swap-plate"]');
 		await expect(plate).toContainText(title);
 		// A ready song that isn't one of Sam's: its sheet takes the pick's place.
@@ -235,14 +236,15 @@ test.describe('previewed', () => {
 		await sheet.getByRole('button', { name: en.song.swapIn }).click();
 		await expect.poll(() => ops(cmds, 'line.swap').length).toBe(1);
 		await expect(sam.locator(LINE)).toBeVisible();
-		await expect(sam).toHaveURL(/\/line$/);
+		// Back on Now, whose line it is on a phone (ENC-NGBE-090).
+		await expect(sam).toHaveURL(/\/now$/);
 		await expect(toast(sam).getByText(/^Swapped in /)).toBeVisible({ timeout: 10_000 });
 		// Undo puts the old song back in its place, in this page, with no reload (the one-prune batch, #2625).
 		await sam.getByRole('button', { name: 'Undo' }).click();
 		await expect.poll(() => ops(cmds, 'line.undo').length).toBe(1);
 		await sam
 			.locator(LINE)
-			.getByRole('button', { name: en.line.mine(2) })
+			.getByRole('button', { name: en.line.mineN(2) })
 			.click();
 		await expect(rows(sam)).toHaveCount(2, { timeout: 10_000 });
 		await expect(rows(sam).nth(0)).toContainText(title);
