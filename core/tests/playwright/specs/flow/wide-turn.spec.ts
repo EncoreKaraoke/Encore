@@ -206,3 +206,30 @@ test('out of the line, the band at rest offers Get back in; a /turn on the canva
 	await expect(page).toHaveURL(/\/\?at=theo&state=out-of-line$/);
 	await shape(page, 'out');
 });
+
+/** Neither of the band song's two lines is cut to "…". */
+const whole = (page: Page) =>
+	page
+		.locator(`${BAND} .bsong`)
+		.evaluate((el) => [...el.querySelectorAll('b, .st')].every((t) => t.scrollWidth <= t.clientWidth));
+
+test('#6349: out of the line, the song and its status stay whole, one row at 1180 and two at 820', async ({ room }) => {
+	const page = await samWide(room);
+	await page.goto('/?at=theo&state=out-of-line');
+	await shape(page, 'out');
+	const band = page.locator(BAND);
+	const shot = { animations: 'disabled' as const, mask: [band.locator('.bprog')] };
+	// r6 spot-out: the status alone, no singer before it.
+	await expect(band.locator('.st')).toHaveText(/^Out of the line\s·\ssongs kept$/);
+	expect(await whole(page)).toBe(true);
+	const back = band.getByRole('button', { name: 'Get back in' });
+	const top = (sel: string) => band.locator(sel).evaluate((el) => el.getBoundingClientRect().top);
+	expect(Math.abs((await top('.bsong')) - (await top('.bact')))).toBeLessThan(16);
+	await expect(band).toHaveScreenshot('band-out-1180x820.png', shot);
+	// Under 64em, Get back in ends the controls' row: still two rows.
+	await page.setViewportSize({ width: 820, height: 1180 });
+	await expect(back).toBeVisible();
+	expect(Math.abs((await top('.bctl')) - (await top('.bact')))).toBeLessThan(16);
+	expect(await whole(page)).toBe(true);
+	await expect(band).toHaveScreenshot('band-out-820x1180.png', shot);
+});

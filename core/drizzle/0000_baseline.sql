@@ -71,6 +71,7 @@ CREATE TABLE `host_asks` (
 	`singer_id` text NOT NULL,
 	`control` text NOT NULL,
 	`at` integer NOT NULL,
+	`cancelled` integer DEFAULT false NOT NULL,
 	PRIMARY KEY(`room_id`, `singer_id`, `control`),
 	FOREIGN KEY (`room_id`) REFERENCES `rooms`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`singer_id`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE cascade

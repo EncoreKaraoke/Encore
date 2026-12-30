@@ -81,8 +81,13 @@
 			justSang: !!p.justSang
 		})
 	);
+	// Out, the line is your status alone, with no singer before it (r6 spot-out, #6349).
 	const status = $derived(
-		shape === 'singing' ? t.wide.turn.singingLeft(formatClock(p.me.leftSec ?? 0)) : v.line2.lead + v.line2.status
+		shape === 'singing'
+			? t.wide.turn.singingLeft(formatClock(p.me.leftSec ?? 0))
+			: shape === 'out'
+				? v.line2.status
+				: v.line2.lead + v.line2.status
 	);
 	// Now in place's line under the byline: the status alone, the byline naming the singer already.
 	$effect(() => {
@@ -133,6 +138,7 @@
 	class:lit={lit}
 	class:grow={shape === 'up'}
 	class:deck={!!deckId}
+	class:out={shape === 'out'}
 	data-region="band"
 	data-band={asking ? 'ask' : shape}
 >
@@ -304,6 +310,15 @@
 			display: inline-flex;
 		}
 	}
+	/* Out, Get back in takes Range's room and the gaps close up, so the song and its status stay whole (#6349); Range
+	   is on Now. */
+	.out .brng {
+		display: none;
+	}
+	.out:not(.two),
+	.out:not(.two) .bctl {
+		gap: var(--enc-space-sm);
+	}
 	/* Two rows under 64em: the song and ⌃, then Pause · Key · Guide · Clap across. */
 	.two {
 		display: grid;
@@ -352,5 +367,15 @@
 	}
 	.two.deck > :global(.bact) {
 		grid-area: act;
+	}
+	/* Out under 64em (r6 spot-out 820, #6349): Get back in ends the controls' row, so the band keeps its two rows. */
+	.two.out {
+		grid-template-areas: 'song up' 'ctl act';
+	}
+	.two.out > :global(.bact) {
+		grid-area: act;
+	}
+	.two.out .up {
+		justify-self: end;
 	}
 </style>

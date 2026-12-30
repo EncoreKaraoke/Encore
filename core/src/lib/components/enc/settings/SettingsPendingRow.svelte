@@ -18,10 +18,12 @@
 		action: string;
 		onaction: () => void;
 		onexpire?: () => void;
-		/** S-01 §6 (#6335): offline the action is aria-disabled with the connection's reason, and a tap toasts it. */
+		/** #6363: a second way back before `action`, as Cancel beside Take host now at 0:00. */
+		back?: { label: string; onaction: () => void };
+		/** S-01 §6 (#6335): offline the actions are aria-disabled with the connection's reason, and a tap toasts it. */
 		offline?: boolean;
 	}
-	let { label, sub, until, action, onaction, onexpire, offline = false }: Props = $props();
+	let { label, sub, until, action, onaction, onexpire, back, offline = false }: Props = $props();
 	const id = $props.id();
 	const why = kitWords().tapOffline;
 
@@ -46,6 +48,15 @@
 		<span>{label}</span>
 		{#if sub}<span class="t2" aria-live={until === undefined ? undefined : 'off'}>{sub(clock)}</span>{/if}
 	</span>
+	{#if back}
+		<button
+			type="button"
+			class="act"
+			aria-disabled={offline || undefined}
+			aria-describedby={offline ? `${id}-o` : undefined}
+			onclick={offline ? tapOfflineSoon : back.onaction}>{back.label}</button
+		>
+	{/if}
 	<button
 		type="button"
 		class="act"

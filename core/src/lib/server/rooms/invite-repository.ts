@@ -1,7 +1,7 @@
 // Host hand-over invites (D-02, D-40) and the asks a locked control raises (`host_invites`, `host_asks`). The room's
 // own row is rooms/repository.ts; the host handover rules are rooms/handover.ts.
 
-import { and, eq, or } from 'drizzle-orm';
+import { and, eq, gte, or } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { hostAsks, hostInvites } from '../db/schema';
 import { ulid } from '../../contract';
@@ -70,9 +70,49 @@ export class InviteRepository {
 		this.#db
 			.insert(hostAsks)
 			.values({ roomId, singerId, control, at: now })
-			.onConflictDoUpdate({ target: [hostAsks.roomId, hostAsks.singerId, hostAsks.control], set: { at: now } })
+			.onConflictDoUpdate({
+				target: [hostAsks.roomId, hostAsks.singerId, hostAsks.control],
+				set: { at: now, cancelled: false }
+			})
 			.run();
 		return true;
+	}
+
+	/** This person's last ask to take host (#6162), cancelled or not. */
+	hostAsk(roomId: string, singerId: string): { at: number; cancelled: boolean } | null {
+		return (
+			this.#db
+				.select({ at: hostAsks.at, cancelled: hostAsks.cancelled })
+				.from(hostAsks)
+				.where(and(eq(hostAsks.roomId, roomId), eq(hostAsks.singerId, singerId), eq(hostAsks.control, 'host')))
+				.all()[0] ?? null
+		);
+	}
+
+	/** Cancel takes the ask back: it no longer leads to a takeover, and its cooldown stays (no fresh nudge sooner).
+	 *  `drop` removes it, once the takeover it led to is done. */
+	endHostAsk(roomId: string, singerId: string, { drop = false }: { drop?: boolean } = {}): void {
+		const key = and(eq(hostAsks.roomId, roomId), eq(hostAsks.singerId, singerId), eq(hostAsks.control, 'host'));
+		if (drop) this.#db.delete(hostAsks).where(key).run();
+		else this.#db.update(hostAsks).set({ cancelled: true }).where(key).run();
+	}
+
+	/** Whether `from` sent `to` a hand-over invite at or after `since`, whatever came of it: the host answered the ask. */
+	invitedSince(roomId: string, from: string, to: string, since: number): boolean {
+		return (
+			this.#db
+				.select({ id: hostInvites.id })
+				.from(hostInvites)
+				.where(
+					and(
+						eq(hostInvites.roomId, roomId),
+						eq(hostInvites.fromSingerId, from),
+						eq(hostInvites.toSingerId, to),
+						gte(hostInvites.createdAt, since)
+					)
+				)
+				.all().length > 0
+		);
 	}
 
 	inviteById(id: string): InviteRow | null {

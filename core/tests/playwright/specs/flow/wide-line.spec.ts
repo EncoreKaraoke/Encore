@@ -69,6 +69,30 @@ test('AT-W-17: the host has "Last call ◯ Lock ◯" on one row, and ⠿ ⋯ on 
 	await expect.poll(() => sent).toEqual([{ lastCall: true }]);
 });
 
+// #6350 (r6 `.cv .t1`): beside the host's grip and ⋯, at 820 too, every title keeps to one line, cut with "…".
+test('#6350: each Line title is one line beside the grip and ⋯ at 1180 and 820', async ({ world }) => {
+	const page = await world.openPhone('Sam');
+	for (const [w, h] of [
+		[1180, 820],
+		[820, 1180]
+	] as const) {
+		await open(page, '&host=me', w, h);
+		const spread = await pane(page)
+			.locator('[data-line-row] .tx > b')
+			.evaluateAll((els) =>
+				els.map((el) => {
+					const r = document.createRange();
+					r.selectNodeContents(el);
+					const tops = [...r.getClientRects()].map((b) => b.top);
+					return Math.max(...tops) - Math.min(...tops);
+				})
+			);
+		expect(spread.length).toBeGreaterThan(0);
+		// A second line would start a line height (over 16 px) lower.
+		expect(Math.max(...spread)).toBeLessThan(8);
+	}
+});
+
 test('AT-W-18: Last call, the lock and the empty line each say so over the rows', async ({ world }) => {
 	const page = await world.openPhone('Sam');
 	await open(page, '&state=last-call');

@@ -1649,7 +1649,8 @@ wide.md's r6 shots.
   that opens On deck in the side panel); You're up grows it to 7rem with `/turn`'s own
   count (`countdownFor`) and Start now; Singing adds Skip, which asks "End <song>? · It still counts" in the band;
   After says "Nice one" with your cheers tonight; Couldn't play offers Try again, Sing <next> and Pick another; Out is
-  the band at rest with Get back in. The ops are On deck's and `/turn`'s. The you-up notice, On deck turning into
+  the band at rest with Get back in, its status alone ("Out of the line · songs kept", r6 spot-out), with no Range
+  and tighter gaps at 1180 and Get back in on the controls' row under 64em, so the song stays whole (#6349). The ops are On deck's and `/turn`'s. The you-up notice, On deck turning into
   You're up, the Singing overlay and Pick another stay on the page; a `/turn` loaded on the canvas replaces itself
   with `/` and its query, so `/turn` is a phone's only and has no rail or side panel. The server's AR-31 guard has no width, so it is unchanged.
   The Line agrees with the band: both read `myTurnScreen()` (`band-status.svelte.ts`), and while your song is on stage
@@ -1812,9 +1813,12 @@ unit-tested; `hub.ts` the host's.
   - **The host row** when someone else hosts: "{Name} is the host", then "N locked" (or "Everything locked",
     "Nothing locked", and a quiet phone's "Locks lift in N min" on core's clock), and Take host. With no host it is
     a Take host row that takes it at once alone, else opens C-22 (#5279).
-  - **Take host asked** (AT-SET-12, self-ruled): `POST /api/room/host/ask { control: 'host' }` with no toast, then
-    "Asked {Name}" with Cancel in the row. There is no count and no takeover, and Cancel only puts the row back;
-    the 2:00 takeover needs a server rule (#6162).
+  - **Take host asked** (AT-SET-12, #6162; `take-over.ts`): `POST /api/room/host/ask { control: 'host' }` with no
+    toast, then "Asked {Name}" with Cancel in the row. A kept person's phone gets the server's `takeAt` and counts
+    "You can take it in 2:00" down (the server clock's offset applied); at 0:00 the row offers Cancel and Take host
+    now, `POST /api/room/host { takeover: true }` (a later `takeAt` restarts the count; a refusal says Couldn't save
+    and puts the row back). Anyone else's ask shows no count. Cancel `DELETE`s the ask and puts the row back once
+    the server has it; a failed one says Couldn't save and keeps the row. Offline, the row's actions wait (#6363).
   - **The code row:** the room code in the sign face, and Share: the system share sheet with `/join/{code}` on this
     box's own address, else the link copied ("Link copied").
   - **Tonight**, for the host, or for anyone while no one hosts (every control is open then): Start the party while
@@ -1839,7 +1843,8 @@ unit-tested; `hub.ts` the host's.
   (`room-split.ts`): it drops its head, banner and admin door, keeps the C-24 plate and its fieldset, and tells the
   list its title and parent. Under 64em one pane shows at a time: the list's head goes and the right side's back row
   (named Room settings, or Esc) returns to `/room`. A page opened from low in the list starts at the column's top.
-  The phone under 37.5em is unchanged.
+  The two panes (Profile's too) take the whole centre column inside its gutter, not the centre page's 46rem
+  (shell.css, #6348). The phone under 37.5em is unchanged.
 - **Tests:** `probe/enc-ngset-003.spec.ts` (AT-SET-08..13), `probe/enc-ngset-014.spec.ts` (AT-SET-32, AT-SET-33's
   host half) and `unit/lib/client/room-settings.test.ts`.
 
@@ -2734,7 +2739,8 @@ page in `RoomShell` (Back to `/room`), titled Who can do what. The rows and writ
 - **Seven rows over ten controls (AT-SET-21):** Skip, Pause and restart, Key and guide, The line, Change settings,
   Remove people and End the night, each a C13 segmented row. Change settings holds four (`settings`, `screens`,
   `crates`, `phases`); the rest one each. A row reads Host when any of its controls is locked, and setting it locks
-  or unlocks all of them.
+  or unlocks all of them. On the canvas each bar sits at its row's end beside the label, at least 8rem wide (r6
+  spot-hostctl, #6350); the phone keeps it under the label.
 - **Optimistic (C-SET-01):** each tap sends the whole `{ locks, all }`, built on the last one sent, so quick taps on
   two rows both count; a refusal rolls the row back. A polite live region says "Locked {label}" or "Unlocked
   {label}".
@@ -2906,10 +2912,12 @@ C-01 Room settings.
   display size, and Rename takes its natural width. Delete
   playlist is a quiet underlined link (R2-07 to R2-09). With a mouse the grip waits for the row's hover or focus,
   keeping its 44 px, and ⋯ always shows. A mouse drag never swipes (C-ROW-05, G-13-AT-11).
-- **Canvas** (#6047, spot-playlist and spot-playlist-edit): the header is Back, the list's name and ⋯ (Playlist
-  options, a centre page), with the mosaic at a row's art size under it. Edit order's header is Back, which leaves the
-  mode, and "Edit order", with the list's name under it. Options' Rename steps back to the list first, so Save and
-  Back from Rename land on the list, never on Options.
+- **The canvas** (ENC-NGW-010, spot-playlist and spot-playlist-edit): the name is the head's `<h1>` between Back and
+  ⋯, at a pushed page's size, over a small mosaic and the count; a hairline parts the rows across the text width,
+  and the first row never peeks (`SongRow` skips it on the canvas). The header ⋯ pushes Playlist options
+  (`/playlists/[id]/options`), whose Rename steps back to the list first and then pushes G-14's page, so Save and Back
+  from Rename land on the list, never on Options (#6047). Edit order's head is Back and the title Edit order, the name
+  under the mosaic; its Back leaves the mode as Done does.
 
 ### New or rename playlist (G-14)
 
@@ -2933,6 +2941,10 @@ cold load never reopens it. G-12's New playlist opens it new, and G-13's Rename 
 - The draft of a new one is kept for the session.
 - **Parity** (D-32): `?state=new-list` opens it on load over the page, Rename with `&list=<id>`, song mode with
   `&song=<mediaId>`; its pairs load it over Discover, as the prototype's cold `#newlist` draws it.
+- **The canvas** (ENC-NGW-010, spot-playlist-name): `openPlaylistName` pushes a centre page with its own URL,
+  `/playlists/new` or `/playlists/[id]/rename`, the same form (`asPage`) in `EncPushPage`: Back and the title, the
+  field, the ideas, then the primary under them. Create replaces the page's entry with the new list, so Back is the
+  page under it; Save name goes back. Song mode stays the sheet (G-15's own page is ENC-NGW-008).
 - **Song mode** (G-15's New playlist, `openPlaylistNameFor`): the song card under the chips (its art, "Goes in first"
   and the title; the store's song, else the detail's). Create
   makes the list, puts the song in (`PUT …/items { op: 'add' }`), and goes back two entries to the song sheet, or one
@@ -2940,10 +2952,6 @@ cold load never reopens it. G-12's New playlist opens it new, and G-13's Rename 
 - **Tablet and wide** (ENC-WIDE-011; G-15 and G-17's sheets the same): over 37.5em it is a bottom sheet 1.6
   phones wide, centred. From 64em it is the centred 546 px dialog with no grab zone (C-SHT-03), over the side panel
   when that is open, and the panel stays mounted under it.
-- **Canvas** (#6047, spot-playlist-name): `openPlaylistName` pushes a centre page instead, `/playlists/new` or
-  `/playlists/{id}/name` (the same component with `page`), titled by its `<h1>`, the Name and Ideas labels hidden
-  visually. Back is the entry before, else the list or Playlists. Create takes the page's entry for the new list, so
-  Back from it is Playlists. Song mode stays the sheet.
 
 ### Add to playlist (G-15)
 
@@ -3112,6 +3120,8 @@ generated pair no longer runs.
   side's first control, or back on the row it left). Under 64em one pane shows at a time: the list's head goes and the
   right side's back row (named Profile, or Esc) returns to `/profile`. Account's Password page (G-32) opens under
   Account's row as a deeper page. The phone under 37.5em is unchanged. Tests: `probe/enc-ngset-015.spec.ts`.
+- **The stats line** (AT-W-28, NEW-06): on the canvas the hero's name has "23 sung · 6 nights" under it, read once
+  from `GET /api/me/stats`; with nothing sung, or a failed read, there is no line. Tests: `probe/wide-you.spec.ts`.
 - **This phone's own:** the switches write the device store (`device.svelte.ts`, `enc-device`) and nothing reaches
   the box (AR-43), so they work offline and add no history entry. Reduce motion sets `html[data-motion]` at once, and
   `app.html`'s pre-paint script has it from a reload's first paint (AR-44).

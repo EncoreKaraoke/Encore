@@ -3,6 +3,7 @@
 import { test, expect, afterEach } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
+import { PeopleRepository } from '$lib/server/people/repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { HOST_INVITE_MS } from '$lib/server/rooms/invite-repository';
 import { PresenceTracker } from '$lib/server/realtime/presence';
@@ -40,6 +41,8 @@ function installApp() {
 		activeRoomId: rooms.create(T0).id,
 		nights: { closedAt: () => null },
 		singers: new SingerRepository(db),
+		// An ask to take host reads whether this phone is a kept person's (#6162).
+		people: new PeopleRepository(db),
 		presence: new PresenceTracker(),
 		settings: new SettingsRepository(db),
 		state: new AuthoritativeState(),
@@ -72,7 +75,14 @@ const req = (method: string, body?: unknown) =>
 	});
 type Who = { cookies: unknown };
 const call = (fn: (e: never) => Response | Promise<Response>, who: Who, method: string, body?: unknown, id?: string) =>
-	fn(routeEvent({ cookies: who.cookies, request: req(method, body), params: { id: id ?? '' } }) as never);
+	fn(
+		routeEvent({
+			cookies: who.cookies,
+			request: req(method, body),
+			url: new URL(req(method).url),
+			params: { id: id ?? '' }
+		}) as never
+	);
 const json = async (r: Response) => (await r.json()) as { ok: boolean; code?: string; data?: any };
 const eventsTo = (sent: [string, ServerFrame][], id: string) =>
 	sent.filter(([to, f]) => to === id && f.t === 'event').map(([, f]) => (f as Extract<ServerFrame, { t: 'event' }>).e);
