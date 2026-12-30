@@ -1,0 +1,56 @@
+// The lists service's process (#6104): `bun src/server.ts`. Listens on 127.0.0.1:3100 unless ENCORE_LISTS_HOST and
+// ENCORE_LISTS_PORT say otherwise (compose sets the host inside its own network and publishes no port). Nothing
+// calls it yet: core still runs the catalog in process. See docs/arch/06-lists.md.
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { Catalog, type OnStore } from './catalog';
+import { api } from './http';
+import { providersFrom } from './registry';
+import { resolveToken } from './token';
+import type { ListProvider } from './types';
+
+/** Every module in `providers/`, as core's Vite glob finds them. */
+async function providers(): Promise<ListProvider[]> {
+	const dir = join(import.meta.dir, 'providers');
+	const modules: Record<string, { provider?: ListProvider }> = {};
+	for (const file of new Bun.Glob('*.ts').scanSync(dir)) modules[file] = await import(join(dir, file));
+	return providersFrom(modules);
+}
+
+/** Which providers are on, in `providers-on.json` in the data directory, written whole or not at all. */
+function fileStore(dir: string): OnStore {
+	const file = join(dir, 'providers-on.json');
+	return {
+		read: () => {
+			try {
+				return readFileSync(file, 'utf8');
+			} catch {
+				return null;
+			}
+		},
+		write: (body) => {
+			const tmp = `${file}.tmp-${process.pid}`;
+			writeFileSync(tmp, body, { mode: 0o600 });
+			renameSync(tmp, file);
+		}
+	};
+}
+
+const env = process.env;
+const data = resolve(env.ENCORE_LISTS_DATA ?? './data');
+mkdirSync(data, { recursive: true, mode: 0o700 });
+const { token, note } = resolveToken(env);
+const catalog = new Catalog(await providers(), {
+	host: { fetch: (url, init) => fetch(url, init), now: Date.now, env, sleep: (ms) => Bun.sleep(ms) },
+	now: Date.now,
+	on: fileStore(data)
+});
+const hostname = env.ENCORE_LISTS_HOST?.trim() || '127.0.0.1';
+const port = Number(env.ENCORE_LISTS_PORT) || 3100;
+const server = Bun.serve({
+	hostname,
+	port,
+	fetch: api({ catalog, token, allowedHosts: env.ENCORE_ALLOWED_HOSTS, version: env.ENCORE_VERSION ?? 'dev' })
+});
+if (note) console.log(`[lists] ${note}`);
+console.log(`[lists] listening on ${server.hostname}:${server.port}`);

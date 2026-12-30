@@ -4,6 +4,7 @@
 	"type": "module",
 	"description": "Outside curated lists for Encore: provider adapters and the matcher's test (#6104).",
 	"scripts": {
+		"start": "bun src/server.ts",
 		"test": "bun test",
 		"typecheck": "tsc -p tsconfig.json",
 		"lint": "eslint . && prettier --check .",
