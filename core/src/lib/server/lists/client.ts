@@ -3,7 +3,7 @@
 // leaves its outside shelves out and nothing else in the room changes. See docs/arch/06-lists.md.
 import { readFileSync } from 'node:fs';
 import type { AdminListProvider, ListOptions, ListRef, ListShelf, ListShelves } from '../../contract/lists';
-import { shelvesFrom } from '../../../../../lists/src/catalog';
+import { shelvesFrom, type ListAnswer } from '../../../../../lists/src/catalog';
 import type { MatchAnswer } from '../../../../../lists/src/lookups';
 import type { BrowseQuery, ExternalTrack } from '../../../../../lists/src/types';
 
@@ -174,17 +174,22 @@ export class ListsClient {
 		return answers?.length === tracks.length && answers.every(isAnswer) ? answers : null;
 	}
 
-	/** One list and its tracks; null for no such list, `down` when neither the service nor its provider answered. A
-	 *  provider can take a while, so this waits longer than the rest. */
-	async list(id: string): Promise<{ list: ListRef; tracks: ExternalTrack[] } | null | 'down'> {
+	/** One list and its tracks as the catalog answers it (`ListAnswer`): `stale` when the service sent its last good
+	 *  copy, the seconds a provider holds off from its `429`, `down` when neither answered. A provider can take a while,
+	 *  so this waits longer than the rest. */
+	async list(id: string): Promise<ListAnswer> {
 		const r = await this.#call(`/v1/lists/${encodeURIComponent(id)}`, {}, 20_000);
 		if (r?.status === 404) return null;
+		if (r?.status === 429) {
+			const after = Number(r.headers.get('retry-after'));
+			return { retryAfterSec: Number.isInteger(after) && after > 0 ? after : 30 };
+		}
 		if (r?.status !== 200) return 'down';
 		// An answer that isn't JSON, or is past ANSWER_MAX, is no answer.
 		const b = await jsonOf(r);
 		if (isObject(b) && isObject(b.list) && Array.isArray(b.tracks)) {
 			const tracks = (b.tracks as (ExternalTrack & { position?: number })[]).map(({ position: _p, ...t }) => t);
-			return { list: b.list as unknown as ListRef, tracks };
+			return { list: b.list as unknown as ListRef, tracks, ...(b.stale === true ? { stale: true as const } : {}) };
 		}
 		return 'down';
 	}

@@ -77,6 +77,7 @@ export class Catalog {
 		this.#host = new ProviderHost(deps.host, deps.files?.budget);
 		this.#on = deps.on;
 		this.#cache = new TermsCache(deps.now, deps.files?.cache);
+		this.#cache.prune(providers.map((p) => p.info));
 	}
 
 	#onIds(): Set<string> {

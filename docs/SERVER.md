@@ -2873,8 +2873,10 @@ library check, and the song a match becomes, are core's `src/lib/server/lists/`.
 - **The probes' provider.** A fixture build with `ENCORE_FIXTURES=1` also offers `fixture`
   (`dev/fixture-list-provider.ts`), which answers with no network. A plain build has no such module.
 - **`GET /api/lists/{provider}:{key}`** (joined): `ListDetail`, each track `matched` (with `song`), `miss` or
-  `pending`. `matching` says lookups are still running, so ask again. An unknown list, or one whose provider is off,
-  is `404`; a provider that didn't answer is `503 provider_down` with `Retry-After: 30`.
+  `pending`. `matching` says lookups are still running, so ask again. `stale: true` marks a `persist` provider's
+  last good copy, served while it can't answer. An unknown list, or one whose provider is off, is `404`; a provider
+  that didn't answer is `503 provider_down` with `Retry-After: 30`, and one holding off (its own `429`, or a spent
+  month budget) is the same `503` with its own `Retry-After`. This route's `429` stays the singer's own search limit.
 - The guest routes that may ask a provider (browse, shelves, a list) count against song search's online limit (20 in
   10 s per singer, `429 rate_limited`).
 - **Not yet:** the Discover shelves, the party setting's controls and the admin switches (UI, behind the design flow).
@@ -2912,7 +2914,9 @@ library check, and the song a match becomes, are core's `src/lib/server/lists/`.
 - **Its files**, in its data directory, all `0600`, each JSON written whole: `providers-on.json` at once, and a
   second after the last change (and on `SIGTERM`/`SIGINT`) `matches.json` (the lookup answers), `lists-cache.json`
   (only the `persist` providers' lists) and `budget.json` (each provider's month count). One that doesn't parse
-  reads as empty, and one that can't be written is logged by name and tried again on the next change.
+  reads as empty, and one that can't be written is logged by name and tried again on the next change. At start,
+  `lists-cache.json` loses every provider no longer shipped or no longer `persist`, and every entry past its
+  `staleSec`.
 - **Bodies:** the server reads at most 64 KiB of any request. The on/off route refuses more than 1 KiB and the
   match route more than 64 KiB, with `413 payload_too_large`. Core reads at most 2 MB of any answer, and one past
   that is no answer.

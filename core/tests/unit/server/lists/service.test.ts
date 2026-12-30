@@ -167,7 +167,7 @@ test('the library first: a song already here is matched with no lookup; a Spotif
 	const { lists, looked } = box({ songs: [here, spotify] });
 	lists.setOn('deezer', true);
 	const d = await lists.detail('deezer:chart:0', 'maya');
-	if (!d || d === 'down') throw new Error('no detail');
+	if (!d || d === 'down' || 'retryAfterSec' in d) throw new Error('no detail');
 	expect(d.list.attribution.text).toBe('Deezer');
 	expect(d.tracks.map((t) => [t.title, t.state])).toEqual([
 		['GO!', 'pending'],
@@ -200,13 +200,33 @@ test('one strict lookup: only a top hit with the same title, artist and length m
 	await lists.detail('deezer:chart:0', 'maya');
 	await lists.matched();
 	const d = await lists.detail('deezer:chart:0', 'maya');
-	if (!d || d === 'down') throw new Error('no detail');
+	if (!d || d === 'down' || 'retryAfterSec' in d) throw new Error('no detail');
 	expect(d.tracks.map((t) => t.state)).toEqual(['matched', 'miss']);
 	expect(d.matching).toBe(false);
 	expect(d.tracks[1]!.song).toBeUndefined();
 	expect(upserted).toHaveLength(1);
 	expect(app.mediaById.get(upserted[0]!)).toMatchObject({ source: 'youtube', sourceRef: 'yt-go' });
 	expect(d.tracks[0]!.song).toMatchObject({ id: upserted[0], title: 'GO!' });
+});
+
+test('in process too, a persist provider that is down gives its last good copy marked stale, then down', async () => {
+	let up = true;
+	const chart = { payload: { recordings: [{ track_name: 'Made Up', artist_name: 'Nobody' }] } };
+	const { lists, tick } = box({
+		providers: [listenbrainz],
+		fetchReply: (u) =>
+			up && u.hostname === 'api.listenbrainz.org' ? Response.json(chart) : new Response('', { status: 503 })
+	});
+	lists.setOn('listenbrainz', true);
+	expect(await lists.detail('listenbrainz:chart:week', 'maya')).not.toHaveProperty('stale');
+	up = false;
+	tick(7 * 3_600_000);
+	expect(await lists.detail('listenbrainz:chart:week', 'maya')).toMatchObject({
+		tracks: [{ title: 'Made Up' }],
+		stale: true
+	});
+	tick(7 * DAY);
+	expect(await lists.detail('listenbrainz:chart:week', 'maya')).toBe('down');
 });
 
 test('a lookup is kept 30 days, a failed one not at all; an old row is cleared by the next write', async () => {
@@ -301,7 +321,7 @@ test('a fourth provider is one module: found by the registry, switched by admin,
 		}
 	]);
 	const d = await lists.detail('fourth:mix:1', 'maya');
-	if (!d || d === 'down') throw new Error('no detail');
+	if (!d || d === 'down' || 'retryAfterSec' in d) throw new Error('no detail');
 	expect(d.tracks.map((t) => t.state)).toEqual(['matched']);
 	expect(asked.every((u) => new URL(u).hostname === 'api.fourth.test')).toBe(true);
 	expect(() => providersFrom({ a: { provider: fourth.provider }, b: { provider: fourth.provider } })).toThrow(
@@ -317,7 +337,7 @@ test('a persist: false list never reaches disk: its titles and artists are in no
 	await lists.detail('fourth:mix:1', 'maya');
 	await lists.matched();
 	const d = await lists.detail('fourth:mix:1', 'maya');
-	if (!d || d === 'down') throw new Error('no detail');
+	if (!d || d === 'down' || 'retryAfterSec' in d) throw new Error('no detail');
 	expect(d.tracks.map((t) => t.state)).toEqual(['miss']);
 	expect(looked).toHaveLength(1);
 	const sqlite = (app.db as unknown as { $client: { query(s: string): { all(): Record<string, unknown>[] } } }).$client;
@@ -343,7 +363,7 @@ test("one provider's 429 leaves the others answering while it backs off, not ask
 	const before = deezerAsked();
 	// While Deezer backs off it is not asked again, and Fourth's list still comes in full.
 	const d = await lists.detail('fourth:mix:1', 'maya');
-	if (!d || d === 'down') throw new Error('no detail');
+	if (!d || d === 'down' || 'retryAfterSec' in d) throw new Error('no detail');
 	expect(d.tracks).toHaveLength(1);
 	await lists.browse({ limit: 10 });
 	expect(deezerAsked()).toBe(before);
