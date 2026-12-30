@@ -25,7 +25,7 @@ afterEach(() => {
 	delete (globalThis as Record<PropertyKey, unknown>)[APP_KEY];
 });
 
-function install(status = 200) {
+function install(status = 200, headers: Record<string, string> = {}) {
 	const db = seedRows(migratedDb(), { rooms: ['room-1'] });
 	const app = {
 		db,
@@ -48,7 +48,7 @@ function install(status = 200) {
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
 	const providers: ListProvider[] = [fourth.provider];
 	listsOf(app as unknown as ListsDeps, () => providers, {
-		fetch: async () => (status === 200 ? Response.json(fourth.REPLY) : new Response('', { status })),
+		fetch: async () => (status === 200 ? Response.json(fourth.REPLY) : new Response('', { status, headers })),
 		now: () => NOW,
 		env: {},
 		sleep: async () => {}
@@ -170,5 +170,16 @@ test('detail: a list is its tracks; an unknown one is 404; a provider that is do
 	const res = await at('fourth:mix:1');
 	expect(res.status).toBe(503);
 	expect(res.headers.get('retry-after')).toBe('30');
+	expect(await json(res)).toEqual({ ok: false, code: 'provider_down', retryable: true });
+});
+
+test('detail: a provider holding off is the same 503, with its own Retry-After rather than 30 s', async () => {
+	const held = install(429, { 'retry-after': '7' });
+	await listsOf(held.app as unknown as ListsDeps).setOn('fourth', true);
+	const res = await detail(
+		event('/api/lists/fourth:mix:1', guest, { params: { id: 'fourth:mix:1' }, route: '/api/lists/[id]' })
+	);
+	expect(res.status).toBe(503);
+	expect(res.headers.get('retry-after')).toBe('7');
 	expect(await json(res)).toEqual({ ok: false, code: 'provider_down', retryable: true });
 });

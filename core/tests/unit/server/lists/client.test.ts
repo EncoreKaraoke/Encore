@@ -110,15 +110,39 @@ test('no token yet, a wrong one, a dead service or a bad URL: no outside lists, 
 	expect(new Set(calls.map((r) => r.headers.get('authorization')))).toEqual(new Set([`Bearer ${'x'.repeat(32)}`]));
 });
 
-test("a provider holding off (the service's 429) reads as down, as a dead one does", async () => {
-	const held = (async () =>
-		Response.json(
-			{ error: { code: 'rate_limited' } },
-			{ status: 429, headers: { 'retry-after': '7' } }
-		)) as unknown as typeof fetch;
-	expect(await new ListsClient('http://lists:3100', { ENCORE_LISTS_TOKEN: TOKEN }, held).list('fourth:mix:1')).toBe(
-		'down'
+test("a provider holding off (the service's 429) is its own Retry-After, else 30 s", async () => {
+	const held = (after: string | null) =>
+		(async () =>
+			Response.json(
+				{ error: { code: 'rate_limited' } },
+				{ status: 429, headers: after === null ? {} : { 'retry-after': after } }
+			)) as unknown as typeof fetch;
+	const list = (after: string | null) =>
+		new ListsClient('http://lists:3100', { ENCORE_LISTS_TOKEN: TOKEN }, held(after)).list('fourth:mix:1');
+	expect(await list('7')).toEqual({ retryAfterSec: 7 });
+	for (const bad of [null, '', 'soon', '-1', '1.5'])
+		expect(await list(bad), String(bad)).toEqual({ retryAfterSec: 30 });
+});
+
+test("the service's last good copy comes through marked stale, and a fresh one is not", async () => {
+	const { fetchFn } = service();
+	const staleFetch = (async (url: URL | string, init?: RequestInit) => {
+		const r = await fetchFn(url, init);
+		if (!new URL(url).pathname.startsWith('/v1/lists/')) return r;
+		return Response.json({ ...((await r.json()) as object), stale: true });
+	}) as typeof fetch;
+	const env = { ENCORE_LISTS_TOKEN: TOKEN };
+	await new ListsClient('http://lists:3100', env, fetchFn).setOn('fourth', true);
+	const old = await new RemoteListsService(appWith().app, new ListsClient('http://lists:3100', env, staleFetch)).detail(
+		'fourth:mix:1',
+		'maya'
 	);
+	expect(old).toMatchObject({ list: { id: 'fourth:mix:1' }, stale: true });
+	const now = await new RemoteListsService(appWith().app, new ListsClient('http://lists:3100', env, fetchFn)).detail(
+		'fourth:mix:1',
+		'maya'
+	);
+	expect(now).not.toHaveProperty('stale');
 });
 
 test("the service's token file, read when it appears and again after a 401", async () => {
@@ -144,13 +168,13 @@ test('a list over the service: pending while it looks up, then its hit made one 
 	const { app, upserted } = appWith();
 	const lists = new RemoteListsService(app, client);
 	const first = await lists.detail('fourth:mix:1', 'maya');
-	if (!first || first === 'down') throw new Error('no detail');
+	if (!first || first === 'down' || 'retryAfterSec' in first) throw new Error('no detail');
 	expect(first.tracks.map((t) => t.state)).toEqual(['pending']);
 	expect(first.matching).toBe(true);
 	await lookups.idle();
 	for (let i = 0; i < 2; i++) {
 		const d = await lists.detail('fourth:mix:1', 'maya');
-		if (!d || d === 'down') throw new Error('no detail');
+		if (!d || d === 'down' || 'retryAfterSec' in d) throw new Error('no detail');
 		expect(d.tracks[0]).toMatchObject({ state: 'matched', song: { title: 'Plastic Love' } });
 		expect(d.matching).toBe(false);
 	}
@@ -161,7 +185,7 @@ test('a list over the service: pending while it looks up, then its hit made one 
 	const here = { ...upserted[0]!, id: 'm-here', sourceRef: 'own' };
 	const mine = appWith([here]);
 	const d = await new RemoteListsService(mine.app, client).detail('fourth:mix:1', 'maya');
-	if (!d || d === 'down') throw new Error('no detail');
+	if (!d || d === 'down' || 'retryAfterSec' in d) throw new Error('no detail');
 	expect(d.tracks[0]!.song).toMatchObject({ id: 'm-here' });
 	expect(looked).toHaveLength(1);
 });

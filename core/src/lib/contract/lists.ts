@@ -59,4 +59,6 @@ export interface ListDetail {
 	tracks: ListTrack[];
 	/** True while some tracks are still `pending`: ask again. */
 	matching: boolean;
+	/** The provider's last good copy, served while it can't answer (only where its terms allow keeping one). */
+	stale?: true;
 }

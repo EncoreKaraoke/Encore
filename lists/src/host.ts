@@ -214,6 +214,28 @@ export class TermsCache<T> {
 		this.#loaded = doc && typeof doc === 'object' ? { ...(doc as Record<string, unknown>) } : {};
 	}
 
+	/** At start: the file keeps only live `persist` providers' entries still within their terms. Anything else (a
+	 *  provider removed, or whose terms no longer say `persist`, or an entry past `staleSec`) goes now, not when asked. */
+	prune(infos: ProviderInfo[]): void {
+		const byId = new Map(infos.map((i) => [i.id, i]));
+		const now = this.#now();
+		let changed = false;
+		for (const [id, saved] of Object.entries(this.#loaded)) {
+			const info = byId.get(id);
+			const kept =
+				info?.terms.persist && Array.isArray(saved)
+					? saved.filter(
+							(p) => Array.isArray(p) && typeof p[0] === 'string' && isEntry(p[1]) && now - p[1].at < keepMs(info)
+						)
+					: undefined;
+			if (kept && kept.length === (saved as unknown[]).length) continue;
+			changed = true;
+			if (kept?.length) this.#loaded[id] = kept;
+			else delete this.#loaded[id];
+		}
+		if (changed) this.#save();
+	}
+
 	#map(info: ProviderInfo): Map<string, Entry<T>> {
 		let m = this.#byProvider.get(info.id);
 		if (m) return m;

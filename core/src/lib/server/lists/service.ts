@@ -23,6 +23,11 @@ import { ListsClient } from './client';
 import { matchAll, type AskMatches } from './matcher';
 import { allProviders } from './registry';
 
+/** One list matched (`stale` when it is the provider's last good copy), null for no such list or its provider off,
+ *  `down` when the provider didn't answer and nothing of it is kept, or the seconds until a provider holding off
+ *  answers again. */
+export type ListDetailAnswer = ListDetail | null | 'down' | { retryAfterSec: number };
+
 /** What the service reads of the app: the catalog's view of songs, the settings row, and the song search. */
 export type ListsDeps = CatalogDeps & Pick<EncoreApp, 'media' | 'settings' | 'ytmusic'>;
 
@@ -66,9 +71,8 @@ export class ListsService {
 		return this.#catalog.shelves(picked, limit);
 	}
 
-	/** One list with its tracks matched for `viewer`; null for no such list (or its provider is off); `down` when the
-	 *  provider didn't answer and nothing of it is kept. */
-	async detail(id: string, viewer: string): Promise<ListDetail | null | 'down'> {
+	/** One list with its tracks matched for `viewer` (`ListDetailAnswer`). */
+	async detail(id: string, viewer: string): Promise<ListDetailAnswer> {
 		const ask: AskMatches = async (tracks) => tracks.map((t) => this.#lookups.answer(t));
 		return detailOf(this.#app, ask, await this.#catalog.list(id), viewer);
 	}
@@ -95,7 +99,7 @@ export class RemoteListsService {
 	options = () => this.#client.options();
 	shelves = (picked: ListShelves, limit: number) => this.#client.shelves(picked, limit);
 
-	async detail(id: string, viewer: string): Promise<ListDetail | null | 'down'> {
+	async detail(id: string, viewer: string): Promise<ListDetailAnswer> {
 		return detailOf(this.#app, (tracks) => this.#client.match(tracks), await this.#client.list(id), viewer);
 	}
 
@@ -111,10 +115,8 @@ async function detailOf(
 	ask: AskMatches,
 	fetched: ListAnswer,
 	viewer: string
-): Promise<ListDetail | null | 'down'> {
-	if (!fetched || fetched === 'down') return fetched;
-	// A provider holding off reads as down to a phone: the list route's 503 already says when to ask again.
-	if ('retryAfterSec' in fetched) return 'down';
+): Promise<ListDetailAnswer> {
+	if (!fetched || fetched === 'down' || 'retryAfterSec' in fetched) return fetched;
 	// Only a song the box can make is a match: a Spotify row is metadata only.
 	const library = libraryFor(app, viewer).filter((x) => x.source === 'youtube' || x.source === 'local');
 	const states = await matchAll(app, library, fetched.tracks, ask);
@@ -130,7 +132,12 @@ async function detailOf(
 			...(s.state === 'matched' ? { song: songIn(app, s.media) } : {})
 		};
 	});
-	return { list: fetched.list, tracks, matching: tracks.some((t) => t.state === 'pending') };
+	return {
+		list: fetched.list,
+		tracks,
+		matching: tracks.some((t) => t.state === 'pending'),
+		...(fetched.stale ? { stale: true as const } : {})
+	};
 }
 
 const live: HostDeps = {

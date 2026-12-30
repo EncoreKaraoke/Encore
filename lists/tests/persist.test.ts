@@ -189,6 +189,36 @@ test('entries a provider whose terms no longer say persist left on disk are not 
 	expect(Object.keys(onDisk(f))).toEqual(['kept']);
 });
 
+test('at start the file loses every provider removed or no longer persist, and every entry past staleSec', () => {
+	const f = fresh('cache.json');
+	const entry = (at: number) => ({ at, bytes: 3, value: 'v' });
+	writeFileSync(
+		f,
+		JSON.stringify({
+			kept: [
+				['fresh', entry(T0)],
+				['old', entry(T0 - 180_000)]
+			],
+			plain: [['k', entry(T0)]],
+			gone: [['k', entry(T0)]],
+			junk: 'x'
+		})
+	);
+	const file = jsonFile(f);
+	const c = new TermsCache<string>(() => T0, file);
+	c.prune([KEPT, PLAIN]);
+	file.flush();
+	expect(onDisk(f)).toEqual({ kept: [['fresh', entry(T0)]] });
+	expect(c.stale(KEPT, 'fresh')).toBe('v');
+
+	// Nothing to prune: nothing is written.
+	const clean = jsonFile(f);
+	new TermsCache<string>(() => T0, clean).prune([KEPT, PLAIN]);
+	writeFileSync(f, '"untouched"');
+	clean.flush();
+	expect(onDisk(f) as unknown).toBe('untouched');
+});
+
 const LIST: ProviderList = { key: 'top', kind: 'chart', title: 'Top', sourceUrl: 'https://fake.test/top' };
 const TRACKS = [
 	{ title: 'Song', artist: 'Band', sourceUrl: 'https://fake.test/t/1' },
@@ -281,9 +311,14 @@ test('across a restart the service still has the stale copy to give; a provider 
 
 	clock.now += 61_000;
 	kept.state.fail = plain.state.fail = new ProviderError('down');
-	const restarted = catalog([kept.p, plain.p], clock, files());
+	// A provider this build no longer ships left entries behind: the restart drops them.
+	writeFileSync(cache, JSON.stringify({ ...onDisk(cache), gone: [['k', { at: T0, bytes: 3, value: 'v' }]] }));
+	const after = files();
+	const restarted = catalog([kept.p, plain.p], clock, after);
 	expect(await restarted.list('keeps:top')).toMatchObject({ stale: true, tracks: TRACKS });
 	expect(await restarted.list('plain:top')).toBe('down');
+	after.cache.flush();
+	expect(Object.keys(onDisk(cache))).toEqual(['keeps']);
 });
 
 const TOKEN = 'a-long-enough-test-token-0123456789';
