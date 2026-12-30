@@ -74,4 +74,8 @@
 		scrollbar-width: thin;
 	}
 	/* The Line's first row clears the chevron (TheLine `wide`). */
+	/* r6 `.cv .t1` (#6350): a title keeps to one line beside its grip and ⋯, cut with "…". */
+	.pbody :global(.tx b) {
+		white-space: nowrap;
+	}
 </style>

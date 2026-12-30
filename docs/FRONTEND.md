@@ -2730,7 +2730,8 @@ page in `RoomShell` (Back to `/room`), titled Who can do what. The rows and writ
 - **Seven rows over ten controls (AT-SET-21):** Skip, Pause and restart, Key and guide, The line, Change settings,
   Remove people and End the night, each a C13 segmented row. Change settings holds four (`settings`, `screens`,
   `crates`, `phases`); the rest one each. A row reads Host when any of its controls is locked, and setting it locks
-  or unlocks all of them.
+  or unlocks all of them. On the canvas each bar sits at its row's end beside the label, at least 8rem wide (r6
+  spot-hostctl, #6350); the phone keeps it under the label.
 - **Optimistic (C-SET-01):** each tap sends the whole `{ locks, all }`, built on the last one sent, so quick taps on
   two rows both count; a refusal rolls the row back. A polite live region says "Locked {label}" or "Unlocked
   {label}".
