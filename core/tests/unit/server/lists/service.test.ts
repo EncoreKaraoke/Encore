@@ -6,12 +6,11 @@ import { test, expect } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { migratedDb } from '$lib/server/db/test-db';
-import { trackMatches } from '$lib/server/db/schema';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
-import { TrackMatches } from '$lib/server/lists/track-matches-repository';
 import { EMPTY_SONG_PROFILE, type Media } from '$lib/contract';
 import type { SearchResult } from '$lib/server/media/resolver';
 import type { HostDeps } from '$lists/src/host';
+import { memoryStore } from '$lists/src/lookups';
 import { libraryMatch } from '$lib/server/lists/matcher';
 import { trackKey } from '$lists/src/match';
 import { providersFrom } from '$lib/server/lists/registry';
@@ -70,7 +69,6 @@ function box({
 	const app = {
 		db,
 		settings: new SettingsRepository(db),
-		trackMatches: new TrackMatches(db),
 		mediaById: new Map(songs.map((m) => [m.id, m])),
 		media: { upsert: (m: Media) => void upserted.push(m.id) },
 		pendingDeletes: new Set<string>(),
@@ -97,8 +95,9 @@ function box({
 		env,
 		sleep: async (ms) => void (now += ms)
 	};
-	const lists = new ListsService(app as unknown as ListsDeps, providers, host);
-	return { app, lists, asked, looked, upserted, tick: (ms: number) => (now += ms) };
+	const kept = memoryStore();
+	const lists = new ListsService(app as unknown as ListsDeps, providers, host, kept);
+	return { app, lists, kept: kept.rows, asked, looked, upserted, tick: (ms: number) => (now += ms) };
 }
 
 test('every provider is off on a fresh box: admin lists each with its key state, and browse asks no one', async () => {
@@ -212,7 +211,7 @@ test('one strict lookup: only a top hit with the same title, artist and length m
 
 test('a lookup is kept 30 days, a failed one not at all; an old row is cleared by the next write', async () => {
 	let fail = true;
-	const { app, lists, looked, tick } = box({
+	const { app, lists, kept, looked, tick } = box({
 		hits: () => {
 			if (fail) throw new Error('offline');
 			return [];
@@ -221,21 +220,14 @@ test('a lookup is kept 30 days, a failed one not at all; an old row is cleared b
 	lists.setOn('deezer', true);
 	await lists.detail('deezer:chart:0', 'maya');
 	await lists.matched();
-	expect(app.db.select().from(trackMatches).all()).toEqual([]);
+	expect(kept.size).toBe(0);
 	fail = false;
 	await lists.detail('deezer:chart:0', 'maya');
 	await lists.matched();
-	expect(
-		app.db
-			.select()
-			.from(trackMatches)
-			.all()
-			.map((r) => r.state)
-	).toEqual(['miss', 'miss']);
-	// Deezer allows no local copy: a row's key is a digest, and no provider's artist or title is on disk.
-	const rows = app.db.select().from(trackMatches).all();
-	expect(rows.every((r) => /^[0-9a-f]{64}$/.test(r.trackKey))).toBe(true);
-	expect(JSON.stringify(rows)).not.toMatch(/cortis|golden/i);
+	expect([...kept.values()].map((r) => r.state)).toEqual(['miss', 'miss']);
+	// Deezer allows no local copy: a row's key is a digest, and no provider's artist or title is kept.
+	expect([...kept.keys()].every((k) => /^[0-9a-f]{64}$/.test(k))).toBe(true);
+	expect(JSON.stringify([...kept])).not.toMatch(/cortis|golden/i);
 	const asked = looked.length;
 	tick(29 * DAY);
 	await lists.detail('deezer:chart:0', 'maya');
@@ -245,13 +237,7 @@ test('a lookup is kept 30 days, a failed one not at all; an old row is cleared b
 	await lists.detail('deezer:chart:0', 'maya');
 	await lists.matched();
 	expect(looked).toHaveLength(asked + 2);
-	expect(
-		app.db
-			.select()
-			.from(trackMatches)
-			.all()
-			.every((r) => r.matchedAt === app.now())
-	).toBe(true);
+	expect([...kept.values()].every((r) => r.at === app.now())).toBe(true);
 });
 
 test('MBID wins in the library; an artist joined in full matches, another artist never', () => {
@@ -326,7 +312,7 @@ test('a fourth provider is one module: found by the registry, switched by admin,
 
 test('a persist: false list never reaches disk: its titles and artists are in no table, only the lookup hash', async () => {
 	// No library song and no top hit: the lookup is a miss, which is still kept (by hash) 30 days.
-	const { app, lists, looked } = box({ providers: [fourth.provider] });
+	const { app, lists, kept, looked } = box({ providers: [fourth.provider] });
 	lists.setOn('fourth', true);
 	await lists.detail('fourth:mix:1', 'maya');
 	await lists.matched();
@@ -338,7 +324,8 @@ test('a persist: false list never reaches disk: its titles and artists are in no
 	const tables = sqlite.query("SELECT name FROM sqlite_master WHERE type = 'table'").all();
 	const disk = JSON.stringify(tables.map((t) => sqlite.query(`SELECT * FROM "${String(t.name)}"`).all()));
 	for (const s of ['Fourth mix', 'Plastic Love', 'Mariya Takeuchi', 'fourth.test']) expect(disk).not.toContain(s);
-	expect(app.db.select().from(trackMatches).all()).toHaveLength(1);
+	expect([...kept.keys()]).toHaveLength(1);
+	expect(JSON.stringify([...kept])).not.toMatch(/fourth|plastic|mariya/i);
 });
 
 test("one provider's 429 leaves the others answering while it backs off, not asked again", async () => {

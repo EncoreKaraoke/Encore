@@ -957,25 +957,6 @@ export const searchLog = sqliteTable(
 	})
 );
 
-// #6103: what one YouTube Music lookup made of an outside list's track, so the same track is never looked up twice in
-// 30 days. Encore's own data, not a provider's: `track_key` is a SHA-256 of the track's normalised artist, title and
-// length bucket, so no provider's track names are copied to disk.
-// A library match is never stored (the library is checked first, every time). See docs/SERVER.md#outside-lists.
-export const trackMatches = sqliteTable(
-	'track_matches',
-	{
-		trackKey: text('track_key').primaryKey(),
-		state: text('state', { enum: ['matched', 'miss'] }).notNull(),
-		// Set with `matched`: the origin a song is made from, as `media.source` / `media.source_ref`.
-		source: text('source', { enum: ['youtube'] }),
-		sourceRef: text('source_ref'),
-		matchedAt: integer('matched_at').notNull()
-	},
-	(t) => ({
-		byMatchedAt: index('track_matches_matched_at_idx').on(t.matchedAt)
-	})
-);
-
 /** `media.play_count` is the lifetime total and drives LRU retention; this answers WHEN, which a counter cannot and `queue_entries` cannot either, being wiped every flush. Deliberately no `singer_id`. */
 export const plays = sqliteTable(
 	'plays',

@@ -2,7 +2,8 @@
 // off until it is turned on; a list comes back with its tracks unmatched; a dead provider is a retryable 503.
 import { expect, test } from 'bun:test';
 import { Catalog } from '../src/catalog';
-import { api, PUT_BODY_MAX } from '../src/http';
+import { api, MATCH_BODY_MAX, MATCH_MAX, PUT_BODY_MAX } from '../src/http';
+import { Lookups, memoryStore, type Search } from '../src/lookups';
 import { ProviderError, type ListProvider, type ProviderList } from '../src/types';
 
 const TOKEN = 'a-long-enough-test-token-0123456789';
@@ -36,6 +37,12 @@ const fake: ListProvider = {
 	}
 };
 
+/** YouTube Music as the lookups see it: "Band Song" has its own top hit, anything else a cover. */
+const search: Search = async (q) =>
+	q === 'Band Song'
+		? [{ source: 'youtube', sourceRef: 'yt-song', title: 'Song', artist: 'Band', durationSec: 201 }]
+		: [{ source: 'youtube', sourceRef: 'yt-cover', title: `${q} (cover)`, artist: 'Someone', durationSec: 200 }];
+
 function service(onJson: string | null = null) {
 	let stored = onJson;
 	const catalog = new Catalog([fake], {
@@ -43,14 +50,15 @@ function service(onJson: string | null = null) {
 		now: Date.now,
 		on: { read: () => stored, write: (j) => void (stored = j) }
 	});
-	const call = api({ catalog, token: TOKEN, allowedHosts: 'box.example', version: 'test' });
+	const lookups = new Lookups({ search, now: Date.now, store: memoryStore() });
+	const call = api({ catalog, lookups, token: TOKEN, allowedHosts: 'box.example', version: 'test' });
 	const req = (path: string, init: RequestInit & { host?: string } = {}) => {
 		const headers = new Headers(init.headers);
 		headers.set('host', init.host ?? '127.0.0.1:3100');
 		if (!headers.has('authorization')) headers.set('authorization', `Bearer ${TOKEN}`);
 		return call(new Request(`http://127.0.0.1:3100${path}`, { ...init, headers }));
 	};
-	return { req, stored: () => stored };
+	return { req, stored: () => stored, lookups };
 }
 
 const body = async (r: Response) => (await r.json()) as Record<string, unknown>;
@@ -155,4 +163,47 @@ test('lists and one list, its tracks as the provider has them; a dead provider i
 	expect(down.status).toBe(503);
 	expect(down.headers.get('retry-after')).toBe('30');
 	expect(await body(down)).toEqual({ error: { code: 'provider_down' } });
+});
+
+test('match: each track pending until its one lookup is done, then its strict answer; the ask is checked', async () => {
+	const { req, lookups } = service();
+	const match = (b: unknown, headers: Record<string, string> = {}) =>
+		req('/v1/match', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json', ...headers },
+			body: typeof b === 'string' ? b : JSON.stringify(b)
+		});
+	const tracks = [
+		{ title: 'Song', artist: 'Band', durationSec: 200 },
+		{ title: 'Other', artist: 'Band' }
+	];
+	expect(await body(await match({ tracks }))).toEqual({ answers: [{ state: 'pending' }, { state: 'pending' }] });
+	await lookups.idle();
+	expect(await body(await match({ tracks }))).toEqual({
+		answers: [
+			{
+				state: 'matched',
+				hit: { source: 'youtube', sourceRef: 'yt-song', title: 'Song', artist: 'Band', durationSec: 201 }
+			},
+			{ state: 'miss' }
+		]
+	});
+
+	const many = Array.from({ length: MATCH_MAX + 1 }, (_, i) => ({ title: `T${i}`, artist: 'A' }));
+	for (const bad of [
+		{},
+		{ tracks: [] },
+		{ tracks: many },
+		{ tracks: [{ title: 'x' }] },
+		{ tracks: [{ title: '', artist: 'a' }] },
+		{ tracks: [{ title: 'x', artist: 'a', durationSec: -1 }] },
+		{ tracks: [{ title: 'x'.repeat(301), artist: 'a' }] },
+		{ tracks, extra: 1 },
+		'not json'
+	])
+		expect((await match(bad)).status, JSON.stringify(bad).slice(0, 40)).toBe(400);
+	expect((await match({ tracks }, { 'content-type': 'text/plain' })).status).toBe(400);
+	expect((await match(`{"tracks":[]${' '.repeat(MATCH_BODY_MAX)}}`)).status).toBe(413);
+	expect((await req('/v1/match')).status).toBe(405);
+	expect((await req('/v1/match', { method: 'POST', headers: { authorization: '' } })).status).toBe(401);
 });

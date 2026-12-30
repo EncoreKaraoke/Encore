@@ -2,7 +2,8 @@
 // by offset, and the cursor that carries both is checked as untrusted input.
 import { test, expect } from 'bun:test';
 import { offsetFrom, type MediaResolver, type SearchResult } from '$lib/server/media/resolver';
-import { musicFrom, parseContinuation, type MusicPages } from '$lib/server/media/ytmusic';
+import { musicFrom, type MusicPages } from '$lib/server/media/ytmusic';
+import { parseContinuation } from '$lists/src/ytmusic';
 import { YouTubeResolver } from '$lib/server/media/youtube';
 import { decodeCursor, encodeCursor, ONLINE_PAGES } from '$lib/server/media/online-search';
 
