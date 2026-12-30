@@ -52,10 +52,13 @@ For every provider alike (`lists/src/host.ts`, `lists/src/catalog.ts`):
 - **Reach.** One request path, https only, to `info.hosts` only, no redirects, a size cap and a timeout. A list id
   comes from a phone, so this is what keeps a phone from pointing the box anywhere else.
 - **Limits.** Calls spaced under the published rate; a refusal backs off; a month budget near its end stops
-  asking. A provider with no published limit gets a low fixed rate and backs off when refused.
-- **Terms.** The cache is in memory, per provider, for `listTtlSec`, under `maxCacheBytes`. Nothing is served
-  after its time: a provider that is down is a `503`, not a stale list. Art is dropped where `images` is false.
-  Attribution rides on every list.
+  asking until the next UTC month. A provider with no published limit gets a low fixed rate and backs off when
+  refused. The service keeps the month counts in `budget.json`, so a restart doesn't reset them.
+- **Terms.** The cache is per provider, fresh for `listTtlSec`, under `maxCacheBytes`, and in memory only unless
+  the terms say `persist`. Then the service also keeps it in `lists-cache.json`, and for `staleSec` past its
+  freshness serves the last good copy, marked `stale`, while the provider can't answer (ListenBrainz, CC0: a
+  week). Past that, or for any other provider, a provider that is down is a `503` and one holding off a `429`,
+  never a stale list. Art is dropped where `images` is false. Attribution rides on every list.
 - **Failure is local.** A provider that fails is left out of a browse; the others answer. Its last failure is the
   admin's `health`.
 - **Off by default.** Every provider is off until an admin turns it on (`lists_on`), so an operator reads its
@@ -99,7 +102,8 @@ provider's unrelated charts. A pick no provider answers today is kept, and comes
 | -------------------------------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------- |
 | A provider is one module; nothing else names it                            | adding or dropping one must not touch routes or settings | `service.test.ts` "a fourth provider is one module"   |
 | An adapter reaches only its own `hosts`, over https                        | list ids come from phones                                | `host.test.ts`                                        |
-| Nothing of a `persist: false` provider is written to disk                  | Deezer and Last.fm allow no local copy                   | `service.test.ts`, `lookups.test.ts` (hashes as keys) |
+| Nothing of a `persist: false` provider is written to disk                  | Deezer and Last.fm allow no local copy                   | `persist.test.ts`, `lookups.test.ts` (hashes as keys) |
+| A stale list only with `persist`, within `staleSec`, and marked `stale`    | a copy only where the terms allow keeping one            | `persist.test.ts`                                     |
 | One provider's 429 backs it off alone; the others keep answering           | one provider's limit must not empty Discover             | `service.test.ts` "429", `host.test.ts`               |
 | No art where `images` is false; attribution on every list                  | Last.fm's terms                                          | `service.test.ts`                                     |
 | A miss or a pending track carries no `song`                                | a wrong song on a list is worse than a gap               | `service.test.ts`, probe `lists-miss.spec.ts`         |
@@ -117,6 +121,8 @@ core image copies its source. The second moved the provider side of core's servi
 (on compose's network only, no published port) and `dev.sh` (loopback), and points core at it with `ENCORE_LISTS_URL`
 (`core/src/lib/server/lists/client.ts`); unset, core runs the catalog in process as before. The fourth moved the
 lookup queue, the match cache (out of core's database, into the service's `matches.json`) and the YouTube Music
-search behind `/v1/match`. Smart and generated lists (#6105)
+search behind `/v1/match`. The fifth keeps the `persist` providers' lists and the month counts on disk, serves a
+stale copy where the terms allow, answers a provider holding off with `429` and `Retry-After`, and adds
+`/v1/lists/{id}/matched` for a client with no library of its own. Smart and generated lists (#6105)
 are built on the same adapters. Which providers ship is the owner's choice per provider; the others in the
 issue are sketches.

@@ -2824,12 +2824,16 @@ library check, and the song a match becomes, are core's `src/lib/server/lists/`.
   provider's published rate (one a second with none). A 429 backs off for its `Retry-After`, else doubling up to
   60 s, and so does a rate-limit error inside a 200 that the adapter reports. A reply that says its window is spent
   (`X-RateLimit-Remaining: 0`, as ListenBrainz sends) holds the next call for its `X-RateLimit-Reset-In`, up to
-  60 s. Past 90% of a month budget the provider isn't asked. Fetches time out after 8 s, follow no redirect and read at most 2 MB. A reply that isn't JSON counts
+  60 s. Past 90% of a month budget the provider isn't asked until the next UTC month. Fetches time out after 8 s, follow no redirect and read at most 2 MB. A reply that isn't JSON counts
   as down. A log line names the provider and the reason only, never a URL (Last.fm's key is a query parameter).
-  Shortcut: the month count is in memory, so a restart starts it again.
-- **Terms decide the cache.** Lists and browse answers are kept in memory per provider for the provider's
-  `listTtlSec` and within one `maxCacheBytes` budget for both (UTF-8 bytes), oldest first. Expired entries go on
-  every write. Nothing is served past that: when the provider is down the list is `503`. A provider
+  The lists service keeps the month counts in `budget.json`, so a restart doesn't start them again; in process
+  (`ENCORE_LISTS_URL` unset) they are in memory.
+- **Terms decide the cache.** Lists and browse answers are kept per provider, fresh for the provider's
+  `listTtlSec`, within one `maxCacheBytes` budget for both (UTF-8 bytes), oldest first. Expired entries go on
+  every write. Only a provider whose terms say `persist` (ListenBrainz, CC0) is also kept on disk, in the lists
+  service's `lists-cache.json`, and for its `staleSec` past freshness (a week) its last good copy is served,
+  marked `stale`, while it can't answer. Nothing else is served past its time: when a provider is down the list is
+  `503`, and while it holds off `429`. A provider
   whose terms exclude images (Last.fm) never has art sent. Every list carries its `attribution`, and with
   `linkEachTrack` (Last.fm) each track's `sourceUrl` is the link the phone shows.
 - **Off until an admin turns it on.** `global_settings.lists_on` holds the ids that are on (null: none). A provider
@@ -2905,6 +2909,10 @@ library check, and the song a match becomes, are core's `src/lib/server/lists/`.
 - **Which providers are on** is the service's own, in `providers-on.json` in its data directory; every one is off
   until turned on, and an admin's switch in `/api/admin/lists` reaches it through core. Keys come from the service's
   env only: compose passes `LASTFM_API_KEY` and `LISTENBRAINZ_TOKEN` to `lists`, never to core.
+- **Its files**, in its data directory, all `0600`, each JSON written whole: `providers-on.json` at once, and a
+  second after the last change (and on `SIGTERM`/`SIGINT`) `matches.json` (the lookup answers), `lists-cache.json`
+  (only the `persist` providers' lists) and `budget.json` (each provider's month count). One that doesn't parse
+  reads as empty, and one that can't be written is logged by name and tried again on the next change.
 - **Bodies:** the server reads at most 64 KiB of any request. The on/off route refuses more than 1 KiB and the
   match route more than 64 KiB, with `413 payload_too_large`. Core reads at most 2 MB of any answer, and one past
   that is no answer.
@@ -2912,8 +2920,11 @@ library check, and the song a match becomes, are core's `src/lib/server/lists/`.
   admin list, as `/api/admin/lists`); `PUT /v1/providers/{id}` with exactly `{ on: boolean }` as
   `application/json` (`204`, `404` for an unknown id); `GET /v1/options` (as `/api/lists/options`);
   `GET /v1/lists?provider=&kind=&region=&tag=&limit=` (as
-  `/api/lists`); `GET /v1/lists/{id}` (`{ list, tracks }`, each track with its `position`, unmatched; `404`, or
-  `503 provider_down` with `Retry-After: 30`); `POST /v1/match` with exactly `{ tracks }` as `application/json`,
+  `/api/lists`); `GET /v1/lists/{id}` (`{ list, tracks, stale? }`, each track with its `position`, unmatched;
+  `stale: true` for a `persist` provider's last good copy; `404`; `503 provider_down` with `Retry-After: 30`; or
+  `429 rate_limited` with the seconds until the provider answers again as `Retry-After`);
+  `GET /v1/lists/{id}/matched` (the same, each track also with its `/v1/match` answer, and `matching` while any is
+  `pending`, so a client with no library of its own needs one ask); `POST /v1/match` with exactly `{ tracks }` as `application/json`,
   1–100 tracks of `{ title, artist, durationSec?, mbid?, isrc? }` (names 1–300 characters), answering
   `{ answers }` in the same order: `{ state: 'matched', hit }` (a YouTube Music song: `source: 'youtube'`,
   `sourceRef`, `title`, `artist?`, `durationSec`, `thumbnail?`, `viewCount?`), `{ state: 'miss' }`, or

@@ -2,8 +2,8 @@
 // with no answer yet is queued and `pending`; its answer is kept 30 days under `trackKey` (a hash), a failed lookup
 // not at all. The library check is core's: it asks only for tracks its library doesn't have. See
 // docs/arch/06-lists.md#5-one-matcher-whatever-the-provider.
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { jsonFile } from './files';
 import { hitMatches, trackKey } from './match';
 import type { ExternalTrack } from './types';
 import type { MusicHit } from './ytmusic';
@@ -146,34 +146,20 @@ const isRow = (r: unknown): r is MatchRow => {
 	);
 };
 
-/** Answers kept in `matches.json` in the data directory: read once, written whole (a second after the last change)
- *  or not at all. A file that doesn't parse is an empty cache. */
+/** Answers kept in `matches.json` in the data directory (`files.ts`). A file that doesn't parse is an empty cache. */
 export function fileStore(dir: string, delayMs = 1000): MatchStore & { flush(): void } {
-	const file = join(dir, 'matches.json');
+	const file = jsonFile(join(dir, 'matches.json'), delayMs);
 	const mem = memoryStore();
-	try {
-		const doc: unknown = JSON.parse(readFileSync(file, 'utf8'));
-		const rows = doc && typeof doc === 'object' ? (doc as { rows?: unknown }).rows : undefined;
-		if (rows && typeof rows === 'object')
-			for (const [k, r] of Object.entries(rows)) if (/^[0-9a-f]{64}$/.test(k) && isRow(r)) mem.rows.set(k, r);
-	} catch {
-		// no file yet, or not one we wrote
-	}
-	let timer: ReturnType<typeof setTimeout> | undefined;
-	const flush = () => {
-		clearTimeout(timer);
-		timer = undefined;
-		const tmp = `${file}.tmp-${process.pid}`;
-		writeFileSync(tmp, JSON.stringify({ v: 1, rows: Object.fromEntries(mem.rows) }), { mode: 0o600 });
-		renameSync(tmp, file);
-	};
+	const doc = file.read();
+	const rows = doc && typeof doc === 'object' ? (doc as { rows?: unknown }).rows : undefined;
+	if (rows && typeof rows === 'object')
+		for (const [k, r] of Object.entries(rows)) if (/^[0-9a-f]{64}$/.test(k) && isRow(r)) mem.rows.set(k, r);
 	return {
 		get: mem.get,
 		put: (key, row, olderThan) => {
 			mem.put(key, row, olderThan);
-			timer ??= setTimeout(flush, delayMs);
-			timer.unref?.();
+			file.write({ v: 1, rows: Object.fromEntries(mem.rows) });
 		},
-		flush
+		flush: file.flush
 	};
 }

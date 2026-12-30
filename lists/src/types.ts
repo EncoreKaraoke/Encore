@@ -100,10 +100,13 @@ export interface ProviderInfo {
 	limits: { perSecond?: number; perMonth?: number };
 	/** From the provider's own terms, cited in the adapter. */
 	terms: {
-		/** How long a fetched list may be kept, in memory. */
+		/** How long a fetched list is fresh. */
 		listTtlSec: number;
-		/** Whether anything of it may be written to disk. Nothing is in P1; the field gates #6104's disk tier. */
+		/** Whether anything of it may be written to disk: the service then keeps its lists across restarts. */
 		persist: boolean;
+		/** With `persist`: how long past `listTtlSec` its last good copy may still be served, marked stale, while the
+		 *  provider can't answer. Unset: never. */
+		staleSec?: number;
 		/** A cap on everything kept for this provider. */
 		maxCacheBytes?: number;
 		/** Whether its artwork may be shown. */

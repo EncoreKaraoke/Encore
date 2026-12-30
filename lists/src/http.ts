@@ -196,7 +196,8 @@ export function api(deps: ApiDeps): (req: Request) => Promise<Response> {
 			// A track with no kept answer is queued now and comes back `pending`: ask again for its answer.
 			return json(200, { answers: tracks.map((t) => lookups.answer(t)) });
 		}
-		const list = /^\/v1\/lists\/([^/]+)$/.exec(path);
+		// One list, and with `/matched` each track's lookup answer too: a client with no library of its own needs one ask.
+		const list = /^\/v1\/lists\/([^/]+?)(\/matched)?$/.exec(path);
 		if (list) {
 			if (!read) return fail(405, 'method_not_allowed', { allow: 'GET' });
 			let id: string;
@@ -208,7 +209,19 @@ export function api(deps: ApiDeps): (req: Request) => Promise<Response> {
 			const got = await catalog.list(id);
 			if (got === null) return fail(404, 'not_found');
 			if (got === 'down') return fail(503, 'provider_down', { 'retry-after': '30' });
-			return json(200, { list: got.list, tracks: got.tracks.map((t, position) => ({ position, ...t })) });
+			if ('retryAfterSec' in got)
+				return fail(429, 'rate_limited', { 'retry-after': String(Math.ceil(got.retryAfterSec)) });
+			const tracks = got.tracks.map((t, position) => ({
+				position,
+				...t,
+				...(list[2] ? lookups.answer(t) : {})
+			}));
+			return json(200, {
+				list: got.list,
+				tracks,
+				...(list[2] ? { matching: tracks.some((t) => 'state' in t && t.state === 'pending') } : {}),
+				...(got.stale ? { stale: true } : {})
+			});
 		}
 		return fail(404, 'not_found');
 	};
