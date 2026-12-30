@@ -23,7 +23,7 @@
 	import { NO_LIMIT_STEP, queueFromStep, queueSteps } from '$lib/settings-limits';
 	import RoomShell from './RoomShell.svelte';
 	import { hostCardOf, hostNow, locksOf } from './hub';
-	import { askHost } from './ask-host';
+	import { askToTake, cancelAsk, takeOver, type Asked } from './take-over';
 	import { takeHostHere } from './take-alone';
 	import { startParty } from './check-actions';
 	import { endNight, showNight } from './end-night';
@@ -98,15 +98,44 @@
 		if (party.room) void loadCrateCount(revOf(party.room));
 	});
 
-	// AT-SET-12 (self-ruled, #6162): the ask waits in the host row with Cancel, which only puts the row back; there is no
-	// count and no takeover until the server has a rule for it.
-	let asked = $state(false);
+	// AT-SET-12 (#6162): the ask waits in the host row with Cancel. A kept person's own phone counts 2:00 down from the
+	// server's `takeAt`, then offers Take host now; anyone else's ask has no count (the server takes over for a proven
+	// device only). Cancel takes the ask back on the server too.
+	let asked = $state<Asked | null>(null);
+	let ready = $state(false);
 	$effect(() => {
-		if (card.kind !== 'other') asked = false;
+		if (card.kind === 'other') return;
+		asked = null;
+		ready = false;
 	});
+	// The row counts on the phone's clock: `takeAt` moved by the server clock's offset.
+	const until = $derived(asked?.takeAt != null ? Date.now() + (asked.takeAt - party.serverNow()) : undefined);
+	function counted(a: Asked): void {
+		asked = a;
+		ready = a.takeAt !== null && a.takeAt <= party.serverNow();
+	}
 	async function take(): Promise<void> {
-		if (card.kind === 'other') asked = await askHost(card, { inRow: true });
-		else await takeHostHere();
+		if (card.kind !== 'other') return void (await takeHostHere());
+		const r = await askToTake();
+		if (r === 'failed') toast.fail(t.state.couldntSave);
+		else if (r !== 'busy') counted(r);
+	}
+	// #6363: the row goes back only once the server has the Cancel; offline the row's actions wait (S-01 §6).
+	let cancelling = false;
+	async function cancel(): Promise<void> {
+		if (cancelling) return;
+		cancelling = true;
+		const ok = await cancelAsk().finally(() => (cancelling = false));
+		if (!ok) return void toast.fail(t.state.couldntSave);
+		asked = null;
+		ready = false;
+	}
+	async function takeNow(): Promise<void> {
+		const out = await takeOver();
+		if (out.kind === 'wait') return counted({ takeAt: out.takeAt });
+		asked = null;
+		ready = false;
+		if (out.kind === 'refused') toast.fail(t.state.couldntSave);
 	}
 
 	async function share(): Promise<void> {
@@ -183,12 +212,26 @@
 	<div class="contents">
 		<div class="page" data-region="room-settings">
 			<SettingsGroup flat>
-				{#if card.kind === 'other' && asked}
+				{#if card.kind === 'other' && asked && ready}
 					<SettingsPendingRow
 						label={t.confirm.inRow.asked(card.name)}
-						action={t.state.cancel}
-						onaction={() => (asked = false)}
+						action={t.confirm.inRow.takeNow}
+						back={{ label: t.state.cancel, onaction: () => void cancel() }}
+						offline={offline}
+						onaction={() => void takeNow()}
 					/>
+				{:else if card.kind === 'other' && asked}
+					{#key until}
+						<SettingsPendingRow
+							label={t.confirm.inRow.asked(card.name)}
+							sub={until === undefined ? undefined : t.confirm.inRow.takeIn}
+							until={until}
+							action={t.state.cancel}
+							offline={offline}
+							onaction={() => void cancel()}
+							onexpire={() => (ready = true)}
+						/>
+					{/key}
 				{:else if card.kind === 'other'}
 					<SettingsPendingRow
 						label={card.title}

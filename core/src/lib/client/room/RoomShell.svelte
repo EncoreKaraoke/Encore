@@ -235,9 +235,10 @@
 		.body {
 			padding-inline: max(var(--enc-space-xl), (100% - var(--enc-size-phone) * 1.8) / 2);
 		}
+		/* The canvas's centre column already holds the gutter (#6348). */
 		.full .head,
 		.full .body {
-			padding-inline: var(--enc-space-lg);
+			padding-inline: 0;
 		}
 	}
 </style>

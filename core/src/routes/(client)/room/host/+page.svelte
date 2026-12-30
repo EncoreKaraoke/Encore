@@ -165,4 +165,13 @@
 		display: grid;
 		gap: var(--enc-space-lg);
 	}
+	/* r6 spot-hostctl (#6350): on the canvas each Anyone | Host bar sits at its row's end, at least 8rem wide. */
+	:global(.enc-canvas) [data-region='host-locks'] :global(.setr.stack) {
+		flex-wrap: nowrap;
+	}
+	:global(.enc-canvas) [data-region='host-locks'] :global(.setr.stack > .end) {
+		flex: none;
+		min-width: 8rem;
+		margin-left: auto;
+	}
 </style>

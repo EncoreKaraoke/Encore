@@ -36,3 +36,59 @@ for (const size of [
 		await jo.mouse.move(0, 0);
 		await expect(column).toHaveScreenshot(`profile-shelves-${size.width}.png`, shot);
 	});
+
+// #6348 (settings.md §1 Wide shots): Room settings' and Profile's panes span the centre column inside its gutter (20 px
+// from 64em, 16 px under it), not the centre page's 46rem; the list is 21rem and the open page takes the rest.
+for (const [w, h, gutter] of [
+	[1180, 820, 20],
+	[820, 1180, 16]
+] as const)
+	test(`#6348: the settings panes take the centre column at ${w} × ${h}`, async ({ world }) => {
+		const jo = await world.openPhone('Jo');
+		await jo.setViewportSize({ width: w, height: h });
+		const box = (sel: string) =>
+			jo
+				.locator(sel)
+				.first()
+				.evaluate((el) => el.getBoundingClientRect().toJSON());
+		for (const path of ['/room/people', '/profile']) {
+			await jo.goto(path);
+			await expect(jo.locator(SPLIT)).toBeVisible();
+			const col = await box('.enc-shell-page');
+			const split = await box(SPLIT);
+			expect(Math.round(split.left - col.left)).toBe(gutter);
+			expect(Math.round(col.right - split.right)).toBe(gutter);
+		}
+		if (w < 1024) return;
+		await jo.goto('/room/people');
+		expect((await box(`${SPLIT} .sdet`)).width).toBeGreaterThan(440);
+	});
+
+// #6350 (r6 spot-hostctl): on the canvas each Who can do what row keeps its Anyone | Host bar at the row's end, beside
+// its label, in one pane (820) and two (1180).
+test('#6350: Who can do what keeps each bar at its row end at 1180 and 820', async ({ room }) => {
+	const { guest } = await room.open('theo', { guest: '/room/host', host: '/room', tv: '/tv' });
+	const page = guest.page;
+	await room.load('theo', undefined, { host: 'me' });
+	const rows = page.locator('[data-region="host-locks"] .setr');
+	for (const vp of [
+		{ width: 1180, height: 820 },
+		{ width: 820, height: 1180 }
+	]) {
+		await page.setViewportSize(vp);
+		await expect(rows.first()).toBeVisible();
+		const out = await rows.evaluateAll((els) =>
+			els.map((el) => {
+				const row = el.getBoundingClientRect();
+				const label = el.querySelector('.tx')!.getBoundingClientRect();
+				const bar = el.querySelector('[role="group"]')!.getBoundingClientRect();
+				return { mid: Math.abs(label.top + label.height / 2 - (bar.top + bar.height / 2)), end: row.right - bar.right };
+			})
+		);
+		expect(out.length).toBe(7);
+		for (const r of out) {
+			expect(r.mid).toBeLessThan(4);
+			expect(r.end).toBeLessThan(24);
+		}
+	}
+});

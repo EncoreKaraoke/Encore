@@ -57,6 +57,10 @@
 	.push.in-split {
 		padding: 0;
 	}
+	/* Holding the two panes on the canvas, whose centre column already holds the gutter (#6348). */
+	.push:has(:global([data-region='settings-split'])) {
+		padding-inline: 0;
+	}
 	.top {
 		display: grid;
 		grid-template-columns: auto minmax(0, 1fr) auto;

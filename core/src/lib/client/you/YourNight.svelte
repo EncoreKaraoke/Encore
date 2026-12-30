@@ -252,6 +252,11 @@
 		padding: var(--enc-space-lg) 0 var(--enc-space-xl);
 		background: linear-gradient(to bottom, transparent, var(--enc-phase-bg) var(--enc-space-lg));
 	}
+	/* The canvas (spot-night): a centre page, so its title is a pushed page's size beside Back; the recap cards stay
+	   G-34's rail (the mock's one art box is their placeholder). */
+	:global(.enc-canvas) h1 {
+		font-size: var(--enc-font-size-phone-title);
+	}
 	/* The column is the prototype's 1.8 phones wide inside its gutters, so the max adds them. */
 	@media (width >= 37.5em) {
 		.g34 {

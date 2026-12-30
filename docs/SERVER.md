@@ -1626,7 +1626,8 @@ room (API-07).
 
 - **On disk.** `rooms.host_singer_id` and `rooms.host_since` (null: no host), a `room_locks` row per locked room
   control (#5429), and `rooms.host_lock_all`, Lock everything (D-40). `host_invites` holds the hand-over
-  invites (below), and `host_asks` only when each person last asked the host about each control; both are read and
+  invites (below), and `host_asks` when each person last asked the host about each control (and whether an ask to
+  take host was cancelled, #6162); both are read and
   written through `RoomRepository.invites` (`src/lib/server/rooms/invite-repository.ts`).
   `RoomRepository.host(id)` reads them back as the contract's `HostState { by: { singerId }, since, locks, all }`,
   keeping only real controls, in `ROOM_CONTROLS` order. `hostNow(app)` (`src/lib/server/rooms/room-gate.ts`) adds
@@ -1662,8 +1663,22 @@ room (API-07).
   keeps `locks` as they are under it, so turning it off brings the single locks back.
 - **Ask the host** (C-24, C-22). **`POST /api/room/host/ask { control }`**, a room control or `'host'`: joined and not
   the host, with a host (`403 forbidden` otherwise, `400` for no or an unknown `control`); it sends
-  `event { kind: 'host.asked', by, control }` to the host's phones and keeps only a `host_asks` cooldown row. A second
+  `event { kind: 'host.asked', by, control }` to the host's phones and keeps a `host_asks` row. A second
   ask about the same target within 2 minutes is `429 cooldown`.
+- **Take host after an unanswered ask** (#6162, AT-SET-12). An ask to take host (`control: 'host'`) from a
+  device-proven kept person (`locals.caller.person`: the session's person is the one this phone's device cookie
+  names) answers `ApiOk<{ takeAt }>`, 2 minutes (`TAKEOVER_MS`) after the ask on the server's clock; its cooldown
+  answers the same `detail.takeAt`, so a reload counts from where it was. Anyone else's ask answers `{}`, with no
+  count. **`POST /api/room/host { takeover: true }`** from that phone at or after `takeAt` releases the host the way
+  Stop being host does (their hand-over voided, locks, Lock everything and grants gone, no Undo kept) and makes the
+  asker host with nothing locked, one synchronous step; the room, the old host's phones too, hears `notice.host`.
+  The ask must be of this host (after its `since`), not cancelled, and unanswered: a hand-over invite from the host
+  to the asker since the ask answers it, whatever came of it. Refusals: `403 forbidden` without the device proof
+  (a session cookie alone, or another person's device), `429 cooldown` with `detail.takeAt` before it, `409
+  host_taken` when no ask qualifies, `409 stale` with no host. The ask is spent once used. **`DELETE
+  /api/room/host/ask`** (Cancel) takes it back: `host_asks.cancelled`, so it leads to no takeover, and the cooldown
+  stays. `/ws` reads only the session cookie, so a socket never takes host this way. A copied session and device
+  cookie pair is the phone itself, as on every kept route; the device token's rotation ends a copy's use.
 - **The host write cap.** Take, Stop, the locks, Ask, and a hand-over's invite, accept, decline and Cancel share 20 a
   minute per singer (`429 rate_limited`, `Retry-After: 60`), so a hostless room's guests can't flood a phone with
   invites.

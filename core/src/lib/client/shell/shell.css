@@ -47,6 +47,11 @@
 		max-width: 56rem;
 	}
 }
+/* settings.md §1 Wide (#6348): Room settings' and Profile's two panes take the whole centre column, at its gutter.
+   Room settings' split waits for the room, so its RoomShell column (there from the first paint) widens it too. */
+.enc-canvas .cin.centre:has([data-region='settings-split'], [data-region='room-split-page']) {
+	max-width: none;
+}
 /* The top band holds search and You, so Discover's own row of them gives way (ENC-NGW-006 redraws browse). */
 .enc-canvas > .enc-shell-page [data-region='discover-pin'] {
 	display: none;

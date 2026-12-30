@@ -89,6 +89,9 @@ export const you = {
 		// NEW-06 (ENC-NGBE-006): the hero's stats line.
 		stats: (songs: number, nights: number, cheers: number) =>
 			`${plural(songs, 'song', 'songs')} · ${plural(nights, 'night', 'nights')} · ${plural(cheers, 'cheer', 'cheers')}`,
+		// AT-W-28 (NEW-06): Profile's identity row on the canvas.
+		sungNights: (songs: number, nights: number) =>
+			`${songs.toLocaleString('en')} sung · ${plural(nights, 'night', 'nights')}`,
 		// ENC-NGYOU-001: the hero's line with no history to count: a guest's songs tonight, else new here.
 		tonightCount: (n: number) => `${plural(n, 'song', 'songs')} tonight`,
 		newHere: 'New here',

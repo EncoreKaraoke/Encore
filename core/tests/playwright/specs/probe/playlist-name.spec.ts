@@ -126,7 +126,7 @@ test.describe('previewed', () => {
 		await expect(page.getByRole('link', { name: 'Go-tos, 0 songs' })).toBeVisible();
 	});
 
-	test('wide (spot-playlist-name): Rename is a centre page at /name; Save returns to the list, renamed', async ({
+	test('wide (spot-playlist-name): Rename is a centre page at /rename; Save returns to the list, renamed', async ({
 		world
 	}) => {
 		const page = await world.openPhone('Xa');
@@ -140,7 +140,7 @@ test.describe('previewed', () => {
 		// The ⋯ is Playlist options (spot-playlist-menu); its Rename goes over the playlist, not over Options.
 		await page.locator('[data-region="page-header"] [data-more]').click();
 		await page.getByRole('button', { name: 'Rename' }).click();
-		await expect(page).toHaveURL(new RegExp(`/playlists/${made.data.id}/name$`));
+		await expect(page).toHaveURL(new RegExp(`/playlists/${made.data.id}/rename$`));
 		await expect(page.getByRole('heading', { level: 1, name: 'Rename playlist' })).toBeVisible();
 		const field = page.getByRole('textbox', { name: 'Name' });
 		await expect(field).toHaveValue('Road trip');
