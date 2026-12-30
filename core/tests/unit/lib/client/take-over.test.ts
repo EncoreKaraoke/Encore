@@ -29,8 +29,10 @@ test('#6162: the ask counts from takeAt, a cooldown from its detail; no takeAt i
 
 test('#6162: Cancel deletes the ask; Take host now takes, waits for a later takeAt, or is refused', async () => {
 	const seen: unknown[][] = [];
-	await cancelAsk(answer({ ok: true, data: {} }, seen));
+	expect(await cancelAsk(answer({ ok: true, data: {} }, seen))).toBe(true);
 	expect(seen).toEqual([['/api/room/host/ask', {}]]);
+	// #6363: a Cancel the server didn't get says so; the row keeps the ask.
+	expect(await cancelAsk(answer({ ok: false, code: 'rate_limited', retryable: true }))).toBe(false);
 	const host = { by: { singerId: 's-ana' }, since: AT, locks: [], all: false };
 	const took: unknown[][] = [];
 	expect(await takeOver(answer({ ok: true, data: { host } }, took))).toEqual({ kind: 'took', host });

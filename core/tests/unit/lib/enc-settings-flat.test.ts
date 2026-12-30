@@ -159,4 +159,12 @@ describe('ENC-NGSET-002 in-row parts (#6116)', () => {
 		const live = buttons(draw(Pending, { label: w.askedHost('Sam'), action: w.undo, onaction: () => {} }))[0];
 		expect(live).not.toContain('aria-disabled');
 	});
+
+	test('#6363: at 0:00 the row keeps Cancel before Take host now, and offline both wait', () => {
+		const back = { label: w.cancel, onaction: () => {} };
+		const props = { label: w.asked('Maya'), action: w.takeNow, onaction: () => {}, back };
+		const labels = [...draw(Pending, props).matchAll(/>([^<]*)<\/button>/g)].map((m) => m[1]);
+		expect(labels).toEqual([w.cancel, w.takeNow]);
+		for (const b of buttons(draw(Pending, { ...props, offline: true }))) expect(b).toContain('aria-disabled="true"');
+	});
 });

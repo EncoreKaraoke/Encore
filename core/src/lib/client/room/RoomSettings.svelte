@@ -120,10 +120,15 @@
 		if (r === 'failed') toast.fail(t.state.couldntSave);
 		else if (r !== 'busy') counted(r);
 	}
-	function cancel(): void {
+	// #6363: the row goes back only once the server has the Cancel; offline the row's actions wait (S-01 §6).
+	let cancelling = false;
+	async function cancel(): Promise<void> {
+		if (cancelling) return;
+		cancelling = true;
+		const ok = await cancelAsk().finally(() => (cancelling = false));
+		if (!ok) return void toast.fail(t.state.couldntSave);
 		asked = null;
 		ready = false;
-		void cancelAsk().catch(() => {});
 	}
 	async function takeNow(): Promise<void> {
 		const out = await takeOver();
@@ -211,6 +216,7 @@
 					<SettingsPendingRow
 						label={t.confirm.inRow.asked(card.name)}
 						action={t.confirm.inRow.takeNow}
+						back={{ label: t.state.cancel, onaction: () => void cancel() }}
 						offline={offline}
 						onaction={() => void takeNow()}
 					/>
@@ -221,7 +227,8 @@
 							sub={until === undefined ? undefined : t.confirm.inRow.takeIn}
 							until={until}
 							action={t.state.cancel}
-							onaction={cancel}
+							offline={offline}
+							onaction={() => void cancel()}
 							onexpire={() => (ready = true)}
 						/>
 					{/key}
