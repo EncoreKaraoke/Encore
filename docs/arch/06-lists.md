@@ -5,8 +5,9 @@
 > [`../SERVER.md#outside-lists`](../SERVER.md#outside-lists); this document explains the shape they rest on.
 >
 > Code: the lists service, `lists/` (the adapter interface, the adapters, the host, the catalog, the matcher's test
-> and its own API), and core's `core/src/lib/server/lists/` (matching a list's tracks to songs: the lookup queue and
-> the match cache, until #6104's next slice moves them). Wire types: `core/src/lib/contract/lists.ts`.
+> and its own API), and core's `core/src/lib/server/lists/` (its client of that API, and matching a list's tracks to
+> songs: the lookup queue and the match cache, until #6104's next slice moves them). Wire types:
+> `core/src/lib/contract/lists.ts`.
 
 ## 1. The problem the shape solves
 
@@ -111,8 +112,9 @@ The service split (#6104) moves this code, unchanged, into its own process. Its 
 of its own, with no dependencies and its own CI job (`lists` in core-gate); core imports it by relative path and the
 core image copies its source. The second moved the provider side of core's service into `lists/src/catalog.ts`
 (core wraps it and matches the tracks) and gave the service its own process and API
-([`SERVER.md`](../SERVER.md#the-lists-services-api-6104)), private and token-gated, with nothing calling it yet. The
-next slice starts it from compose and `dev.sh`, moves the lookup queue and the match cache behind `/v1/match`, and
-points core at it. Smart and generated lists (#6105)
+([`SERVER.md`](../SERVER.md#the-lists-services-api-6104)), private and token-gated. The third starts it from compose
+(on compose's network only, no published port) and `dev.sh` (loopback), and points core at it with `ENCORE_LISTS_URL`
+(`core/src/lib/server/lists/client.ts`); unset, core runs the catalog in process as before. The next moves the lookup
+queue and the match cache behind `/v1/match`. Smart and generated lists (#6105)
 are built on the same adapters. Which providers ship is the owner's choice per provider; the others in the
 issue are sketches.

@@ -2,7 +2,7 @@
 // off until it is turned on; a list comes back with its tracks unmatched; a dead provider is a retryable 503.
 import { expect, test } from 'bun:test';
 import { Catalog } from '../src/catalog';
-import { api } from '../src/http';
+import { api, PUT_BODY_MAX } from '../src/http';
 import { ProviderError, type ListProvider, type ProviderList } from '../src/types';
 
 const TOKEN = 'a-long-enough-test-token-0123456789';
@@ -105,6 +105,37 @@ test('health, and every provider off until it is turned on', async () => {
 		).status
 	).toBe(404);
 	expect((await req('/v1/providers', { method: 'POST' })).status).toBe(405);
+});
+
+test('a PUT body past 1 KiB is refused, declared or not, and nothing is turned on', async () => {
+	const { req, stored } = service();
+	const put = (body: string, headers: Record<string, string> = {}) =>
+		req('/v1/providers/fake', {
+			method: 'PUT',
+			headers: { 'content-type': 'application/json', ...headers },
+			body
+		});
+	const padded = `{"on":true${' '.repeat(PUT_BODY_MAX)}}`;
+	expect((await put(padded)).status).toBe(413);
+	expect((await put('{"on":true}', { 'content-length': String(PUT_BODY_MAX + 1) })).status).toBe(413);
+	expect(stored()).toBeNull();
+	expect((await put('{"on":true}')).status).toBe(204);
+});
+
+test('options: what the providers that are on can make', async () => {
+	expect(await (await service().req('/v1/options')).json()).toEqual({
+		kinds: [],
+		byRegion: false,
+		byTag: false,
+		providers: []
+	});
+	const on = await (await service('["fake"]').req('/v1/options')).json();
+	expect(on).toEqual({
+		kinds: ['chart'],
+		byRegion: false,
+		byTag: false,
+		providers: [{ id: 'fake', name: 'Fake', kinds: ['chart'], byRegion: false, byTag: false }]
+	});
 });
 
 test('lists and one list, its tracks as the provider has them; a dead provider is a 503', async () => {

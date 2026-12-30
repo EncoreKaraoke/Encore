@@ -1,6 +1,6 @@
 // The lists service's process (#6104): `bun src/server.ts`. Listens on 127.0.0.1:3100 unless ENCORE_LISTS_HOST and
-// ENCORE_LISTS_PORT say otherwise (compose sets the host inside its own network and publishes no port). Nothing
-// calls it yet: core still runs the catalog in process. See docs/arch/06-lists.md.
+// ENCORE_LISTS_PORT say otherwise (compose sets the host inside its own network and publishes no port). Core calls it
+// when ENCORE_LISTS_URL is set (compose and dev.sh set it). See docs/arch/06-lists.md.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { Catalog, type OnStore } from './catalog';
@@ -50,6 +50,8 @@ const port = Number(env.ENCORE_LISTS_PORT) || 3100;
 const server = Bun.serve({
 	hostname,
 	port,
+	// The largest body any route takes is a 1 KiB toggle (http.ts); nothing bigger is read into memory.
+	maxRequestBodySize: 64 * 1024,
 	fetch: api({ catalog, token, allowedHosts: env.ENCORE_ALLOWED_HOSTS, version: env.ENCORE_VERSION ?? 'dev' })
 });
 if (note) console.log(`[lists] ${note}`);

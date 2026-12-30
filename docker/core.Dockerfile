@@ -66,6 +66,8 @@ EXPOSE 3000
 # compose's worker `group_add: ["1000"]` is bun's gid: fail the build, not the worker's dial, if the base renumbers it.
 RUN test "$(id -u bun):$(id -g bun)" = "1000:1000"
 RUN mkdir -p /app/data /app/media /app/auth && chown -R bun:bun /app && chmod 750 /app/auth
+# /app/lists seeds the lists-state volume (#6104): the lists service writes it, core reads its token as the same user.
+RUN mkdir -p /app/lists && chown bun:bun /app/lists && chmod 700 /app/lists
 # AFTER the chown: Docker discards changes a later RUN makes to a declared volume path, which would leave a
 # bare `docker run` (or a fresh named volume) root-owned and core dying with SQLITE_CANTOPEN.
 VOLUME ["/app/data", "/app/media"]
