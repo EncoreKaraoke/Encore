@@ -22,6 +22,9 @@ const iso = (ms: number) => new Date(ms).toISOString();
 export const RESTORE_MS = 5_000;
 /** D-40: one ask per person per target in this window; a second is `429 cooldown`. */
 export const ASK_COOLDOWN_MS = 2 * 60_000;
+/** #6162: an ask to take host left unanswered this long lets the asker take it (settings.md §4 "You can take it in
+ *  2:00"), on the server's clock. */
+export const TAKEOVER_MS = 2 * 60_000;
 /** D-40: more host writes than this a minute per singer is `429 rate_limited`. */
 const WRITES_PER_MINUTE = 20;
 
@@ -142,15 +145,70 @@ export function setGrants(
 	return { ok: true, data: { controls } };
 }
 
-/** `POST /api/room/host/ask { control }`: nudges the host's phones (`host.asked`). Nothing else is kept. */
-export function askHost(app: RoomsDeps, singerId: string, control: unknown): HostResult<Record<string, never>> {
+/** When this person may take host from `host` (#6162), on the server's clock: 2 minutes after their ask to take it,
+ *  if they asked this host (after its `since`), have not cancelled, and the host has not answered with a hand-over
+ *  invite to them since. Null when no ask qualifies. Whether they are device-proven is the caller's to check. */
+function takeoverAt(app: RoomsDeps, singerId: string, host: HostState): number | null {
+	const room = app.activeRoomId;
+	const ask = app.rooms.invites.hostAsk(room, singerId);
+	if (!ask || ask.cancelled || ask.at < Date.parse(host.since)) return null;
+	if (app.rooms.invites.invitedSince(room, host.by.singerId, singerId, ask.at)) return null;
+	return ask.at + TAKEOVER_MS;
+}
+
+/** `POST /api/room/host { takeover: true }` (#6162): take host from a host who left an ask to take it unanswered for
+ *  2 minutes. Only a device-proven kept person (`proven`: the session's person matches this phone's kept device),
+ *  never a session cookie alone. The host goes by the release path (their hand-over voided, locks and grants gone),
+ *  then the taker holds it with nothing locked; the room, the old host's phones too, hears `notice.host`. */
+export function takeOver(app: RoomsDeps, singerId: string, proven: boolean): HostResult<{ host: HostState }> {
+	const room = app.activeRoomId;
+	const was = app.rooms.host(room);
+	if (!was) return fail(409, 'stale');
+	if (was.by.singerId === singerId) return { ok: true, data: { host: was } };
+	if (!proven) return fail(403, 'forbidden');
+	const at = takeoverAt(app, singerId, was);
+	if (at === null) return fail(409, 'host_taken', { host: was.by.singerId });
+	const now = app.now();
+	if (now < at) return fail(429, 'cooldown', { takeAt: iso(at) });
+	// One synchronous step on bun:sqlite: nobody else can take the room between the release and the take.
+	voidInvites(app);
+	app.rooms.releaseHost(room);
+	const { host, taken } = app.rooms.takeHost(room, singerId, now);
+	if (taken) return fail(409, 'host_taken', { host: host.by.singerId });
+	app.rooms.invites.endHostAsk(room, singerId, { drop: true });
+	app.outbox.roomChanged({ key: 'notice.host', by: host.by, at: iso(now) });
+	return { ok: true, data: { host } };
+}
+
+/** `POST /api/room/host/ask { control }`: nudges the host's phones (`host.asked`). For `control: 'host'`, a
+ *  device-proven asker (`proven`) also gets `takeAt`, when they may take host (#6162); a cooldown carries it again in
+ *  `detail`, so a reload counts from the same time. */
+export function askHost(
+	app: RoomsDeps,
+	singerId: string,
+	control: unknown,
+	proven = false
+): HostResult<{ takeAt?: string }> {
 	if (control !== 'host' && !isControl(control)) return fail(400, 'bad_request');
 	const host = app.rooms.host(app.activeRoomId);
 	if (!host || host.by.singerId === singerId) return fail(403, 'forbidden');
-	if (!app.rooms.invites.ask(app.activeRoomId, singerId, control, app.now(), ASK_COOLDOWN_MS))
-		return fail(429, 'cooldown');
+	const takeAt = () => {
+		const at = control === 'host' && proven ? takeoverAt(app, singerId, host) : null;
+		return at === null ? {} : { takeAt: iso(at) };
+	};
+	if (!app.rooms.invites.ask(app.activeRoomId, singerId, control, app.now(), ASK_COOLDOWN_MS)) {
+		const again = takeAt();
+		return fail(429, 'cooldown', again.takeAt ? again : undefined);
+	}
 	const singer = app.singers.byId(singerId);
 	const by = singer?.personId ? { singerId, personId: singer.personId } : { singerId };
 	app.outbox.toSinger(host.by.singerId, { t: 'event', e: { kind: 'host.asked', by, control: control as AskTarget } });
+	return { ok: true, data: takeAt() };
+}
+
+/** `DELETE /api/room/host/ask` (#6162): take back the ask to take host. It no longer leads to a takeover; the
+ *  cooldown stays. Idempotent. */
+export function cancelAsk(app: RoomsDeps, singerId: string): HostResult<Record<string, never>> {
+	app.rooms.invites.endHostAsk(app.activeRoomId, singerId);
 	return { ok: true, data: {} };
 }

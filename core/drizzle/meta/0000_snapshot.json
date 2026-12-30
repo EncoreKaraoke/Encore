@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "2b1895d3-4bf4-4d68-80e2-0daf384fc797",
+  "id": "e59cd17e-f2a6-49e9-bdc5-959df24df377",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -491,6 +491,14 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "cancelled": {
+          "name": "cancelled",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         }
       },
       "indexes": {},

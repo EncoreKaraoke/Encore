@@ -124,14 +124,17 @@ export const hostInvites = sqliteTable(
 	})
 );
 
-// D-40 Ask the host: when each person last asked about each control (or 'host'), for the 2-minute cooldown only.
+// D-40 Ask the host: when each person last asked about each control (or 'host'), for the 2-minute cooldown, and for
+// 'host' the takeover after it (#6162). `cancelled`: the asker took a 'host' ask back; the cooldown stays, the takeover
+// goes.
 export const hostAsks = sqliteTable(
 	'host_asks',
 	{
 		roomId: roomRef('room_id').notNull(),
 		singerId: participantRef('singer_id', 'cascade').notNull(),
 		control: text('control').notNull(),
-		at: integer('at').notNull()
+		at: integer('at').notNull(),
+		cancelled: integer('cancelled', { mode: 'boolean' }).notNull().default(false)
 	},
 	(t) => ({ pk: primaryKey({ columns: [t.roomId, t.singerId, t.control] }) })
 );

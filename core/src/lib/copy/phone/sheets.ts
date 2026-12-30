@@ -177,6 +177,8 @@ export const confirm = {
 		remove: (name: string) => ({ ask: `Remove ${name} from the room?`, act: 'Remove' }),
 		asked: (host: string) => `Asked ${host}`,
 		takeIn: (left: string) => `You can take it in ${left}`,
+		// #6162: the count ran out, and the ask was never answered.
+		takeNow: 'Take host now',
 		askedHost: (name: string) => `Asked ${name} to host`,
 		noneYet: 'None yet',
 		code: 'Code'
