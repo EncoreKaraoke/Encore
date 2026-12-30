@@ -8,6 +8,7 @@
 	import Lock from '$lib/components/enc/icons/Lock.svelte';
 	import Pause from '$lib/components/enc/icons/Pause.svelte';
 	import Play from '$lib/components/enc/icons/Play.svelte';
+	import Previous from '$lib/components/enc/icons/Previous.svelte';
 	import Restart from '$lib/components/enc/icons/Restart.svelte';
 	import Skip from '$lib/components/enc/icons/Skip.svelte';
 	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
@@ -53,7 +54,8 @@
 	const skipCap = $derived(mySong && canSkip === 'locked' ? 'yes' : canSkip);
 	type Btn = { control: Control; cap: Capability; icon: Component; label: string; on?: boolean };
 	const buttons = $derived<(Btn & { act: () => void })[]>([
-		{ control: 'restart', cap: canRestart, icon: Restart, label: c.restart, act: onrestart },
+		// Now's transport draws Restart as ⏮ (the next-gen spot-now and now-mine).
+		{ control: 'restart', cap: canRestart, icon: bare ? Previous : Restart, label: c.restart, act: onrestart },
 		{
 			control: 'pause',
 			cap: canPause,

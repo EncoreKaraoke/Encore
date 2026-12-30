@@ -1643,7 +1643,8 @@ wide.md's r6 shots.
   that opens On deck in the side panel); You're up grows it to 7rem with `/turn`'s own
   count (`countdownFor`) and Start now; Singing adds Skip, which asks "End <song>? · It still counts" in the band;
   After says "Nice one" with your cheers tonight; Couldn't play offers Try again, Sing <next> and Pick another; Out is
-  the band at rest with Get back in. The ops are On deck's and `/turn`'s. The you-up notice, On deck turning into
+  the band at rest with Get back in, its status alone ("Out of the line · songs kept", r6 spot-out), with no Range
+  and tighter gaps at 1180 and Get back in on the controls' row under 64em, so the song stays whole (#6349). The ops are On deck's and `/turn`'s. The you-up notice, On deck turning into
   You're up, the Singing overlay and Pick another stay on the page; a `/turn` loaded on the canvas replaces itself
   with `/` and its query, so `/turn` is a phone's only and has no rail or side panel. The server's AR-31 guard has no width, so it is unchanged.
   The Line agrees with the band: both read `myTurnScreen()` (`band-status.svelte.ts`), and while your song is on stage
@@ -1833,7 +1834,8 @@ unit-tested; `hub.ts` the host's.
   (`room-split.ts`): it drops its head, banner and admin door, keeps the C-24 plate and its fieldset, and tells the
   list its title and parent. Under 64em one pane shows at a time: the list's head goes and the right side's back row
   (named Room settings, or Esc) returns to `/room`. A page opened from low in the list starts at the column's top.
-  The phone under 37.5em is unchanged.
+  The two panes (Profile's too) take the whole centre column inside its gutter, not the centre page's 46rem
+  (shell.css, #6348). The phone under 37.5em is unchanged.
 - **Tests:** `probe/enc-ngset-003.spec.ts` (AT-SET-08..13), `probe/enc-ngset-014.spec.ts` (AT-SET-32, AT-SET-33's
   host half) and `unit/lib/client/room-settings.test.ts`.
 

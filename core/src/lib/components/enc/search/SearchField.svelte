@@ -18,6 +18,8 @@
 		/** `search` (G-06 §4) is a `searchbox`; `text` stays the default for the fields that filter in place. */
 		type?: 'text' | 'search' | 'password';
 		clearable?: boolean;
+		/** Clear as its word, a link at the field's end (r6 `.field .link`), not the ×. */
+		clearWord?: boolean;
 		invalid?: boolean;
 		describedBy?: string;
 		maxlength?: number;
@@ -35,6 +37,7 @@
 		ariaLabel,
 		type = 'text',
 		clearable = true,
+		clearWord = false,
 		invalid = false,
 		describedBy,
 		maxlength,
@@ -86,7 +89,9 @@
 			enterkeyhint={type === 'password' ? undefined : 'search'}
 			oninput={typed}
 		/>
-		{#if clearable && value}
+		{#if clearable && value && clearWord}
+			<button type="button" class="clear word" onclick={clear}>{clearLabel}</button>
+		{:else if clearable && value}
 			<button type="button" class="clear" aria-label={clearLabel} onclick={clear}><Close /></button>
 		{/if}
 	</div>
@@ -151,6 +156,16 @@
 		background: var(--enc-color-surface-raised);
 		color: var(--enc-color-text-primary);
 		cursor: pointer;
+	}
+	.clear.word {
+		width: auto;
+		padding-inline: var(--enc-space-sm);
+		border-radius: var(--enc-radius-pill);
+		background: none;
+		color: var(--enc-color-text-secondary);
+		font: inherit;
+		font-size: var(--enc-font-size-phone-small);
+		text-decoration: underline;
 	}
 	.clear :global(svg) {
 		width: var(--enc-size-icon-sm);
