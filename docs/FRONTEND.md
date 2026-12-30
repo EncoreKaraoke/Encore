@@ -1809,9 +1809,10 @@ unit-tested; `hub.ts` the host's.
     a Take host row that takes it at once alone, else opens C-22 (#5279).
   - **Take host asked** (AT-SET-12, #6162; `take-over.ts`): `POST /api/room/host/ask { control: 'host' }` with no
     toast, then "Asked {Name}" with Cancel in the row. A kept person's phone gets the server's `takeAt` and counts
-    "You can take it in 2:00" down (the server clock's offset applied); at 0:00 the row's action is Take host now,
-    `POST /api/room/host { takeover: true }` (a later `takeAt` restarts the count; a refusal says Couldn't save and
-    puts the row back). Anyone else's ask shows no count. Cancel puts the row back and `DELETE`s the ask.
+    "You can take it in 2:00" down (the server clock's offset applied); at 0:00 the row offers Cancel and Take host
+    now, `POST /api/room/host { takeover: true }` (a later `takeAt` restarts the count; a refusal says Couldn't save
+    and puts the row back). Anyone else's ask shows no count. Cancel `DELETE`s the ask and puts the row back once
+    the server has it; a failed one says Couldn't save and keeps the row. Offline, the row's actions wait (#6363).
   - **The code row:** the room code in the sign face, and Share: the system share sheet with `/join/{code}` on this
     box's own address, else the link copied ("Link copied").
   - **Tonight**, for the host, or for anyone while no one hosts (every control is open then): Start the party while

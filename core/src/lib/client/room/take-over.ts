@@ -28,10 +28,9 @@ export async function askToTake(post: Post = api.post): Promise<Asked | 'failed'
 	return 'failed';
 }
 
-/** Cancel: the ask no longer leads to a takeover. The row goes back either way; a lost DELETE only leaves a count the
- *  phone no longer shows. */
-export async function cancelAsk(del: Post = api.delete): Promise<void> {
-	await del('/api/room/host/ask', {});
+/** Cancel: the ask no longer leads to a takeover. True once the server has it; the row goes back only then (#6363). */
+export async function cancelAsk(del: Post = api.delete): Promise<boolean> {
+	return (await del('/api/room/host/ask', {})).ok;
 }
 
 export type TakeOverOutcome =
