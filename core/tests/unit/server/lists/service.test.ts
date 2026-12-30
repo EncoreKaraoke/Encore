@@ -16,7 +16,8 @@ import { libraryMatch } from '$lib/server/lists/matcher';
 import { trackKey } from '$lists/src/match';
 import { providersFrom } from '$lib/server/lists/registry';
 import { ListsService, listsOf, type ListsDeps } from '$lib/server/lists/service';
-import { ProviderError, type ListProvider } from '$lists/src/types';
+import { LIST_KINDS as SERVICE_KINDS, ProviderError, type ListProvider } from '$lists/src/types';
+import { LIST_KINDS } from '$lib/contract/lists';
 import { provider as deezer } from '$lists/src/providers/deezer';
 import { provider as lastfm } from '$lists/src/providers/lastfm';
 import { provider as listenbrainz } from '$lists/src/providers/listenbrainz';
@@ -402,6 +403,10 @@ test('the registry finds providers by one glob over providers/, and listsOf buil
 	const one = listsOf(app, () => [fourth.provider]);
 	expect(listsOf(app, () => [])).toBe(one);
 	expect(one.admin().map((p) => p.id)).toEqual(['fourth']);
+});
+
+test("the contract's list kinds are the lists service's, in its order (#6104)", () => {
+	expect([...LIST_KINDS]).toEqual([...SERVICE_KINDS]);
 });
 
 test('ProviderError carries only its reason', () => {

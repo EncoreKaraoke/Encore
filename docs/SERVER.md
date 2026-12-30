@@ -2810,9 +2810,9 @@ shared by every admin; anything else from it is `400 bad_request`. The types are
 
 #6103 (P1). Curated lists from outside services (charts, editorial playlists, tag lists), each track matched to a
 song the box can make. The adapters, the host and the matcher's test are the lists service's, the repo's `lists/`
-package (#6104; no dependencies, its own CI job, imported by core by relative path, nothing listening yet). The
-service glue, the lookup queue and the match cache are core's `src/lib/server/lists/` until #6104 moves them. The
-wire types are `src/lib/contract/lists.ts`.
+package (#6104; no dependencies, its own CI job, imported by core by relative path), whose `Catalog` answers for
+the providers. Matching a list's tracks to songs (the lookup queue and the match cache) is core's
+`src/lib/server/lists/` until #6104 moves it. The wire types are `src/lib/contract/lists.ts`.
 
 - **One adapter per provider.** A provider is one module in `lists/src/providers/` that exports
   `provider: ListProvider` (`lists/src/types.ts`): its `info` (id, the hosts it may reach, capabilities, auth, limits,
@@ -2870,6 +2870,28 @@ wire types are `src/lib/contract/lists.ts`.
   10 s per singer, `429 rate_limited`).
 - **Not yet:** the Discover shelves, the party setting's controls and the admin switches (UI, behind the design flow).
   The interface is explained in [`arch/06-lists.md`](arch/06-lists.md).
+
+#### The lists service's API (#6104)
+
+`bun run start` in `lists/` runs the service on its own: the same `Catalog` core runs in process
+(`lists/src/catalog.ts`), behind a small JSON API for machines. Nothing calls it yet, and no compose file or `dev.sh`
+starts it; core still runs the catalog in process until #6104's next slice points it here.
+
+- **Private by default.** It listens on `127.0.0.1:3100` (`ENCORE_LISTS_HOST`, `ENCORE_LISTS_PORT`). No port is
+  published anywhere.
+- **Every request, in this order:** a Host it answers to (any IP, `localhost`, `lists`, or a name in
+  `ENCORE_ALLOWED_HOSTS`; else `421`), no `Origin` header (a browser is never a client; else `403`), then
+  `Authorization: Bearer <token>` (else `401` with `WWW-Authenticate: Bearer`). Errors are `{ error: { code } }`.
+- **The token** is the worker token's pattern: a set `ENCORE_LISTS_TOKEN` wins, and one under 24 characters stops
+  the service at start. Otherwise `auth/lists-token` beside `ENCORE_LISTS_DATA` (`./data` by default), made on
+  first boot from 32 random bytes, `0600` in a `0700` directory. Compared in constant time and never logged.
+- **Which providers are on** is the service's own, in `providers-on.json` in its data directory; every one is off
+  until turned on. Keys come from the service's env only.
+- **Routes:** `GET /v1/health` (`{ ok, version, providers: [{ id, ok, lastError? }] }`); `GET /v1/providers` (the
+  admin list, as `/api/admin/lists`); `PUT /v1/providers/{id}` with exactly `{ on: boolean }` as
+  `application/json` (`204`, `404` for an unknown id); `GET /v1/lists?provider=&kind=&region=&tag=&limit=` (as
+  `/api/lists`); `GET /v1/lists/{id}` (`{ list, tracks }`, each track with its `position`, unmatched; `404`, or
+  `503 provider_down` with `Retry-After: 30`).
 
 ### Banned songs
 
