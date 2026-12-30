@@ -3,11 +3,13 @@
 // docs/arch/06-lists.md.
 import { isIP } from 'node:net';
 import type { Catalog } from './catalog';
+import type { Lookups } from './lookups';
 import { presents } from './token';
-import { LIST_KINDS, type BrowseQuery, type ListKind } from './types';
+import { LIST_KINDS, type BrowseQuery, type ExternalTrack, type ListKind } from './types';
 
 export interface ApiDeps {
 	catalog: Catalog;
+	lookups: Lookups;
 	token: string;
 	/** ENCORE_ALLOWED_HOSTS: more names it answers to, comma-separated, ports ignored. */
 	allowedHosts?: string;
@@ -98,8 +100,52 @@ async function onBody(req: Request): Promise<boolean | null | 'big'> {
 	}
 }
 
+/** The most tracks one ask matches; core asks a longer list in parts. */
+export const MATCH_MAX = 100;
+/** 100 tracks of the longest names allowed fit well inside this; the server caps every body at it too. */
+export const MATCH_BODY_MAX = 64 * 1024;
+const NAME_MAX = 300;
+
+const str = (v: unknown, max: number): v is string => typeof v === 'string' && v.length > 0 && v.length <= max;
+
+/** One track to match: its names, and its length and ids when known. Null when any part is malformed. */
+function trackOf(v: unknown): ExternalTrack | null {
+	if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+	const { title, artist, durationSec, mbid, isrc } = v as Record<string, unknown>;
+	if (!str(title, NAME_MAX) || !str(artist, NAME_MAX)) return null;
+	if (durationSec !== undefined && !(typeof durationSec === 'number' && durationSec >= 0 && durationSec <= 86_400))
+		return null;
+	if ((mbid !== undefined && !str(mbid, 64)) || (isrc !== undefined && !str(isrc, 16))) return null;
+	return {
+		title,
+		artist,
+		...(durationSec ? { durationSec } : {}),
+		...(mbid ? { mbid } : {}),
+		...(isrc ? { isrc } : {}),
+		sourceUrl: ''
+	};
+}
+
+/** A JSON body of `{ tracks: [...] }`, 1 to MATCH_MAX of them, else null; `big` past MATCH_BODY_MAX. */
+async function matchBody(req: Request): Promise<ExternalTrack[] | null | 'big'> {
+	if (Number(req.headers.get('content-length')) > MATCH_BODY_MAX) return 'big';
+	if (!/^application\/json(;|$)/i.test(req.headers.get('content-type') ?? '')) return null;
+	try {
+		const text = await req.text();
+		if (text.length > MATCH_BODY_MAX) return 'big';
+		const b: unknown = JSON.parse(text);
+		if (!b || typeof b !== 'object' || Array.isArray(b) || Object.keys(b).join() !== 'tracks') return null;
+		const raw = (b as { tracks: unknown }).tracks;
+		if (!Array.isArray(raw) || raw.length < 1 || raw.length > MATCH_MAX) return null;
+		const tracks = raw.map(trackOf);
+		return tracks.every((t) => t !== null) ? tracks : null;
+	} catch {
+		return null;
+	}
+}
+
 export function api(deps: ApiDeps): (req: Request) => Promise<Response> {
-	const { catalog } = deps;
+	const { catalog, lookups } = deps;
 	return async (req) => {
 		if (!hostAllowed(req.headers.get('host'), deps.allowedHosts)) return fail(421, 'unknown_host');
 		// A browser always sends Origin on a cross-origin call; nothing in a browser is a client of this service.
@@ -141,6 +187,14 @@ export function api(deps: ApiDeps): (req: Request) => Promise<Response> {
 			if (!read) return fail(405, 'method_not_allowed', { allow: 'GET' });
 			const q = browseQuery(url.searchParams);
 			return q ? json(200, await catalog.browse(q)) : fail(400, 'bad_request');
+		}
+		if (path === '/v1/match') {
+			if (method !== 'POST') return fail(405, 'method_not_allowed', { allow: 'POST' });
+			const tracks = await matchBody(req);
+			if (tracks === 'big') return fail(413, 'payload_too_large');
+			if (tracks === null) return fail(400, 'bad_request');
+			// A track with no kept answer is queued now and comes back `pending`: ask again for its answer.
+			return json(200, { answers: tracks.map((t) => lookups.answer(t)) });
 		}
 		const list = /^\/v1\/lists\/([^/]+)$/.exec(path);
 		if (list) {

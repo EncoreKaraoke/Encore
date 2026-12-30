@@ -50,7 +50,6 @@ import { NightLog } from './nights/repository';
 import { Playlists } from './playlists/repository';
 import { Crates } from './crates/repository';
 import { SearchLog } from './songs/search-log-repository';
-import { TrackMatches } from './lists/track-matches-repository';
 import { LyricsReports } from './songs/lyrics-reports-repository';
 import { NeedsYouSeen } from './admin/needs-you-seen-repository';
 import { createSigner } from './signed-token';
@@ -389,7 +388,6 @@ export function composeApp(): EncoreApp {
 		playlists,
 		crates,
 		searchLog: new SearchLog(db),
-		trackMatches: new TrackMatches(db),
 		lyricsReports: new LyricsReports(db),
 		needsYouSeen: new NeedsYouSeen(db),
 		signer: createSigner(),

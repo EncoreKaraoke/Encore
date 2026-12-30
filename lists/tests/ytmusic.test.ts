@@ -5,7 +5,7 @@
 // these tests pin the field extraction against a response captured from the live API, and pin the
 // identity decision (`source: 'youtube'`) that keeps one video from becoming two library rows.
 import { test, expect } from 'bun:test';
-import { parseMusicSearch, parseDuration, parsePlays } from '$lib/server/media/ytmusic';
+import { parseMusicSearch, parseDuration, parsePlays } from '../src/ytmusic';
 
 /** A trimmed capture of a real `music.youtube.com/youtubei/v1/search` response (songs filter). The
  *  nesting is kept — the parser searches by renderer key precisely because InnerTube moves these. */

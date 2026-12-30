@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs';
 import type { AdminListProvider, ListOptions, ListRef, ListShelf, ListShelves } from '../../contract/lists';
 import { shelvesFrom } from '../../../../../lists/src/catalog';
+import type { MatchAnswer } from '../../../../../lists/src/lookups';
 import type { BrowseQuery, ExternalTrack } from '../../../../../lists/src/types';
 
 type Env = Record<string, string | undefined>;
@@ -11,6 +12,53 @@ type Env = Record<string, string | undefined>;
 const NO_OPTIONS: ListOptions = { kinds: [], byRegion: false, byTag: false, providers: [] };
 
 const isObject = (b: unknown): b is Record<string, unknown> => !!b && typeof b === 'object' && !Array.isArray(b);
+
+/** The most of an answer core reads: a provider's own reply is capped at 2 MB, and nothing the service sends is
+ *  bigger than what it read. */
+export const ANSWER_MAX = 2 * 1024 * 1024;
+
+/** The answer's JSON, or null when it is longer than `max`, declared or read, or isn't JSON. */
+async function jsonOf(r: Response, max = ANSWER_MAX): Promise<unknown> {
+	if (Number(r.headers.get('content-length')) > max) return null;
+	const reader = r.body?.getReader();
+	if (!reader) return null;
+	const parts: Uint8Array[] = [];
+	let size = 0;
+	try {
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			size += value.byteLength;
+			if (size > max) {
+				void reader.cancel();
+				return null;
+			}
+			parts.push(value);
+		}
+		return JSON.parse(Buffer.concat(parts).toString('utf8'));
+	} catch {
+		return null;
+	}
+}
+
+/** A `matched` answer is only one whose hit core can make a song of: a YouTube id, a title and a length. */
+function isAnswer(a: unknown): a is MatchAnswer {
+	if (!isObject(a)) return false;
+	if (a.state === 'miss' || a.state === 'pending') return true;
+	const h = a.hit;
+	return (
+		a.state === 'matched' &&
+		isObject(h) &&
+		h.source === 'youtube' &&
+		typeof h.sourceRef === 'string' &&
+		/^[\w-]{1,64}$/.test(h.sourceRef) &&
+		typeof h.title === 'string' &&
+		typeof h.durationSec === 'number' &&
+		(h.artist === undefined || typeof h.artist === 'string') &&
+		(h.thumbnail === undefined || (typeof h.thumbnail === 'string' && h.thumbnail.startsWith('https://'))) &&
+		(h.viewCount === undefined || typeof h.viewCount === 'number')
+	);
+}
 
 export class ListsClient {
 	#base: URL | null;
@@ -68,12 +116,7 @@ export class ListsClient {
 
 	async #json(path: string): Promise<unknown> {
 		const r = await this.#call(path);
-		if (r?.status !== 200) return null;
-		try {
-			return await r.json();
-		} catch {
-			return null;
-		}
+		return r?.status === 200 ? jsonOf(r) : null;
 	}
 
 	async admin(): Promise<AdminListProvider[]> {
@@ -110,20 +153,38 @@ export class ListsClient {
 		return shelvesFrom((q) => this.browse(q), picked, limit);
 	}
 
+	/** The service's answer for each track, in order (at most MATCH_MAX); null when it gave none. */
+	async match(tracks: ExternalTrack[]): Promise<MatchAnswer[] | null> {
+		const r = await this.#call('/v1/match', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({
+				tracks: tracks.map((t) => ({
+					title: t.title,
+					artist: t.artist,
+					...(t.durationSec ? { durationSec: t.durationSec } : {}),
+					...(t.mbid ? { mbid: t.mbid } : {}),
+					...(t.isrc ? { isrc: t.isrc } : {})
+				}))
+			})
+		});
+		if (r?.status !== 200) return null;
+		const b = await jsonOf(r);
+		const answers = isObject(b) && Array.isArray(b.answers) ? b.answers : null;
+		return answers?.length === tracks.length && answers.every(isAnswer) ? answers : null;
+	}
+
 	/** One list and its tracks; null for no such list, `down` when neither the service nor its provider answered. A
 	 *  provider can take a while, so this waits longer than the rest. */
 	async list(id: string): Promise<{ list: ListRef; tracks: ExternalTrack[] } | null | 'down'> {
 		const r = await this.#call(`/v1/lists/${encodeURIComponent(id)}`, {}, 20_000);
 		if (r?.status === 404) return null;
 		if (r?.status !== 200) return 'down';
-		try {
-			const b: unknown = await r.json();
-			if (isObject(b) && isObject(b.list) && Array.isArray(b.tracks)) {
-				const tracks = (b.tracks as (ExternalTrack & { position?: number })[]).map(({ position: _p, ...t }) => t);
-				return { list: b.list as unknown as ListRef, tracks };
-			}
-		} catch {
-			// an answer that isn't JSON is no answer
+		// An answer that isn't JSON, or is past ANSWER_MAX, is no answer.
+		const b = await jsonOf(r);
+		if (isObject(b) && isObject(b.list) && Array.isArray(b.tracks)) {
+			const tracks = (b.tracks as (ExternalTrack & { position?: number })[]).map(({ position: _p, ...t }) => t);
+			return { list: b.list as unknown as ListRef, tracks };
 		}
 		return 'down';
 	}

@@ -4,9 +4,9 @@
 > may and may not do, and what the host guarantees for every provider alike. The rules and routes are
 > [`../SERVER.md#outside-lists`](../SERVER.md#outside-lists); this document explains the shape they rest on.
 >
-> Code: the lists service, `lists/` (the adapter interface, the adapters, the host, the catalog, the matcher's test
-> and its own API), and core's `core/src/lib/server/lists/` (its client of that API, and matching a list's tracks to
-> songs: the lookup queue and the match cache, until #6104's next slice moves them). Wire types:
+> Code: the lists service, `lists/` (the adapter interface, the adapters, the host, the catalog, the matcher's test,
+> the YouTube Music lookups with their queue and cache, and its own API), and core's `core/src/lib/server/lists/`
+> (its client of that API, the library check, and the song a match becomes). Wire types:
 > `core/src/lib/contract/lists.ts`.
 
 ## 1. The problem the shape solves
@@ -63,10 +63,11 @@ For every provider alike (`lists/src/host.ts`, `lists/src/catalog.ts`):
 
 ## 5. One matcher, whatever the provider
 
-An outside track is only a title, an artist and maybe a length, ISRC or MBID. The matcher (core's `matcher.ts`,
-with the test itself in `lists/src/match.ts`) turns it into a song the box can make, or a miss: the library first
-(MBID, then the same title and artist and a length within 5 s), then one strict YouTube Music lookup where only the
-top hit can match. "The same" allows only the spellings catalogues themselves use for one song
+An outside track is only a title, an artist and maybe a length, ISRC or MBID. The matcher turns it into a song the
+box can make, or a miss: the library first (core's `matcher.ts`: MBID, then the same title and artist and a length
+within 5 s), then one strict YouTube Music lookup where only the top hit can match (the service's
+`lists/src/lookups.ts`, behind `POST /v1/match`, with the test itself in `lists/src/match.ts`). Core makes a matched
+hit a song; the service never sees the library. "The same" allows only the spellings catalogues themselves use for one song
 (`lists/src/aliases.ts`, over the keys in `lists/src/text.ts` that core's "Same song?" shares): a release tail such as " - Explicit Ver." or
 " - 2006 Remaster" (never a remix, live take, edit or language version), either side of a bilingual "原題 - Title",
 a Hangul title in Revised Romanization, and a credit that bills the other's first-billed artist ("V with Park Hyo
@@ -74,7 +75,7 @@ Shin" and "V & Park Hyo Shin"; "정국 (Jung Kook)" carries its alias). Both tit
 brackets as after " - ": "(English Ver.)", "(Live)" or "(Remix)" on one side only is another recording. A band's
 own name is not a billing: "AC/DC" (no spaces) stays whole, and a second-billed name counts only on a two-name
 credit, so "Fire" never matches "Earth, Wind & Fire". There is no similarity score. The answer is kept 30 days by
-a hash of artist, title and length bucket, never the provider's names. **A miss carries no `song`**, so nothing
+a hash of artist, title and length bucket, with the YouTube Music hit when it matched, never the provider's names. **A miss carries no `song`**, so nothing
 can add it.
 
 **Measured on lists 1-7** (6 Deezer, 1 ListenBrainz; 350 tracks; the tracks themselves are not kept in the
@@ -98,7 +99,7 @@ provider's unrelated charts. A pick no provider answers today is kept, and comes
 | -------------------------------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------- |
 | A provider is one module; nothing else names it                            | adding or dropping one must not touch routes or settings | `service.test.ts` "a fourth provider is one module"   |
 | An adapter reaches only its own `hosts`, over https                        | list ids come from phones                                | `host.test.ts`                                        |
-| Nothing of a `persist: false` provider is written to disk                  | Deezer and Last.fm allow no local copy                   | `service.test.ts` (`track_matches` holds hashes only) |
+| Nothing of a `persist: false` provider is written to disk                  | Deezer and Last.fm allow no local copy                   | `service.test.ts`, `lookups.test.ts` (hashes as keys) |
 | One provider's 429 backs it off alone; the others keep answering           | one provider's limit must not empty Discover             | `service.test.ts` "429", `host.test.ts`               |
 | No art where `images` is false; attribution on every list                  | Last.fm's terms                                          | `service.test.ts`                                     |
 | A miss or a pending track carries no `song`                                | a wrong song on a list is worse than a gap               | `service.test.ts`, probe `lists-miss.spec.ts`         |
@@ -114,7 +115,8 @@ core image copies its source. The second moved the provider side of core's servi
 (core wraps it and matches the tracks) and gave the service its own process and API
 ([`SERVER.md`](../SERVER.md#the-lists-services-api-6104)), private and token-gated. The third starts it from compose
 (on compose's network only, no published port) and `dev.sh` (loopback), and points core at it with `ENCORE_LISTS_URL`
-(`core/src/lib/server/lists/client.ts`); unset, core runs the catalog in process as before. The next moves the lookup
-queue and the match cache behind `/v1/match`. Smart and generated lists (#6105)
+(`core/src/lib/server/lists/client.ts`); unset, core runs the catalog in process as before. The fourth moved the
+lookup queue, the match cache (out of core's database, into the service's `matches.json`) and the YouTube Music
+search behind `/v1/match`. Smart and generated lists (#6105)
 are built on the same adapters. Which providers ship is the owner's choice per provider; the others in the
 issue are sketches.

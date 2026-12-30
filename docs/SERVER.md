@@ -2810,9 +2810,10 @@ shared by every admin; anything else from it is `400 bad_request`. The types are
 
 #6103 (P1). Curated lists from outside services (charts, editorial playlists, tag lists), each track matched to a
 song the box can make. The adapters, the host and the matcher's test are the lists service's, the repo's `lists/`
-package (#6104; no dependencies, its own CI job), whose `Catalog` answers for the providers: as its own process
-under compose and `dev.sh`, else in core's. Matching a list's tracks to songs (the lookup queue and the match cache) is core's
-`src/lib/server/lists/` until #6104 moves it. The wire types are `src/lib/contract/lists.ts`.
+package (#6104; no dependencies, its own CI job), whose `Catalog` answers for the providers and whose `Lookups`
+look a list's tracks up on YouTube Music: as its own process under compose and `dev.sh`, else in core's. The
+library check, and the song a match becomes, are core's `src/lib/server/lists/`. The wire types are
+`src/lib/contract/lists.ts`.
 
 - **One adapter per provider.** A provider is one module in `lists/src/providers/` that exports
   `provider: ListProvider` (`lists/src/types.ts`): its `info` (id, the hosts it may reach, capabilities, auth, limits,
@@ -2835,18 +2836,22 @@ under compose and `dev.sh`, else in core's. Matching a list's tracks to songs (t
   that needs a key (Last.fm: `LASTFM_API_KEY`) stays out while it has none. Keys are read from env only, and only the
   names the provider lists. ListenBrainz's optional `LISTENBRAINZ_TOKEN` adds tag lists. Turning a provider off
   drops everything kept from it.
-- **One matcher** (core's `lists/matcher.ts`, the test in `lists/src/match.ts`). The library first, by MBID, then by parsed title, artist and a length within
-  5 s. Only `youtube` and `local` songs count, since a Spotify row is metadata only. Then one YouTube Music lookup
-  per track, at most 2 at once. Only the top hit can match, and only with the same title, artist and length.
+- **One matcher** (core's `lists/matcher.ts`; the lookups in `lists/src/lookups.ts`, the test in
+  `lists/src/match.ts`). The library first, by MBID, then by parsed title, artist and a length within
+  5 s. Only `youtube` and `local` songs count, since a Spotify row is metadata only. Then the lists service's one
+  YouTube Music lookup per track the library doesn't have, at most 2 at once (`lists/src/ytmusic.ts`, the search
+  core's online search pages through too). Only the top hit can match, and only with the same title, artist and length.
   "Same" takes only the spellings catalogues use for one song (`lists/src/aliases.ts`): a release tail ("Explicit Ver.",
   "2006 Remaster"), either side of a bilingual title, Hangul in Revised Romanization, and a credit billing the
   other's first-billed artist, bracket alias included. A credit splits at feat, ft, featuring and with, a comma, and
   a spaced `&` or `/` ("AC/DC" stays one name). Both must bill the same first artist; a second-billed one counts only
   on a two-name credit, so "Fire" never matches "Earth, Wind & Fire". Both titles name the same takes, bracketed or
   not: "(English Ver.)", "(Live)" or "(Remix)" on one side only is another recording. No similarity score. A match
-  becomes a `media` row, as `part=online` does. The answer, matched or miss, is kept 30 days in `track_matches` by a
-  SHA-256 of artist, title and a 5 s length bucket, so no provider's names are copied to disk (Deezer allows no local
-  copy). A lookup that fails is not stored. A miss is shown and never addable: it carries no `song`.
+  becomes a `media` row in core, as `part=online` does, or is the one already there with its origin. The answer is
+  the service's, kept 30 days under a SHA-256 of artist, title and a 5 s length bucket, with the top hit when it
+  matched: `matches.json` in its data directory under compose and `dev.sh`, memory only in process. No provider's
+  names are copied to disk (Deezer allows no local copy). A lookup that fails, or gets an error status, is not kept.
+  A miss is shown and never addable: it carries no `song`.
 - **`GET /api/admin/lists`** (admin): every provider with `on`, `keySet` (never the key), `keyRequired`, `keyEnv`,
   `kinds`, `termsUrl` and its last failure as `health`. **`PUT /api/admin/lists`** takes exactly
   `{ id: string, on: boolean }` and answers the same list. An unknown id is `404`.
@@ -2877,13 +2882,15 @@ under compose and `dev.sh`, else in core's. Matching a list's tracks to songs (t
 (`lists/src/catalog.ts`), behind a small JSON API for machines.
 
 - **Who starts it, and how core reaches it.** Compose runs it as the `lists` service, from core's image, with no
-  `ports:` entry: only core reaches it, as `http://lists:3100`. `dev.sh` starts it on `127.0.0.1:3100` beside core.
+  `ports:` entry: only core reaches it, as `http://lists:3100`. `dev.sh` starts it on `127.0.0.1:3100` beside core
+  (not with `--ui`, which leaves `ENCORE_LISTS_URL` unset).
   Both set core's `ENCORE_LISTS_URL`, and core then asks the service for everything outside lists need
-  (`src/lib/server/lists/client.ts`); matching tracks to songs stays in core until #6104 moves it. With
-  `ENCORE_LISTS_URL` unset (a bare `bun run start` of core, the unit tests, the probes), core runs the catalog in
-  process, as before.
+  (`src/lib/server/lists/client.ts`), its tracks' lookups included. With `ENCORE_LISTS_URL` unset (a bare
+  `bun run start` of core, the unit tests, the probes), core runs the catalog and the lookups in process, asking its
+  own YouTube Music resolver and keeping the answers in memory.
 - **When it is down,** or has no token for core yet, core reads that as no outside lists: no shelves, no lists, a
-  list is `503 provider_down`, and so is an admin's on/off. Nothing else in the room changes.
+  list is `503 provider_down`, and so is an admin's on/off. A list that came but whose match ask didn't is all
+  `pending` past the library's songs, so the phone asks again. Nothing else in the room changes.
 - **Private by default.** It listens on `127.0.0.1:3100` (`ENCORE_LISTS_HOST`, `ENCORE_LISTS_PORT`). Compose sets
   the host to every interface inside the container, where nothing is published, so neither the host nor the LAN can
   reach it.
@@ -2898,14 +2905,20 @@ under compose and `dev.sh`, else in core's. Matching a list's tracks to songs (t
 - **Which providers are on** is the service's own, in `providers-on.json` in its data directory; every one is off
   until turned on, and an admin's switch in `/api/admin/lists` reaches it through core. Keys come from the service's
   env only: compose passes `LASTFM_API_KEY` and `LISTENBRAINZ_TOKEN` to `lists`, never to core.
-- **Bodies:** the server reads at most 64 KiB of any request, and the one route that takes a body refuses more than
-  1 KiB with `413 payload_too_large`.
+- **Bodies:** the server reads at most 64 KiB of any request. The on/off route refuses more than 1 KiB and the
+  match route more than 64 KiB, with `413 payload_too_large`. Core reads at most 2 MB of any answer, and one past
+  that is no answer.
 - **Routes:** `GET /v1/health` (`{ ok, version, providers: [{ id, ok, lastError? }] }`); `GET /v1/providers` (the
   admin list, as `/api/admin/lists`); `PUT /v1/providers/{id}` with exactly `{ on: boolean }` as
   `application/json` (`204`, `404` for an unknown id); `GET /v1/options` (as `/api/lists/options`);
   `GET /v1/lists?provider=&kind=&region=&tag=&limit=` (as
   `/api/lists`); `GET /v1/lists/{id}` (`{ list, tracks }`, each track with its `position`, unmatched; `404`, or
-  `503 provider_down` with `Retry-After: 30`).
+  `503 provider_down` with `Retry-After: 30`); `POST /v1/match` with exactly `{ tracks }` as `application/json`,
+  1–100 tracks of `{ title, artist, durationSec?, mbid?, isrc? }` (names 1–300 characters), answering
+  `{ answers }` in the same order: `{ state: 'matched', hit }` (a YouTube Music song: `source: 'youtube'`,
+  `sourceRef`, `title`, `artist?`, `durationSec`, `thumbnail?`, `viewCount?`), `{ state: 'miss' }`, or
+  `{ state: 'pending' }`, which queues the lookup: ask again. Core asks a longer list 100 at a time, and takes a
+  `matched` answer only with a YouTube id, a title, a length and an https thumbnail if any.
 
 ### Banned songs
 

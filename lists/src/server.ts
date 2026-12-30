@@ -4,10 +4,12 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { Catalog, type OnStore } from './catalog';
-import { api } from './http';
+import { MATCH_BODY_MAX, api } from './http';
+import { Lookups, fileStore as matchStore } from './lookups';
 import { providersFrom } from './registry';
 import { resolveToken } from './token';
 import type { ListProvider } from './types';
+import { innerTubeMusicSearch } from './ytmusic';
 
 /** Every module in `providers/`, as core's Vite glob finds them. */
 async function providers(): Promise<ListProvider[]> {
@@ -45,14 +47,31 @@ const catalog = new Catalog(await providers(), {
 	now: Date.now,
 	on: fileStore(data)
 });
+const matches = matchStore(data);
+const lookups = new Lookups({
+	// A lookup that gets no answer (an error status, a timeout, a redirect) throws, so it is not kept as a miss.
+	search: innerTubeMusicSearch(async (url, init) => {
+		const r = await fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(10_000) });
+		if (!r.ok) throw new Error(`YouTube Music answered ${r.status}`);
+		return r;
+	}),
+	now: Date.now,
+	store: matches
+});
 const hostname = env.ENCORE_LISTS_HOST?.trim() || '127.0.0.1';
 const port = Number(env.ENCORE_LISTS_PORT) || 3100;
 const server = Bun.serve({
 	hostname,
 	port,
-	// The largest body any route takes is a 1 KiB toggle (http.ts); nothing bigger is read into memory.
-	maxRequestBodySize: 64 * 1024,
-	fetch: api({ catalog, token, allowedHosts: env.ENCORE_ALLOWED_HOSTS, version: env.ENCORE_VERSION ?? 'dev' })
+	// The largest body any route takes is a 64 KiB match ask (http.ts); nothing bigger is read into memory.
+	maxRequestBodySize: MATCH_BODY_MAX,
+	fetch: api({ catalog, lookups, token, allowedHosts: env.ENCORE_ALLOWED_HOSTS, version: env.ENCORE_VERSION ?? 'dev' })
 });
+// The last second's answers are written before the process goes.
+for (const signal of ['SIGTERM', 'SIGINT'] as const)
+	process.on(signal, () => {
+		matches.flush();
+		process.exit(0);
+	});
 if (note) console.log(`[lists] ${note}`);
 console.log(`[lists] listening on ${server.hostname}:${server.port}`);

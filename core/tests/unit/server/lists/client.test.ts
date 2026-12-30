@@ -4,10 +4,13 @@ import { test, expect } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ListsClient } from '$lib/server/lists/client';
+import type { Media } from '$lib/contract';
+import { ANSWER_MAX, ListsClient } from '$lib/server/lists/client';
+import { matchAll } from '$lib/server/lists/matcher';
 import { listsOf, RemoteListsService, type ListsDeps } from '$lib/server/lists/service';
 import { Catalog } from '$lists/src/catalog';
-import { api } from '$lists/src/http';
+import { api, MATCH_MAX } from '$lists/src/http';
+import { Lookups, memoryStore, type Search } from '$lists/src/lookups';
 import * as fourth from './fake-provider';
 
 const TOKEN = 'a-long-enough-test-token-0123456789';
@@ -26,7 +29,15 @@ function service(token = TOKEN) {
 		now: Date.now,
 		on: { read: () => stored, write: (j) => void (stored = j) }
 	});
-	const handler = api({ catalog, token, version: 'test' });
+	const looked: string[] = [];
+	const search: Search = async (q) => {
+		looked.push(q);
+		return [
+			{ source: 'youtube', sourceRef: 'yt-plastic', title: 'Plastic Love', artist: 'Mariya Takeuchi', durationSec: 292 }
+		];
+	};
+	const lookups = new Lookups({ search, now: Date.now, store: memoryStore() });
+	const handler = api({ catalog, lookups, token, version: 'test' });
 	const calls: Request[] = [];
 	const fetchFn = (async (url: URL | string, init?: RequestInit) => {
 		const req = new Request(url, init);
@@ -34,7 +45,24 @@ function service(token = TOKEN) {
 		calls.push(req);
 		return handler(req);
 	}) as typeof fetch;
-	return { catalog, fetchFn, calls };
+	return { catalog, lookups, looked, fetchFn, calls };
+}
+
+/** The app as the remote service reads it: songs, and the `media` rows a match makes. */
+function appWith(songs: Media[] = []) {
+	const upserted: Media[] = [];
+	const app = {
+		mediaById: new Map(songs.map((m) => [m.id, m])),
+		media: { upsert: (m: Media) => void upserted.push(m) },
+		pendingDeletes: new Set<string>(),
+		state: { entries: [] },
+		workerHub: { canMake: () => true, makeSecPerAudioSec: () => null },
+		jobs: { songFailed: () => false },
+		playFailures: new Map(),
+		bans: undefined,
+		now: Date.now
+	};
+	return { app: app as unknown as ListsDeps, upserted };
 }
 
 test('the client answers as the catalog does: providers, on/off, lists, options, shelves, one list', async () => {
@@ -95,6 +123,93 @@ test("the service's token file, read when it appears and again after a 401", asy
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}
+});
+
+test('a list over the service: pending while it looks up, then its hit made one song; the library asks nothing', async () => {
+	const { fetchFn, lookups, looked } = service();
+	const client = new ListsClient('http://lists:3100', { ENCORE_LISTS_TOKEN: TOKEN }, fetchFn);
+	await client.setOn('fourth', true);
+	const { app, upserted } = appWith();
+	const lists = new RemoteListsService(app, client);
+	const first = await lists.detail('fourth:mix:1', 'maya');
+	if (!first || first === 'down') throw new Error('no detail');
+	expect(first.tracks.map((t) => t.state)).toEqual(['pending']);
+	expect(first.matching).toBe(true);
+	await lookups.idle();
+	for (let i = 0; i < 2; i++) {
+		const d = await lists.detail('fourth:mix:1', 'maya');
+		if (!d || d === 'down') throw new Error('no detail');
+		expect(d.tracks[0]).toMatchObject({ state: 'matched', song: { title: 'Plastic Love' } });
+		expect(d.matching).toBe(false);
+	}
+	// One song made, by its origin, and one lookup: the second read found the song already here.
+	expect(upserted.map((m) => [m.source, m.sourceRef])).toEqual([['youtube', 'yt-plastic']]);
+	expect(looked).toEqual(['Mariya Takeuchi Plastic Love']);
+
+	const here = { ...upserted[0]!, id: 'm-here', sourceRef: 'own' };
+	const mine = appWith([here]);
+	const d = await new RemoteListsService(mine.app, client).detail('fourth:mix:1', 'maya');
+	if (!d || d === 'down') throw new Error('no detail');
+	expect(d.tracks[0]!.song).toMatchObject({ id: 'm-here' });
+	expect(looked).toHaveLength(1);
+});
+
+test('a match answer core cannot use is no answer: the track stays pending and no song is made', async () => {
+	const answers: unknown[] = [
+		{ answers: [{ state: 'matched', hit: { source: 'local', sourceRef: '/etc/passwd', title: 'x', durationSec: 1 } }] },
+		{ answers: [{ state: 'matched', hit: { source: 'youtube', sourceRef: 'a b', title: 'x', durationSec: 1 } }] },
+		{
+			answers: [
+				{
+					state: 'matched',
+					hit: { source: 'youtube', sourceRef: 'ok', title: 'x', durationSec: 1, thumbnail: 'http://x' }
+				}
+			]
+		},
+		{ answers: [{ state: 'pending' }, { state: 'miss' }] },
+		{ answers: [{ state: 'maybe' }] },
+		'not json'
+	];
+	for (const a of answers) {
+		const fetchFn = (async () =>
+			typeof a === 'string' ? new Response(a, { status: 200 }) : Response.json(a)) as unknown as typeof fetch;
+		const client = new ListsClient('http://lists:3100', { ENCORE_LISTS_TOKEN: TOKEN }, fetchFn);
+		expect(await client.match([{ title: 'x', artist: 'y', sourceUrl: '' }]), JSON.stringify(a)).toBeNull();
+	}
+	const dead = new ListsClient('http://lists:3100', { ENCORE_LISTS_TOKEN: TOKEN }, (async () => {
+		throw new Error('ECONNREFUSED');
+	}) as unknown as typeof fetch);
+	expect(await dead.match([{ title: 'x', artist: 'y', sourceUrl: '' }])).toBeNull();
+	const { app, upserted } = appWith();
+	const states = await matchAll(app, [], [{ title: 'x', artist: 'y', sourceUrl: '' }], async () => null);
+	expect(states).toEqual([{ state: 'pending' }]);
+	expect(upserted).toEqual([]);
+});
+
+test('an answer past ANSWER_MAX, declared or read, is no answer', async () => {
+	const big = JSON.stringify({ list: {}, tracks: [], pad: 'x'.repeat(ANSWER_MAX) });
+	const replies: (() => Response)[] = [
+		() => new Response(big, { status: 200 }),
+		() => new Response('[]', { status: 200, headers: { 'content-length': String(ANSWER_MAX + 1) } })
+	];
+	for (const reply of replies) {
+		const fetchFn = (async () => reply()) as unknown as typeof fetch;
+		const client = new ListsClient('http://lists:3100', { ENCORE_LISTS_TOKEN: TOKEN }, fetchFn);
+		expect(await client.list('fourth:mix:1')).toBe('down');
+		expect(await client.admin()).toEqual([]);
+	}
+});
+
+test('a list longer than one ask is asked in parts of MATCH_MAX, in order', async () => {
+	const sizes: number[] = [];
+	const tracks = Array.from({ length: MATCH_MAX * 2 + 3 }, (_, i) => ({ title: `T${i}`, artist: 'A', sourceUrl: '' }));
+	const { app } = appWith();
+	const states = await matchAll(app, [], tracks, async (part) => {
+		sizes.push(part.length);
+		return part.map((t) => (Number(t.title.slice(1)) % 2 ? { state: 'miss' } : { state: 'pending' }));
+	});
+	expect(sizes).toEqual([MATCH_MAX, MATCH_MAX, 3]);
+	expect(states.map((s) => s.state)).toEqual(tracks.map((_, i) => (i % 2 ? 'miss' : 'pending')));
 });
 
 test('listsOf asks the lists service when ENCORE_LISTS_URL is set', () => {

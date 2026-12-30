@@ -834,6 +834,8 @@ trap 'cleanup; exit 129' HUP
 
 if [ "$UI_MODE" = 1 ]; then
 	say "vite dev — UI HMR ONLY, no WebSocket hub (queue will not move, songs will not cook)"
+	# No lists service starts here, so core runs outside lists in process rather than asking one that isn't there.
+	unset ENCORE_LISTS_URL
 	cd "$CORE" && exec bun run dev
 fi
 

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "72ee7445-8d46-44f2-9fe3-a1da9e3fbd7d",
+  "id": "97b5925c-47e7-4682-957b-baaa57c2440d",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -4484,59 +4484,6 @@
           "value": "(\"song_prefs\".\"singer_id\" IS NULL) <> (\"song_prefs\".\"person_id\" IS NULL)"
         }
       }
-    },
-    "track_matches": {
-      "name": "track_matches",
-      "columns": {
-        "track_key": {
-          "name": "track_key",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "source_ref": {
-          "name": "source_ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "matched_at": {
-          "name": "matched_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "track_matches_matched_at_idx": {
-          "name": "track_matches_matched_at_idx",
-          "columns": [
-            "matched_at"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
     },
     "workers": {
       "name": "workers",

@@ -1,7 +1,8 @@
 // Outside lists as the routes see them (#6103): which providers are on (a server-admin setting, every one off until
 // an admin turns it on), their lists, and a list's tracks matched to songs. The lists service answers for the
-// providers: over HTTP when ENCORE_LISTS_URL is set (`client.ts`), else its `Catalog` in process. This file matches
-// the tracks to songs. See docs/SERVER.md#outside-lists.
+// providers and looks the tracks up: over HTTP when ENCORE_LISTS_URL is set (`client.ts`), else its `Catalog` and
+// `Lookups` in process. The library check and the songs a match makes are core's (`matcher.ts`). See
+// docs/SERVER.md#outside-lists.
 import type {
 	AdminListProvider,
 	ListDetail,
@@ -16,20 +17,22 @@ import { perApp } from '../per-app';
 import { libraryFor, songIn, type CatalogDeps } from '../songs/catalog';
 import { Catalog } from '../../../../../lists/src/catalog';
 import type { HostDeps } from '../../../../../lists/src/host';
+import { Lookups, memoryStore, type MatchStore } from '../../../../../lists/src/lookups';
 import type { BrowseQuery, ExternalTrack, ListProvider } from '../../../../../lists/src/types';
 import { ListsClient } from './client';
-import { Matcher } from './matcher';
+import { matchAll, type AskMatches } from './matcher';
 import { allProviders } from './registry';
 
-/** What the service reads of the app: the catalog's view of songs, the settings row, the match cache and lookup. */
-export type ListsDeps = CatalogDeps & Pick<EncoreApp, 'media' | 'settings' | 'trackMatches' | 'ytmusic'>;
+/** What the service reads of the app: the catalog's view of songs, the settings row, and the song search. */
+export type ListsDeps = CatalogDeps & Pick<EncoreApp, 'media' | 'settings' | 'ytmusic'>;
 
 export class ListsService {
 	#app: ListsDeps;
 	#catalog: Catalog;
-	#matcher: Matcher;
+	#lookups: Lookups;
 
-	constructor(app: ListsDeps, providers: ListProvider[], host: HostDeps) {
+	/** In process the lookups ask core's own YouTube Music resolver, and keep their answers in memory only. */
+	constructor(app: ListsDeps, providers: ListProvider[], host: HostDeps, store: MatchStore = memoryStore()) {
 		this.#app = app;
 		this.#catalog = new Catalog(providers, {
 			host,
@@ -39,7 +42,7 @@ export class ListsService {
 				write: (json) => app.settings.setBanColumn('listsOn', json)
 			}
 		});
-		this.#matcher = new Matcher(app, app.trackMatches);
+		this.#lookups = new Lookups({ search: (q, limit) => app.ytmusic.search(q, limit), now: app.now, store });
 	}
 
 	admin(): AdminListProvider[] {
@@ -66,25 +69,24 @@ export class ListsService {
 	/** One list with its tracks matched for `viewer`; null for no such list (or its provider is off); `down` when the
 	 *  provider didn't answer and nothing of it is kept. */
 	async detail(id: string, viewer: string): Promise<ListDetail | null | 'down'> {
-		return detailOf(this.#app, this.#matcher, await this.#catalog.list(id), viewer);
+		const ask: AskMatches = async (tracks) => tracks.map((t) => this.#lookups.answer(t));
+		return detailOf(this.#app, ask, await this.#catalog.list(id), viewer);
 	}
 
 	/** Resolves once no lookup is queued or running. */
 	matched(): Promise<void> {
-		return this.#matcher.idle();
+		return this.#lookups.idle();
 	}
 }
 
-/** The same answers from the lists service over HTTP (ENCORE_LISTS_URL), every one async. Matching stays here. */
+/** The same answers from the lists service over HTTP (ENCORE_LISTS_URL), every one async. */
 export class RemoteListsService {
 	#app: ListsDeps;
 	#client: ListsClient;
-	#matcher: Matcher;
 
 	constructor(app: ListsDeps, client: ListsClient) {
 		this.#app = app;
 		this.#client = client;
-		this.#matcher = new Matcher(app, app.trackMatches);
 	}
 
 	admin = () => this.#client.admin();
@@ -94,26 +96,28 @@ export class RemoteListsService {
 	shelves = (picked: ListShelves, limit: number) => this.#client.shelves(picked, limit);
 
 	async detail(id: string, viewer: string): Promise<ListDetail | null | 'down'> {
-		return detailOf(this.#app, this.#matcher, await this.#client.list(id), viewer);
+		return detailOf(this.#app, (tracks) => this.#client.match(tracks), await this.#client.list(id), viewer);
 	}
 
+	/** The lookups run in the service: nothing here to wait for. */
 	matched(): Promise<void> {
-		return this.#matcher.idle();
+		return Promise.resolve();
 	}
 }
 
 /** A fetched list with its tracks matched for `viewer`. */
-function detailOf(
+async function detailOf(
 	app: ListsDeps,
-	matcher: Matcher,
+	ask: AskMatches,
 	fetched: { list: ListRef; tracks: ExternalTrack[] } | null | 'down',
 	viewer: string
-): ListDetail | null | 'down' {
+): Promise<ListDetail | null | 'down'> {
 	if (!fetched || fetched === 'down') return fetched;
 	// Only a song the box can make is a match: a Spotify row is metadata only.
 	const library = libraryFor(app, viewer).filter((x) => x.source === 'youtube' || x.source === 'local');
+	const states = await matchAll(app, library, fetched.tracks, ask);
 	const tracks: ListTrack[] = fetched.tracks.map((t, position) => {
-		const s = matcher.stateOf(library, t);
+		const s = states[position]!;
 		return {
 			position,
 			title: t.title,
