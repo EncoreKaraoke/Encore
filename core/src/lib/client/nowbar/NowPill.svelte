@@ -1,12 +1,11 @@
 <!-- C1 NowPill (02 C1, C-NOW-01, C-NOW-04, C-NOW-05): the phone/tablet mini-player. A handle and one open button
-  (who's singing, your status) open the drawer; Clap or Get ready sits on the right; a thin progress line runs along
+  (who's singing, your status) open Now on a phone, the side panel on the canvas; Clap or Get ready sits on the right; a thin progress line runs along
   the bottom edge. What it says comes from pill() so the precedence is tested once. Wide (ENC-WIDE-001) the same
   element is the docked strip by CSS alone: no handle or hint, the progress line on top, and three zones, now · next
   and time left · Clap and Line and controls (WIDE.md). -->
 <script lang="ts" module>
 	import type { MyStatus, NowView } from '$lib/party/types';
 	import type { PillInput } from './pill';
-	import type { PullUp } from '$lib/components/enc/sheet/useSheetDrag.svelte';
 
 	export interface NowPillProps {
 		now: NowView | null;
@@ -45,8 +44,6 @@
 		/** The wide strip's middle zone (WIDE.md R2-06): the party's name (icon rail only), who's next, time left. */
 		party?: string;
 		nextName?: string;
-		/** G-18 §6 (C-SHT-05): the drag up that reveals the drawer, on a phone or tablet (#4962). Unset, no drag. */
-		pull?: PullUp;
 	}
 </script>
 
@@ -93,8 +90,7 @@
 		covered = false,
 		beatMs = null,
 		party = '',
-		nextName = '',
-		pull
+		nextName = ''
 	}: NowPillProps = $props();
 
 	const n = t.nowbar;
@@ -144,15 +140,9 @@
 		class="pill"
 		class:offline={p.tone === 'offline'}
 		class:beat={beating}
-		class:pulls={!!pull}
 		class:mine={p.mine}
 		data-mine={p.mine ? '' : undefined}
 		style:--enc-motion-beat-default={beatMs ? `${beatMs}ms` : undefined}
-		onpointerdown={pull?.down}
-		onpointermove={pull?.move}
-		onpointerup={pull?.up}
-		onpointercancel={pull?.up}
-		onclickcapture={pull?.click}
 	>
 		<button
 			type="button"
@@ -160,7 +150,7 @@
 			aria-label={n.handleAria + (dot && newReason ? n.newReason(newReason) : '')}
 			onclick={() => onopen(p.opens)}
 			onkeydown={(e) => {
-				// G-18 §6: ↑ on the handle pulls the drawer up, as the drag does.
+				// G-18 §6: ↑ on the handle opens it, as a tap does.
 				if (e.key !== 'ArrowUp') return;
 				e.preventDefault();
 				onopen(p.opens);
@@ -257,10 +247,6 @@
 		background: var(--enc-color-surface-bar);
 		box-shadow: var(--enc-depth-toast);
 		backdrop-filter: blur(var(--enc-glow-blur-glass));
-	}
-	/* The drag up is the pill's own; the page doesn't scroll under it. */
-	.pill.pulls {
-		touch-action: none;
 	}
 	/* NG-037 rule 5: highlighted only when its content is your song (playing, or the gap with your turn). */
 	.pill.mine {

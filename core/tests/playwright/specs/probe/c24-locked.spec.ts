@@ -55,8 +55,8 @@ test.describe('previewed', () => {
 		await sam.keyboard.press('Enter');
 		const toast = sam.locator(TOAST).filter({ hasText: en.host.locked.toast('Alex') });
 		await expect(toast).toBeVisible();
-		// The drawer is a dialog of its own; no other opens over it.
-		await expect(sam.getByRole('dialog')).toHaveCount(1);
+		// Now is a page (ENC-NGBE-090), so no dialog opens over it.
+		await expect(sam.getByRole('dialog')).toHaveCount(0);
 		await expect(sam.getByRole('dialog', { name: /locked/ })).toHaveCount(0);
 		await expect(skip).toBeFocused();
 		await expect(sam).toHaveURL(url);
@@ -86,7 +86,7 @@ test.describe('previewed', () => {
 		const alex = await world.openPhone('Alex');
 		const bo = await world.openPhone('Bo');
 		await lock(alex, ['line']);
-		// A cold /line opens the drawer at The line.
+		// A cold /line is Now on a phone, The line in it.
 		await bo.goto('/line');
 		const tag = bo.getByRole('button', { name: en.line.lockedAria('Alex') });
 		await expect(tag).toBeVisible({ timeout: 10_000 });

@@ -92,11 +92,11 @@ test('flow 02, a song on a shelf: Add says your place and time; Add again says i
 	await expect(mine).toBeVisible({ timeout: 10_000 });
 	await mine.click();
 	await expect(toast(sam).getByText(en.errors.duplicate)).toBeVisible();
-	// G-05-AT-13 (#4910): its See the line opens The line at Mine (AR-33).
+	// G-05-AT-13 (#4910): its See the line opens The line at Mine: on a phone Now's (ENC-NGBE-090).
 	await toast(sam).getByRole('button', { name: en.toast.seeLine }).click();
-	await expect(sam).toHaveURL(/\/line$/);
+	await expect(sam).toHaveURL(/\/now$/);
 	const view = sam.locator('[data-region="line"] [role="group"]');
-	await expect(view.getByRole('button', { name: en.line.mine(1) })).toHaveAttribute('aria-pressed', 'true');
+	await expect(view.getByRole('button', { name: en.line.mineN(1) })).toHaveAttribute('aria-pressed', 'true');
 	await worker.stop();
 });
 

@@ -155,7 +155,13 @@ test.describe('previewed', () => {
 		await expect(foot.getByRole('button', { name: 'See it in the line' })).toBeVisible({ timeout: 10_000 });
 		await expect(page.locator(WHEN)).toHaveText(['Your next turn', /^\d+(st|nd|rd|th)$/, /^about \d+ min$/]);
 		await foot.getByRole('button', { name: 'See it in the line' }).click();
-		await expect(page).toHaveURL(/\/line$/);
+		// ENC-NGBE-090: the phone has no drawer, so the line is Now's, under the song on stage.
+		await expect(page).toHaveURL(/\/now$/);
+		await expect(page.locator('[data-region="now-page"] [data-region="line"]')).toBeVisible();
+		// As the drawer opened at the line did: Now scrolls your row into view, under the turn card that leads it.
+		const mine = page.locator('[data-region="now-page"] [data-line-row][data-mine]');
+		await expect(mine).toBeInViewport({ ratio: 1 });
+		expect(await page.evaluate(() => window.scrollY), 'Now scrolled to your row').toBeGreaterThan(0);
 		await expect(page.locator(SHEET)).toHaveCount(0);
 		await worker.stop();
 	});

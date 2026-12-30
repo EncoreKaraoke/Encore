@@ -9,6 +9,7 @@
 	import More from '../icons/More.svelte';
 	import SongArt from '../song-card/SongArt.svelte';
 	import { SwipeAdd } from './useSwipeAdd.svelte';
+	import { inCanvas } from '../canvas';
 	import type { SongRowWords } from './words';
 
 	interface Props {
@@ -57,10 +58,12 @@
 		});
 	}
 
-	// Once per page per visit, never under reduced motion (the peek is motion, nothing else).
+	// Once per page per visit, never under reduced motion (the peek is motion, nothing else), and never on the wide
+	// canvas, whose rows lead with ⋯ (r6 `spot-sung`, `spot-playlist`).
 	// shortcut: keyed by the path, so each list page peeks once a visit; key by list if one page ever holds two.
+	const canvas = inCanvas();
 	onMount(() => {
-		if (!peek || !canAdd || motion.reduced) return;
+		if (!peek || !canAdd || motion.reduced || canvas) return;
 		const key = `enc-peek:${location.pathname}`;
 		try {
 			if (sessionStorage.getItem(key)) return;

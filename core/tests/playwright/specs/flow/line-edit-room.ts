@@ -49,15 +49,27 @@ export async function lineRoom(world: World, stage = true) {
 }
 
 /** This round's rows: Everyone shows every queued round (#5855), and the cases here edit the first one, so a row under
- *  a round marker (Sam's second song) is left out. */
-export const rows = (page: Page) => page.locator(`${LINE} li:not([data-rmk] ~ li) [data-line-row]`);
+ *  a round marker (Sam's second song) is left out. Now's line heads its first row with "This round" too
+ *  (ENC-NGNOW-003), so there the rows stop at the second marker. */
+const THIS_ROUND = [
+	`${LINE} ol:has(> li[data-rmk]:first-child) > li:not([data-rmk]):not([data-rmk] ~ li[data-rmk] ~ li)`,
+	`${LINE} ol:not(:has(> li[data-rmk]:first-child)) > li:not([data-rmk] ~ li)`
+]
+	.map((s) => `${s} [data-line-row]`)
+	.join(', ');
+export const rows = (page: Page) => page.locator(THIS_ROUND);
+/** The markers between rounds, not Now's "This round" over the first row. */
+export const markers = (page: Page) => page.locator(`${LINE} li[data-rmk]:not(:first-child)`);
+/** A row by its singer's name; on Now your own row says You in a tag instead (its second line is how far off). */
 export const rowOf = (page: Page, name: string) =>
-	rows(page).filter({ has: page.locator('.n', { hasText: new RegExp(`^${name}$`) }) });
+	rows(page).filter({ has: page.locator('.n, .you', { hasText: new RegExp(`^${name}$`) }) });
 export const ops = (cmds: Cmd[], op: string) => cmds.filter((c) => c.op.op === op);
 export const titleOf = async (page: Page, name: string) => (await rowOf(page, name).locator('b').innerText()).trim();
 /** The Everyone rows' singers, top to bottom. */
 export const singers = (page: Page) =>
-	rows(page).evaluateAll((els) => els.map((e) => e.querySelector('.who .n')?.textContent?.trim() ?? ''));
+	rows(page).evaluateAll((els) =>
+		els.map((e) => (e.querySelector('.who .n') ?? e.querySelector('.you'))?.textContent?.trim() ?? '')
+	);
 
 /** `page` takes host (H-06), as the room's host API does it. */
 export async function takeHost(page: Page): Promise<void> {
@@ -69,19 +81,19 @@ export async function setLocks(host: Page, locks: string[], all = false): Promis
 	expect((await host.request.put('/api/room/host/locks', { data: { locks, all } })).ok()).toBe(true);
 }
 
-/** From Discover, the pill's handle opens the drawer, with The line's Everyone rows. Wide, the canvas's Line pane is
- *  already open beside Discover (ENC-NGW-005), so nothing is tapped. In an idle room there is no pill: /line. */
+/** From Discover, the pill's handle pushes Now, with The line's Everyone rows under the song (ENC-NGBE-090: no
+ *  drawer). Wide, the canvas's Line pane is already open beside Discover (ENC-NGW-005), so nothing is tapped. In an
+ *  idle room there is no pill: /line, which is Now on a phone. */
 export async function openLine(page: Page, wide = false, idle = false): Promise<void> {
 	if (idle) await page.goto('/line');
 	else {
 		await page.goto('/');
 		if (!wide) await page.locator('[data-region="nowbar"] .handle').click();
 	}
-	// The host's pill opens the drawer at Now playing, with The line under its room controls (H-06).
 	if (!wide) await expect(page).toHaveURL(/\/(line|now)$/);
 	await expectScreen(page, 'G-20');
 	await expect(rows(page)).toHaveCount(4);
-	await expect(page.locator(`${LINE} [data-rmk]`)).toHaveCount(1);
+	await expect(markers(page)).toHaveCount(1);
 }
 
 /** Sam's session on a touch phone (hasTouch, coarse pointer), the same person in the same room. */

@@ -17,7 +17,9 @@
 </script>
 
 <script lang="ts">
-	import { onMount, type Snippet } from 'svelte';
+	import { onMount, untrack, type Snippet } from 'svelte';
+	import { request } from '$lib/party/api';
+	import type { MeStats } from '$lib/party/phone-view';
 	import { page } from '$app/state';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -67,6 +69,17 @@
 		{ id: 'help', label: t.you.help.title, href: '/you/help', value: version }
 	]);
 	const NAME = { id: 'name', label: t.you.name.title, href: '/you/name' };
+
+	// AT-W-28 (NEW-06): on the canvas the identity row reads "N sung · M nights"; none until it answers, on a failure,
+	// and with no history (both 0), as You's hero.
+	let stats = $state<MeStats | null>(null);
+	const statsLine = $derived(
+		split && stats && (stats.songs || stats.nights) ? t.you.home.sungNights(stats.songs, stats.nights) : null
+	);
+	$effect(() => {
+		if (split && party.me?.singerId)
+			untrack(() => void request<MeStats>('/api/me/stats').then((r) => (stats = r.ok ? r.data : null)));
+	});
 
 	// The server renders it buzzing; the phone says whether it can once it is up. A fixture build's `?state=no-buzz`
 	// draws a phone that can't (§5).
@@ -162,9 +175,12 @@
 					aria-hidden="true"
 				/>
 				<!-- Beside the list's other rows the hero is a row too, named by what it shows (WCAG 2.5.3). -->
-				<span class="name"
-					>{me.name}{#if split}<span class="vh"> {t.you.name.edit}</span>{/if}</span
-				>
+				<span class="id">
+					<span class="name"
+						>{me.name}{#if split}<span class="vh"> {t.you.name.edit}</span>{/if}</span
+					>
+					{#if statsLine}<span class="stats" data-region="profile-stats">{statsLine}</span>{/if}
+				</span>
 			</a>
 		</EncHero>
 	{/if}
@@ -293,6 +309,15 @@
 	}
 	.split .hero .name {
 		font-size: var(--enc-font-size-phone-title);
+	}
+	.hero .id {
+		display: grid;
+		justify-items: inherit;
+		min-width: 0;
+	}
+	.hero .stats {
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
 	}
 	/* SettingsRow's `a.setr.lit` (style guide §15). */
 	.hero.lit {

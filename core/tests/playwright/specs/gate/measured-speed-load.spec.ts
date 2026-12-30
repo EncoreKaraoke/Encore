@@ -88,8 +88,8 @@ const ROWS: LoadRow[] = [
 		reps: 5,
 		cookies: 'joined'
 	}
-	// The cold /queue row (#1090) went with /queue (the old dock's removal); a cold /line is probe/now-bar.spec.ts's
-	// "G-18-AT-04: a cold /line opens the drawer at the line".
+	// The cold /queue row (#1090) went with /queue (the old dock's removal); a cold /line, Now on a phone, is
+	// probe/now-bar.spec.ts's.
 ];
 
 /** Stamps, from document start, the frame at which `sel` is visible (and not disabled). */

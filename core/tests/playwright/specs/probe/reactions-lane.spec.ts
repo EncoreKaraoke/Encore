@@ -126,18 +126,22 @@ test('the server sends a reaction to the TV only, and refuses the singer and a r
 	const { worker, star, fans, tv, told } = await stage(world, 1);
 	await countChips(tv);
 	try {
-		// Positive control: a fan's REAL tap on the drawer card's Clap (G-27) sends exactly one `react`, and it reaches
-		// the TV. A pointer click, so Playwright's actionability check refuses a button hit-testing cannot reach. The
-		// card's own behaviour (one op per tap, the 5-in-3 s rest, More reactions, offline) is cheer.spec's G-27 tests.
+		// Positive control: a fan's REAL tap on Clap in Now's cheers row (G-27, ENC-NGNOW-006) sends exactly one `react`,
+		// and it reaches the TV. A pointer click, so Playwright's actionability check refuses a button hit-testing cannot
+		// reach. The card's own behaviour is cheer.spec's G-27 tests. On the canvas: the phone's drawer went
+		// (ENC-NGBE-090), and this fan is up after the song, so their phone's Now leads with their turn, no cheers row.
 		const fan = fans[0];
-		await fan.locator('[data-region="nowbar"] .handle').click();
-		const rx = fan.locator('[data-region="reactions"]');
+		await fan.setViewportSize({ width: 1024, height: 768 });
+		// A cold /now grows Now in place (ENC-NGW-003), the song with its cheers row.
+		await fan.goto('/now');
+		const rx = fan.locator('[data-region="cheers-row"]');
 		const clap = rx.getByRole('button', { name: /^Clap for / });
 		await expect(clap).toBeVisible({ timeout: 10_000 });
-		// Every reaction key on the card clears the 44 px tap floor, at 320 too. measured-hit-extents sweeps an idle
-		// room only. The layout box (offset*), not the rect, so a press-in scale cannot shrink it.
-		for (const width of [390, 320]) {
-			await fan.setViewportSize({ width, height: 844 });
+		// Every reaction key on the card clears the 44 px tap floor, at the canvas's narrowest too (37.5em).
+		// measured-hit-extents sweeps an idle room only. The layout box (offset*), not the rect, so a press-in scale
+		// cannot shrink it.
+		for (const width of [1024, 600]) {
+			await fan.setViewportSize({ width, height: 768 });
 			for (const key of await rx.getByRole('button').all()) {
 				const side = await key.evaluate((e) =>
 					Math.min((e as HTMLElement).offsetWidth, (e as HTMLElement).offsetHeight)
@@ -153,7 +157,7 @@ test('the server sends a reaction to the TV only, and refuses the singer and a r
 		// The singer cheering their own song: refused by the server, not just hidden on the phone. Singing, their
 		// phone is on `/turn`, with no reaction keys at all (G-27-AT-05).
 		await expect(star.locator('[data-region="turn"]')).toBeVisible();
-		await expect(star.locator('[data-region="reactions"]')).toHaveCount(0);
+		await expect(star.locator('[data-region="reactions"], [data-region="cheers-row"]')).toHaveCount(0);
 		await rawReact(star, 'love');
 		await tv.waitForTimeout(SETTLE_MS);
 		expect(told.size, "the singer's own react reached the TV").toBe(1);

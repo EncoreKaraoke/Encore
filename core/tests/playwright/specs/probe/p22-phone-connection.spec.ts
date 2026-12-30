@@ -96,6 +96,7 @@ for (const width of [390, 320]) {
 				const s = await guestCls();
 				expect(s.cls, `never joined, ${path}: ${s.moved.join(', ')}`).toBe(0);
 			}
+			// On a phone a cold /line is Now (ENC-NGBE-090): its turn card and the line wait for the first snapshot.
 			await phone.goto('/line');
 			await expect(phone.locator(LINE_ROW).first()).toBeAttached({ timeout: 10_000 });
 			await phone.waitForTimeout(1_500);

@@ -67,9 +67,9 @@ test.describe('previewed', () => {
 		await follow(sam, '/turn');
 		await expect(sam.locator(WAITING).getByRole('heading', { level: 1 })).toHaveText('2nd', { timeout: 15_000 });
 		await follow(sam, '/you');
-		// Sam's song comes out of the line from the drawer, a pushed entry of its own.
+		// Sam's song comes out of the line from Now (ENC-NGBE-090), a pushed entry of its own.
 		await sam.locator('[data-region="nowbar"] .handle').click();
-		await expect(sam).toHaveURL(/\/line$/);
+		await expect(sam).toHaveURL(/\/now$/);
 		const mine = sam.locator(`${LINE} [data-line-row]`).filter({ hasText: song });
 		await mine.locator('button[aria-haspopup="menu"]').click();
 		await sam.getByRole('menuitem', { name: en.line.menuRemove }).click();

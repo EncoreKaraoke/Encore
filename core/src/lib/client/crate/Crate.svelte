@@ -1,14 +1,14 @@
 <!-- G-08 Crate: one hand-made collection as a list with Add on every song. G-07's page with a by line in place of its
   sub line: the top row (Back, the crate's name, Search), "Alex's crate" and Edit crate, All / Ready now, then the rows. Edit crate is the page's one room control (`crates`, D-02): locked, it keeps
   its place with a lock that opens C-24's sheet; offline, it waits. Add is G-05's; a row's body opens G-10's sheet.
-  Back with no in-app entry goes to Discover. On the phone (ENC-NGRM-002, list-crate) the head is ListHead's, its
-  kicker naming who made the crate, and the rows are flat with ⋯. On the canvas (ENC-NGW-006) a centre page: ListHero
-  with "Crate · from Alex", Edit crate and Add a random one; one column of rows. shortcut: a banned song's popup is
-  G-06's. -->
+  Back with no in-app entry goes to Discover. The rows are flat with ⋯ on the phone and the canvas alike. On the phone
+  (ENC-NGRM-002, list-crate) the head is ListHead's, its kicker naming who made the crate. On the canvas (ENC-NGW-006,
+  r6 `spot-list-crate`) a centre page: ListHero with "Crate · from Alex", Edit crate and Add a random one. shortcut: a
+  banned song's popup is G-06's. -->
 
 <script lang="ts">
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
-	import { firstChip, focusOnArrival, keepRowFocus } from '$lib/client/shell/focus';
+	import { firstChip, focusOnArrival } from '$lib/client/shell/focus';
 	import { focusPageHeading } from '$lib/components/enc/page-heading';
 	import { hasAppEntryBefore } from '$lib/client/shell/back';
 	import { resolve } from '$app/paths';
@@ -22,7 +22,6 @@
 	import { openLocked } from '$lib/client/host/locked.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
-	import SongCard from '$lib/components/enc/song-card/SongCard.svelte';
 	import FilterChips from '$lib/components/enc/chips/FilterChips.svelte';
 	import EmptyCard from '$lib/components/enc/empty/EmptyCard.svelte';
 	import Back from '$lib/components/enc/icons/Back.svelte';
@@ -31,12 +30,11 @@
 	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
 	import { filterOf } from '$lib/client/discover/see-all';
 	import { songViewOf } from '$lib/party/song-view';
-	import { openSongSheet } from '$lib/client/shell/history.svelte';
 	import { editOf, emptyOf, type CrateLoad } from './crate';
 	import { layout } from '$lib/client/layout.svelte';
 	import { SEP } from '$lib/text/dots';
 	import ListHead from '$lib/client/discover/ListHead.svelte';
-	import PhoneSongRows from '$lib/client/discover/PhoneSongRows.svelte';
+	import FlatSongRows from '$lib/client/discover/FlatSongRows.svelte';
 	import ListHero from '$lib/client/wide/ListHero.svelte';
 	import NoneReadyPlate from '$lib/client/wide/NoneReadyPlate.svelte';
 	import Plus from '$lib/components/enc/icons/Plus.svelte';
@@ -213,25 +211,8 @@
 				/>
 			</div>
 
-			{#if views.length && !layout.canvas}
-				<PhoneSongRows songs={views} adder={adder} />
-			{:else if views.length}
-				<!-- #4999: a row that leaves Ready now while it holds focus hands it to the next row. -->
-				<ul class="rows" data-region="browse-list" use:keepRowFocus>
-					{#each views as song (song.id)}
-						<li>
-							<SongCard
-								song={song}
-								layout="row"
-								added={adder.added.has(song.id)}
-								mine={adder.mine.has(song.id)}
-								onopen={(id) => openSongSheet(id)}
-								onadd={() => adder.add(song)}
-								onmine={() => adder.dup()}
-							/>
-						</li>
-					{/each}
-				</ul>
+			{#if views.length}
+				<FlatSongRows songs={views} adder={adder} />
 			{:else if emptyOf(f, all.length) === 'empty'}
 				<div data-region="browse-empty">
 					<EmptyCard icon={Music} title={t.browse.empty.title}>
@@ -368,30 +349,8 @@
 		cursor: not-allowed;
 		opacity: var(--enc-opacity-disabled);
 	}
-	.rows {
-		display: grid;
-		gap: var(--enc-space-2xs);
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-	/* Wider than a phone, song lists go two-up (WIDE.md, ENC-WIDE-004). */
-	@media (width >= 37.5em) {
-		.rows {
-			grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--enc-size-phone) * 0.9)), 1fr));
-			gap: var(--enc-space-2xs) var(--enc-space-md);
-			min-width: 0;
-		}
-		/* Two rows side by side are one height, as the prototype's grid items stretch (as See all's). */
-		.rows > li {
-			display: grid;
-		}
-	}
-	/* ENC-NGW-006: a centre page takes the centre column's own edges (r6 `spot-list-crate`), its rows one column. */
+	/* ENC-NGW-006: a centre page takes the centre column's own edges (r6 `spot-list-crate`). */
 	:global(.enc-canvas) .crate {
 		padding: 0;
-	}
-	:global(.enc-canvas) .rows {
-		grid-template-columns: minmax(0, 1fr);
 	}
 </style>

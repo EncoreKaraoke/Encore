@@ -222,13 +222,13 @@ async function mayaThenTheo(phones: { maya: Page; theo: Page; ana: Page }): Prom
 	await ana.waitForTimeout(3_000);
 }
 
-/** The drawer's line (G-20 at /line), where /queue's rows went. */
+/** The line (G-20 at /line, Now's on a phone), where /queue's rows went. */
 const LINE = '[data-region="line"]';
 /** A line row's ⋯ › Remove: "Remove" on a failed row, "Remove from the line" in Everyone (LineRow's menu). */
 const REMOVE_ITEM = new RegExp(`^(${en.line.menuRemove}|${en.line.menuRemoveFromLine})$`);
 
 /** Theo's dead turn off with his line row's ⋯ › Remove: after a skip onto his dead file he keeps his spot (proposal
- *  11), so the next run can queue the song again. `dead` waits for the row first, because the drawer paints before
+ *  11), so the next run can queue the song again. `dead` waits for the row first, because Now paints before
  *  the line's rows: a bare count raced the render and left the turn in, and the next add read as already queued. */
 async function dropDeadTurn(theo: Page, dead: boolean): Promise<void> {
 	await theo.goto('/line');
