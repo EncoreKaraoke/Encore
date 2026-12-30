@@ -24,8 +24,8 @@ export function tokenFile(env: Env): string {
 /**
  * The token every request must present, and a note for the boot log that names the file, never the token. Throws
  * when ENCORE_LISTS_TOKEN is set but too short or invisible: the service refuses to start rather than run on it.
- * shortcut: the file is 0600 in a 0700 directory, readable by this user only; the compose slice that lets core read
- * it through a shared group widens that.
+ * The file is 0600 in a 0700 directory, readable by this user only: core reads it as the same user (compose runs both
+ * from one image as `bun`; dev.sh runs both as you).
  */
 export function resolveToken(env: Env): { token: string; note: string | null } {
 	const raw = env.ENCORE_LISTS_TOKEN;

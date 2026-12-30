@@ -2810,8 +2810,8 @@ shared by every admin; anything else from it is `400 bad_request`. The types are
 
 #6103 (P1). Curated lists from outside services (charts, editorial playlists, tag lists), each track matched to a
 song the box can make. The adapters, the host and the matcher's test are the lists service's, the repo's `lists/`
-package (#6104; no dependencies, its own CI job, imported by core by relative path), whose `Catalog` answers for
-the providers. Matching a list's tracks to songs (the lookup queue and the match cache) is core's
+package (#6104; no dependencies, its own CI job), whose `Catalog` answers for the providers: as its own process
+under compose and `dev.sh`, else in core's. Matching a list's tracks to songs (the lookup queue and the match cache) is core's
 `src/lib/server/lists/` until #6104 moves it. The wire types are `src/lib/contract/lists.ts`.
 
 - **One adapter per provider.** A provider is one module in `lists/src/providers/` that exports
@@ -2873,23 +2873,37 @@ the providers. Matching a list's tracks to songs (the lookup queue and the match
 
 #### The lists service's API (#6104)
 
-`bun run start` in `lists/` runs the service on its own: the same `Catalog` core runs in process
-(`lists/src/catalog.ts`), behind a small JSON API for machines. Nothing calls it yet, and no compose file or `dev.sh`
-starts it; core still runs the catalog in process until #6104's next slice points it here.
+`bun run start` in `lists/` runs the service on its own: the same `Catalog` core can run in process
+(`lists/src/catalog.ts`), behind a small JSON API for machines.
 
-- **Private by default.** It listens on `127.0.0.1:3100` (`ENCORE_LISTS_HOST`, `ENCORE_LISTS_PORT`). No port is
-  published anywhere.
+- **Who starts it, and how core reaches it.** Compose runs it as the `lists` service, from core's image, with no
+  `ports:` entry: only core reaches it, as `http://lists:3100`. `dev.sh` starts it on `127.0.0.1:3100` beside core.
+  Both set core's `ENCORE_LISTS_URL`, and core then asks the service for everything outside lists need
+  (`src/lib/server/lists/client.ts`); matching tracks to songs stays in core until #6104 moves it. With
+  `ENCORE_LISTS_URL` unset (a bare `bun run start` of core, the unit tests, the probes), core runs the catalog in
+  process, as before.
+- **When it is down,** or has no token for core yet, core reads that as no outside lists: no shelves, no lists, a
+  list is `503 provider_down`, and so is an admin's on/off. Nothing else in the room changes.
+- **Private by default.** It listens on `127.0.0.1:3100` (`ENCORE_LISTS_HOST`, `ENCORE_LISTS_PORT`). Compose sets
+  the host to every interface inside the container, where nothing is published, so neither the host nor the LAN can
+  reach it.
 - **Every request, in this order:** a Host it answers to (any IP, `localhost`, `lists`, or a name in
   `ENCORE_ALLOWED_HOSTS`; else `421`), no `Origin` header (a browser is never a client; else `403`), then
   `Authorization: Bearer <token>` (else `401` with `WWW-Authenticate: Bearer`). Errors are `{ error: { code } }`.
 - **The token** is the worker token's pattern: a set `ENCORE_LISTS_TOKEN` wins, and one under 24 characters stops
   the service at start. Otherwise `auth/lists-token` beside `ENCORE_LISTS_DATA` (`./data` by default), made on
-  first boot from 32 random bytes, `0600` in a `0700` directory. Compared in constant time and never logged.
+  first boot from 32 random bytes, `0600` in a `0700` directory. Compared in constant time and never logged. Core
+  sends it from `ENCORE_LISTS_TOKEN`, else reads `ENCORE_LISTS_TOKEN_FILE` (compose: the `lists-state` volume,
+  mounted read-only in core; both run as the image's `bun` user), again after any `401`.
 - **Which providers are on** is the service's own, in `providers-on.json` in its data directory; every one is off
-  until turned on. Keys come from the service's env only.
+  until turned on, and an admin's switch in `/api/admin/lists` reaches it through core. Keys come from the service's
+  env only: compose passes `LASTFM_API_KEY` and `LISTENBRAINZ_TOKEN` to `lists`, never to core.
+- **Bodies:** the server reads at most 64 KiB of any request, and the one route that takes a body refuses more than
+  1 KiB with `413 payload_too_large`.
 - **Routes:** `GET /v1/health` (`{ ok, version, providers: [{ id, ok, lastError? }] }`); `GET /v1/providers` (the
   admin list, as `/api/admin/lists`); `PUT /v1/providers/{id}` with exactly `{ on: boolean }` as
-  `application/json` (`204`, `404` for an unknown id); `GET /v1/lists?provider=&kind=&region=&tag=&limit=` (as
+  `application/json` (`204`, `404` for an unknown id); `GET /v1/options` (as `/api/lists/options`);
+  `GET /v1/lists?provider=&kind=&region=&tag=&limit=` (as
   `/api/lists`); `GET /v1/lists/{id}` (`{ list, tracks }`, each track with its `position`, unmatched; `404`, or
   `503 provider_down` with `Retry-After: 30`).
 

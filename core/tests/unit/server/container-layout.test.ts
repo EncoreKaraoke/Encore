@@ -110,10 +110,41 @@ test('core and the worker share the token file on worker-auth, which the worker 
 	expect(compose.services.core!.environment).toContain('MEDIA_DIR=/app/media');
 });
 
+test('#6104 the lists service: compose network only, its token shared with core read-only, its keys its own', () => {
+	const compose = Bun.YAML.parse(readFileSync(join(CORE, '../docker/compose.yaml'), 'utf8')) as {
+		services: Record<string, { environment: string[]; volumes: string[]; ports?: string[]; command?: string[] }>;
+		volumes: Record<string, unknown>;
+	};
+	const dockerfile = readFileSync(join(CORE, '../docker/core.Dockerfile'), 'utf8');
+	const { core, lists, worker } = compose.services;
+	expect(lists!.ports).toBeUndefined(); // reachable as http://lists:3100 from core, from nowhere else
+	expect(lists!.command).toEqual(['bun', '/lists/src/server.ts']);
+	expect(core!.environment).toContain('ENCORE_LISTS_URL=http://lists:3100');
+	for (const s of [core!, lists!]) expect(s.environment).toContain('ENCORE_LISTS_TOKEN=${ENCORE_LISTS_TOKEN:-}');
+	// The file the service makes (data/../auth/lists-token) is the one core reads, through a read-only mount.
+	expect(lists!.environment).toContain('ENCORE_LISTS_DATA=/app/lists/data');
+	expect(core!.environment).toContain('ENCORE_LISTS_TOKEN_FILE=/app/lists/auth/lists-token');
+	expect(lists!.volumes).toEqual(['lists-state:/app/lists']);
+	expect(core!.volumes).toContain('lists-state:/app/lists:ro');
+	expect(worker!.volumes.some((v) => v.startsWith('lists-state'))).toBe(false);
+	expect('lists-state' in compose.volumes).toBe(true);
+	expect(dockerfile).toContain('RUN mkdir -p /app/lists && chown bun:bun /app/lists && chmod 700 /app/lists');
+	// Provider keys reach the service and never core.
+	for (const key of LISTS_KEY_ENV) {
+		expect(lists!.environment).toContain(key);
+		expect(core!.environment.some((e) => e.split('=')[0] === key)).toBe(false);
+	}
+});
+
 // Read by the code but owned by the image or compose itself: in-container paths, binaries and internals.
 // Forwarding a docker/.env value for these would point the container at a HOST path (dev.sh rewrites them
 // for the native run). Every other setting a service reads must be in its `environment:` list.
-const CONTAINER_OWNED: Record<'core' | 'worker', string[]> = {
+const CONTAINER_OWNED: Record<'core' | 'worker' | 'lists', string[]> = {
+	lists: [
+		'ENCORE_LISTS_TOKEN_FILE', // its default, beside ENCORE_LISTS_DATA, is the file core is pointed at
+		'ENCORE_ALLOWED_HOSTS', // its only caller is core, as `lists`, a name it always answers to
+		'ENCORE_VERSION' // stamped by the image from its build arg
+	],
 	core: [
 		'HOST',
 		'DATA_DIR',
@@ -164,6 +195,16 @@ const WORKER_HF_ENV = ['HF_TOKEN'];
 // Read by the JS runtime itself: `TZ` sets the zone every local `Date` is in, which night phases switch on (D-22).
 const RUNTIME_ENV = ['TZ'];
 
+// The provider keys the lists service reads, off each adapter's own `auth.env` (host.ts reads them by name).
+const LISTS_SRC = join(CORE, '../lists/src');
+const LISTS_KEY_ENV: string[] = [];
+for (const file of new Bun.Glob('*.ts').scanSync(join(LISTS_SRC, 'providers'))) {
+	const m = (await import(join(LISTS_SRC, 'providers', file))) as {
+		provider?: { info: { auth: { env: readonly string[] } } };
+	};
+	LISTS_KEY_ENV.push(...(m.provider?.info.auth.env ?? []));
+}
+
 // What the scans see. Core: `env.X` / `env?.X`, `env['X']` / env[`X`], `dirFromEnv('X')` and
 // `const { X, Y } = process.env`. Worker: every quoted NAME in host/config.py (the one place it parses the env),
 // `os.environ.get("X")` / `os.environ["X"]` / `os.getenv("X")` anywhere, and any quoted `ENCORE_*` key.
@@ -203,11 +244,16 @@ test('compose forwards every setting each service reads from docker/.env', () =>
 	const workerReads = envReads(worker, ['encore_worker/**/*.py'], WORKER_READ);
 	for (const name of envReads(worker, ['encore_worker/host/config.py'], WORKER_CONFIG_READ)) workerReads.add(name);
 	for (const name of [...WORKER_S3_ENV, ...WORKER_HF_ENV]) workerReads.add(name);
+	const listsReads = envReads(LISTS_SRC, ['**/*.ts'], CORE_READ);
+	for (const name of LISTS_KEY_ENV) listsReads.add(name);
 	expect(coreReads).toContain('ENCORE_MEDIA_MAX_GB'); // the scans really found the reads
 	expect(workerReads).toContain('ENCORE_LRCLIB_URL');
+	expect(listsReads).toContain('ENCORE_LISTS_DATA');
+	expect(LISTS_KEY_ENV).toContain('LASTFM_API_KEY');
 	for (const [service, reads] of [
 		['core', coreReads],
-		['worker', workerReads]
+		['worker', workerReads],
+		['lists', listsReads]
 	] as const) {
 		const forwarded = compose.services[service]!.environment.map((e) => e.split('=')[0]!);
 		const missing = [...reads].filter((n) => !forwarded.includes(n) && !CONTAINER_OWNED[service].includes(n));

@@ -130,7 +130,7 @@ test('browse and detail need a joined singer: no session is 401 and no provider 
 test('browse: a joined singer gets the lists of providers that are on; bad params are 400', async () => {
 	const { app } = install();
 	expect((await json(await browse(event('/api/lists', guest)))).data).toEqual([]);
-	listsOf(app as unknown as ListsDeps).setOn('fourth', true);
+	await listsOf(app as unknown as ListsDeps).setOn('fourth', true);
 	const res = await browse(event('/api/lists?limit=5', guest));
 	expect(res.headers.get('cache-control')).toBe('private, no-store');
 	expect((await json(res)).data).toEqual([
@@ -144,7 +144,7 @@ test('options and shelves: joined only; shelves are the room setting’s picks a
 	const { app } = install();
 	expect((await options(event('/api/lists/options', {}))).status).toBe(401);
 	expect((await shelves(event('/api/lists/shelves', {}))).status).toBe(401);
-	listsOf(app as unknown as ListsDeps).setOn('fourth', true);
+	await listsOf(app as unknown as ListsDeps).setOn('fourth', true);
 	expect((await json(await options(event('/api/lists/options', guest)))).data).toMatchObject({ kinds: ['generated'] });
 	// The default pick (editorial and chart) is nothing Fourth makes.
 	expect((await json(await shelves(event('/api/lists/shelves', guest)))).data).toEqual([]);
@@ -158,7 +158,7 @@ test('options and shelves: joined only; shelves are the room setting’s picks a
 
 test('detail: a list is its tracks; an unknown one is 404; a provider that is down is a retryable 503', async () => {
 	const ok = install();
-	listsOf(ok.app as unknown as ListsDeps).setOn('fourth', true);
+	await listsOf(ok.app as unknown as ListsDeps).setOn('fourth', true);
 	const at = (id: string) => detail(event(`/api/lists/${id}`, guest, { params: { id }, route: '/api/lists/[id]' }));
 	const got = await json(await at('fourth:mix:1'));
 	expect(got.data).toMatchObject({
@@ -168,7 +168,7 @@ test('detail: a list is its tracks; an unknown one is 404; a provider that is do
 	expect((await at('fourth:mix:2')).status).toBe(404);
 	expect((await at('x'.repeat(111))).status).toBe(400);
 	const down = install(503);
-	listsOf(down.app as unknown as ListsDeps).setOn('fourth', true);
+	await listsOf(down.app as unknown as ListsDeps).setOn('fourth', true);
 	const res = await at('fourth:mix:1');
 	expect(res.status).toBe(503);
 	expect(res.headers.get('retry-after')).toBe('30');

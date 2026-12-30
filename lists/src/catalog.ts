@@ -33,6 +33,30 @@ const LIST_ID = /^([a-z][a-z0-9-]{1,23}):(.{1,80})$/s;
 
 type Fetched = { list: ProviderList; tracks: ExternalTrack[] };
 
+/** Discover's outside shelves for the room's pick, in its order: each kind, country and tag `browse` answers, holding
+ *  only lists of that kind, country or tag. A pick nobody answers, or an empty shelf, is left out. Core builds them
+ *  the same way from the service's `/v1/lists`. */
+export async function shelvesFrom(
+	browse: (q: BrowseQuery) => Promise<ListRef[]>,
+	picked: ListShelves,
+	limit: number
+): Promise<ListShelf[]> {
+	type Ask = [ListShelf['by'], string, Omit<BrowseQuery, 'limit'>];
+	const asks: Ask[] = [
+		...picked.kinds.map((kind): Ask => ['kind', kind, { kind }]),
+		...picked.regions.map((region): Ask => ['region', region, { region }]),
+		...picked.tags.map((tag): Ask => ['tag', tag, { tag }])
+	];
+	const each = await Promise.all(
+		asks.map(async ([by, value, q]) => ({
+			by,
+			value,
+			lists: (await browse({ ...q, limit })).filter((r) => r[by] === value)
+		}))
+	);
+	return each.filter((s) => s.lists.length > 0);
+}
+
 export class Catalog {
 	#providers: ListProvider[];
 	#host: ProviderHost;
@@ -168,23 +192,9 @@ export class Catalog {
 		};
 	}
 
-	/** Discover's outside shelves for the room's pick, in its order: each kind, country and tag a usable provider
-	 *  answers, holding only lists of that kind, country or tag. A pick nobody answers, or an empty shelf, is left out. */
-	async shelves(picked: ListShelves, limit: number): Promise<ListShelf[]> {
-		type Ask = [ListShelf['by'], string, Omit<BrowseQuery, 'limit'>];
-		const asks: Ask[] = [
-			...picked.kinds.map((kind): Ask => ['kind', kind, { kind }]),
-			...picked.regions.map((region): Ask => ['region', region, { region }]),
-			...picked.tags.map((tag): Ask => ['tag', tag, { tag }])
-		];
-		const each = await Promise.all(
-			asks.map(async ([by, value, q]) => ({
-				by,
-				value,
-				lists: (await this.browse({ ...q, limit })).filter((r) => r[by] === value)
-			}))
-		);
-		return each.filter((s) => s.lists.length > 0);
+	/** Discover's outside shelves from the usable providers (`shelvesFrom`). */
+	shelves(picked: ListShelves, limit: number): Promise<ListShelf[]> {
+		return shelvesFrom((q) => this.browse(q), picked, limit);
 	}
 
 	/** One list and its tracks as the provider has them; null for no such list (or its provider is off); `down` when

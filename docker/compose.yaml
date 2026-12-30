@@ -79,6 +79,11 @@ services:
       - ENCORE_WORKER_TOKEN=${ENCORE_WORKER_TOKEN:-}
       # Unset above, core makes a token here on first boot and the worker reads it (worker-auth volume).
       - ENCORE_WORKER_TOKEN_FILE=/app/auth/worker-token
+      # Outside lists come from the lists service below, on compose's network only (#6104). Core sends its token as
+      # `Authorization: Bearer`: ENCORE_LISTS_TOKEN from docker/.env, else the file the service made (lists-state).
+      - ENCORE_LISTS_URL=http://lists:3100
+      - ENCORE_LISTS_TOKEN=${ENCORE_LISTS_TOKEN:-}
+      - ENCORE_LISTS_TOKEN_FILE=/app/lists/auth/lists-token
       # Passed through when set, and left unset otherwise. A value exported in the shell that runs compose
       # WINS over docker/.env and is forwarded too (an AWS_* key on a dev box, say). The Spotify credentials
       # never reach the worker; the S3/AWS keys reach it only through its own list below. In-container paths are pinned above, not here.
@@ -116,6 +121,36 @@ services:
       - ${ENCORE_MEDIA_VOLUME:-${ENCORE_HOME:-../.encore}/media}:/app/media # audio + derived + meta + job scratch
       # The worker token, OUTSIDE the media tree that /media/... serves. Named, so it starts owned by `bun`.
       - worker-auth:/app/auth
+      # Read-only: core only reads the lists service's token from it.
+      - lists-state:/app/lists:ro
+    restart: unless-stopped
+
+  # Outside curated lists (#6104, docs/arch/06-lists.md): the provider adapters behind a small JSON API that core
+  # calls. NO `ports:` entry: it is reachable only on compose's network, as http://lists:3100, and every request needs
+  # the bearer token. Core's own image (it already carries lists/src), run as the same `bun` user, so core can read
+  # the 0600 token file the service makes. Core works without it: Discover just has no outside shelves.
+  lists:
+    <<: *hardening
+    build:
+      context: ..
+      dockerfile: docker/core.Dockerfile
+      args:
+        ENCORE_VERSION: ${ENCORE_VERSION:-dev}
+    command: ["bun", "/lists/src/server.ts"]
+    environment:
+      # Every interface INSIDE the container so core can reach it over compose's network; nothing is published, so
+      # nothing on the host or the LAN can. Natively (dev.sh) it listens on 127.0.0.1.
+      - ENCORE_LISTS_HOST=0.0.0.0
+      - ENCORE_LISTS_PORT=3100
+      - ENCORE_LISTS_DATA=/app/lists/data
+      # Unset, the service makes its token at /app/lists/auth/lists-token on first boot. Set, at least 24 characters.
+      - ENCORE_LISTS_TOKEN=${ENCORE_LISTS_TOKEN:-}
+      # Provider keys live here only, never in core: passed through when set in docker/.env, unset otherwise.
+      - LASTFM_API_KEY
+      - LISTENBRAINZ_TOKEN
+    volumes:
+      # Which providers are on, and the token. Named, so it starts owned by `bun` (core.Dockerfile makes /app/lists).
+      - lists-state:/app/lists
     restart: unless-stopped
 
   # The only worker. A second, older service sat beside this one during the rewrite and was deleted at the
@@ -224,3 +259,5 @@ volumes:
   worker-state:
   # Created on the first `up` after #1196, core's included, so an existing install needs no hand step.
   worker-auth:
+  # The lists service's state (#6104): providers-on.json and its token. Nothing in it can't be made again.
+  lists-state:

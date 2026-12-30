@@ -266,7 +266,7 @@ fi
 # core cannot find. These three also OUTRANK .env — which is why the loader runs above, not below — since
 # the container-correct values it ships (relative paths, `core` as compose DNS) are all wrong natively.
 # The override is announced rather than silently dropped.
-for v in MEDIA_DIR DATA_DIR ENCORE_CORE_URL; do
+for v in MEDIA_DIR DATA_DIR ENCORE_CORE_URL ENCORE_LISTS_URL; do
 	case " ${env_set[*]:-} " in
 		*" $v "*) echo "note: $v from ${ENV_FILE##*/} overridden — a native run needs absolute paths and localhost" ;;
 	esac
@@ -280,6 +280,11 @@ export DATA_DIR="$STATE_DATA"
 mkdir -p "$ENCORE_HOME"
 # With no ENCORE_WORKER_TOKEN, core writes its token here (0600) on first boot and the worker reads it.
 export ENCORE_WORKER_TOKEN_FILE="${ENCORE_WORKER_TOKEN_FILE:-$STATE_AUTH/worker-token}"
+# The lists service (#6104) runs beside core on loopback only. With no ENCORE_LISTS_TOKEN it makes its token here
+# (0600) on first boot, and core reads it from the same file.
+export ENCORE_LISTS_TOKEN_FILE="${ENCORE_LISTS_TOKEN_FILE:-$STATE_AUTH/lists-token}"
+LISTS_PORT="${ENCORE_LISTS_PORT:-3100}"
+export ENCORE_LISTS_URL="http://127.0.0.1:$LISTS_PORT"
 # Read from the environment or .env, because server.ts does (`process.env.PORT ?? 3000`). Every check
 # below uses it: hardcoding 3000 here while .env moved the listener costs a 45-second wait and then a
 # "core did not become healthy" that names the wrong cause.
@@ -794,6 +799,7 @@ cleanup() {
 	printf '\nstopping...\n'
 	stop_tree "$WORKER_PID" worker
 	stop_tree "$CORE_PID" core
+	stop_tree "$LISTS_PID" lists
 	wait 2>/dev/null || true
 
 	# Prove it: a silent "stopped." that left a worker reconnecting every 3s means the next run fights an
@@ -804,6 +810,7 @@ cleanup() {
 		left=""
 		[ -n "$WORKER_PID" ] && kill -0 "$WORKER_PID" 2>/dev/null && left="$left worker($WORKER_PID)"
 		[ -n "$CORE_PID" ] && kill -0 "$CORE_PID" 2>/dev/null && left="$left core($CORE_PID)"
+		[ -n "$LISTS_PID" ] && kill -0 "$LISTS_PID" 2>/dev/null && left="$left lists($LISTS_PID)"
 		[ -n "$(port_owner)" ] && left="$left port-$PORT-still-listening"
 		[ -z "$left" ] && break
 		sleep 0.25
@@ -829,6 +836,15 @@ if [ "$UI_MODE" = 1 ]; then
 	say "vite dev — UI HMR ONLY, no WebSocket hub (queue will not move, songs will not cook)"
 	cd "$CORE" && exec bun run dev
 fi
+
+say "starting lists"
+# Loopback whatever .env says: a native run publishes nothing. No dependencies of its own, so no install. Core works
+# without it (Discover just has no outside shelves), so its exit is reported below, never fatal.
+(
+	cd "$ROOT/lists"
+	exec env ENCORE_LISTS_HOST=127.0.0.1 ENCORE_LISTS_PORT="$LISTS_PORT" ENCORE_LISTS_DATA="$ENCORE_HOME/lists/data" \
+		bun src/server.ts
+) & LISTS_PID=$!
 
 say "starting core"
 (cd "$CORE" && bun run start) & CORE_PID=$!
@@ -876,7 +892,8 @@ if [ -n "$LAN_IP" ]; then
 else
 	echo "  phones   could not resolve a LAN IP — the TV will say so on screen rather than show a dead QR"
 fi
-echo "  ctrl-c to stop both"
+echo "  lists    $ENCORE_LISTS_URL  (loopback only, token in $ENCORE_LISTS_TOKEN_FILE)"
+echo "  ctrl-c to stop all of them"
 
 # Bare `wait` blocks until everything exits, which cannot distinguish a healthy run from one whose worker
 # died half an hour ago. Both deaths are invisible from the outside: a dead worker leaves every Karaoke
@@ -885,6 +902,12 @@ echo "  ctrl-c to stop both"
 # which one went. Exiting runs the cleanup trap, which takes the survivor down with it.
 while :; do
 	sleep 2
+	if [ -n "$LISTS_PID" ] && ! kill -0 "$LISTS_PID" 2>/dev/null; then
+		echo >&2
+		echo "the lists service exited on its own (pid $LISTS_PID); its output is above. Core carries on: Discover" >&2
+		echo "has no outside shelves until the next ./dev.sh." >&2
+		LISTS_PID=""
+	fi
 	if [ -n "$CORE_PID" ] && ! kill -0 "$CORE_PID" 2>/dev/null; then
 		echo >&2
 		echo "core exited on its own (pid $CORE_PID). Its output is above; the worker is being stopped too." >&2

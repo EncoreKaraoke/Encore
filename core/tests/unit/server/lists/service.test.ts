@@ -394,7 +394,7 @@ test('shelves: each pick a usable provider answers, holding only its own kind, c
 	expect((await lists.browse({ region: 'JP', limit: 10 })).map((l) => l.provider)).toEqual(['lastfm']);
 });
 
-test('the registry finds providers by one glob over providers/, and listsOf builds one service per app', () => {
+test('the registry finds providers by one glob over providers/, and listsOf builds one service per app', async () => {
 	const src = readFileSync(join(import.meta.dir, '../../../../src/lib/server/lists/registry.ts'), 'utf8');
 	expect(src).toContain(
 		"import.meta.glob<{ provider?: ListProvider }>('../../../../../lists/src/providers/*.ts', { eager: true })"
@@ -402,7 +402,11 @@ test('the registry finds providers by one glob over providers/, and listsOf buil
 	const app = box().app as unknown as ListsDeps;
 	const one = listsOf(app, () => [fourth.provider]);
 	expect(listsOf(app, () => [])).toBe(one);
-	expect(one.admin().map((p) => p.id)).toEqual(['fourth']);
+	expect((await one.admin()).map((p) => p.id)).toEqual(['fourth']);
+});
+
+test("the contract's list kinds are the lists service's, in its order (#6104)", () => {
+	expect([...LIST_KINDS]).toEqual([...SERVICE_KINDS]);
 });
 
 test("the contract's list kinds are the lists service's, in its order (#6104)", () => {

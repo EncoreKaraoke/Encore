@@ -5,4 +5,4 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { asCaller, ok } from '$lib/server/songs/http';
 import { listsOf } from '$lib/server/lists/service';
 
-export const GET: RequestHandler = (event) => asCaller(event, (app) => ok(listsOf(app).options()));
+export const GET: RequestHandler = (event) => asCaller(event, async (app) => ok(await listsOf(app).options()));

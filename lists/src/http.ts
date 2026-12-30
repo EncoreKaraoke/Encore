@@ -79,11 +79,17 @@ function browseQuery(p: URLSearchParams): (BrowseQuery & { provider?: string }) 
 	};
 }
 
-/** A JSON body of exactly `{ on: boolean }`, else null. */
-async function onBody(req: Request): Promise<boolean | null> {
+/** `{"on":false}` is 12 bytes: anything near this is not a toggle. The server caps every body too (server.ts). */
+export const PUT_BODY_MAX = 1024;
+
+/** A JSON body of exactly `{ on: boolean }`, else null; `big` past PUT_BODY_MAX, declared or read. */
+async function onBody(req: Request): Promise<boolean | null | 'big'> {
+	if (Number(req.headers.get('content-length')) > PUT_BODY_MAX) return 'big';
 	if (!/^application\/json(;|$)/i.test(req.headers.get('content-type') ?? '')) return null;
 	try {
-		const b: unknown = await req.json();
+		const text = await req.text();
+		if (text.length > PUT_BODY_MAX) return 'big';
+		const b: unknown = JSON.parse(text);
 		if (!b || typeof b !== 'object' || Array.isArray(b) || Object.keys(b).join() !== 'on') return null;
 		const on = (b as { on: unknown }).on;
 		return typeof on === 'boolean' ? on : null;
@@ -118,10 +124,15 @@ export function api(deps: ApiDeps): (req: Request) => Promise<Response> {
 			if (!read) return fail(405, 'method_not_allowed', { allow: 'GET' });
 			return json(200, catalog.admin());
 		}
+		if (path === '/v1/options') {
+			if (!read) return fail(405, 'method_not_allowed', { allow: 'GET' });
+			return json(200, catalog.options());
+		}
 		const provider = /^\/v1\/providers\/([^/]+)$/.exec(path);
 		if (provider) {
 			if (method !== 'PUT') return fail(405, 'method_not_allowed', { allow: 'PUT' });
 			const on = await onBody(req);
+			if (on === 'big') return fail(413, 'payload_too_large');
 			if (on === null) return fail(400, 'bad_request');
 			// An id is [a-z0-9-] only, so nothing in it needs decoding; anything else names no provider.
 			return catalog.setOn(provider[1]!, on) ? json(204, undefined) : fail(404, 'not_found');
